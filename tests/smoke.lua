@@ -1544,6 +1544,24 @@ do
   UnitGUID, UnitName = guid, name
   issecretvalue = nil
 end
+-- A warlock's demon on its nameplate (addon#100): WoW: Forever gives it a Creature- GUID and the name its
+-- player chose. A unit a player controls records nothing; the same creature no player controls does.
+do
+  local guid, name, classification = UnitGUID, UnitName, UnitClassification
+  local demon = { nameplate3 = { "Creature-0-4620-0-12-416-0000ABE1", "Garuri", true } }
+  UnitGUID = function(u) return demon[u] and demon[u][1] or guid(u) end
+  UnitName = function(u) if demon[u] then return demon[u][2] end return name(u) end
+  UnitClassification = function() return "normal" end
+  function UnitPlayerControlled(u) return demon[u] ~= nil and demon[u][3] end
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate3")
+  assert(GoldForeverDB.catalogue.npcs[416] == nil, "a demon a player controls is no npc: " .. tostring(GoldForeverDB.catalogue.npcs[416]))
+  demon.nameplate3 = { "Creature-0-4620-0-12-416-0000ABE2", "Imp", false }
+  fire("NAME_PLATE_UNIT_ADDED", "nameplate3")
+  local row = GoldForeverDB.catalogue.npcs[416]
+  assert(row and row:find("^Imp,"), "an Imp no player controls is recorded: " .. tostring(row))
+  GoldForeverDB.catalogue.npcs[416] = nil -- the save stays the one the goldens hold
+  UnitGUID, UnitName, UnitClassification, UnitPlayerControlled = guid, name, classification, nil
+end
 -- "Tell my party": nothing in chat while it is off (the default); on and in a party, one line a spawn.
 do
   local said = {}

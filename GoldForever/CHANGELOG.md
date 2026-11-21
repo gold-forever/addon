@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Pets and demons are no longer recorded as creatures.** On WoW: Forever a warlock's demon looks to the game like any creature, so the addon recorded it under the name its player gave it: an Imp became "Garuri" in the shared creature list. A pet, demon, guardian or other unit a player controls is now never recorded, whether targeted, moused over, on a nameplate or in a tooltip. The same creature in the wild is recorded as before.
+
 - **Coin from corpses looted one after another stays with its corpse.** With auto-loot, when you looted corpses in quick succession, a corpse's coin could arrive while the corpse before was still being recorded, and was counted as more coin for that one. The later corpse was then recorded with no coin. Now coin that arrives up to 2 seconds before a corpse's coin is taken goes to that corpse, and the earlier corpse waits until that is settled.
 
 - **Prices in the game again on WoW: Forever.** Since Forever's hotfix 1.60.1 the game no longer names your realm, so the addon could not tell which auction house you were at: tooltips and the auction panel showed no prices, and scans were recorded under no realm. One auction house serves everyone in a region on the same game mode and side, so the addon now names the game mode instead: PvE, PvP, RP or RP PvP. Prices show again, and new scans are recorded under the game mode. Where the game still names your realm, nothing changes.

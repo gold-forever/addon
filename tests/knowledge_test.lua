@@ -133,9 +133,11 @@ local function loot(...)
 		listener(0, {}, rows)
 	end
 end
-local function tooltip(data)
+-- A tooltip shown; `shown` is the unit token it shows, as GameTooltip:GetUnit() tells it.
+local function tooltip(data, shown)
+	local frame = shown and { GetUnit = function() return unit.name, shown end }
 	for _, h in ipairs(tooltipHooks) do
-		h(nil, data)
+		h(frame, data)
 	end
 end
 
@@ -171,6 +173,35 @@ target({ guid = "Creature-0-4620-0-12-237401-000C", name = "Épineux", level = 8
 eq(catalogue.npcs[237401], "Épineux,80,80,normal,Beast", "the real name fills the row")
 UNKNOWNOBJECT = "Unknown"
 
+-- A unit a player controls (a pet, a demon, a charmed mob) is never an NPC (addon#100): on WoW: Forever a
+-- warlock's demon has a Creature- GUID and the name its player gave it. Not from its unit, nor its tooltip.
+function UnitPlayerControlled(u)
+	return u == "target" and unit.controlled or false
+end
+target({ guid = "Creature-0-4620-0-12-416-000A", name = "Garuri", level = 20, kind = "Demon", controlled = true })
+eq(catalogue.npcs[416], nil, "a warlock's demon targeted: no npc row")
+tooltip({ guid = "Creature-0-4620-0-12-416-000A", lines = { { leftText = "Garuri" } } }, "target")
+eq(catalogue.npcs[416], nil, "its tooltip names no npc")
+target({ guid = "Creature-0-4620-0-12-416-000B", name = "Imp", level = 20, kind = "Demon" })
+eq(catalogue.npcs[416], "Imp,20,20,normal,Demon", "an Imp no player controls is recorded")
+-- A client without UnitPlayerControlled: the player's own pet, another player's.
+local playerControlled = UnitPlayerControlled
+UnitPlayerControlled = nil
+function UnitIsUnit(a, b)
+	return a == "target" and b == "pet" and unit.mine or false
+end
+function UnitIsOtherPlayersPet(u)
+	return u == "target" and unit.others or false
+end
+target({ guid = "Creature-0-4620-0-12-417-000A", name = "Kreeghon", level = 20, kind = "Demon", mine = true })
+eq(catalogue.npcs[417], nil, "no UnitPlayerControlled: the player's own demon records nothing")
+target({ guid = "Creature-0-4620-0-12-1860-000A", name = "Zanglos", level = 20, kind = "Demon", others = true })
+eq(catalogue.npcs[1860], nil, "no UnitPlayerControlled: another player's demon records nothing")
+UnitIsUnit, UnitIsOtherPlayersPet = nil, nil
+target({ guid = "Creature-0-4620-0-12-1863-000A", name = "Succubus", level = 20, kind = "Demon" })
+eq(catalogue.npcs[1863], "Succubus,20,20,normal,Demon", "a client with none of them records the unit as before")
+UnitPlayerControlled = playerControlled
+
 -- Retail: the client keeps a restricted unit's identity secret.
 function issecretvalue(v)
 	return rawequal(v, SECRET)
@@ -193,6 +224,14 @@ eq(catalogue.npcs[5001], nil, "nothing recorded for a secret GUID")
 unit = { guid = "Creature-0-4620-0-12-5001-000A", name = "Duskmire Lurker", level = 72, kind = "Beast" }
 fire("PLAYER_REGEN_ENABLED")
 eq(catalogue.npcs[5001], "Duskmire Lurker,72,72,normal,Beast", "the unit hidden in combat is recorded after it")
+-- Whether a player controls the unit kept secret: nothing recorded, and it is looked at again out of combat.
+fire("PLAYER_REGEN_DISABLED")
+unit = { guid = "Creature-0-4620-0-12-5009-000A", name = "Mirefen Strider", level = 72, kind = "Beast", controlled = SECRET }
+fire("PLAYER_TARGET_CHANGED")
+eq(catalogue.npcs[5009], nil, "a secret answer to whether a player controls it: nothing recorded")
+unit.controlled = false
+fire("PLAYER_REGEN_ENABLED")
+eq(catalogue.npcs[5009], "Mirefen Strider,72,72,normal,Beast", "out of combat no player controls it: recorded")
 -- A mob's tooltip names a catalogued mob still without one; never one already named.
 catalogue.npcs[5002] = ",60,61,elite,Humanoid"
 tooltip({ guid = "Creature-0-4620-0-12-5002-000A", lines = { { leftText = SECRET } } })

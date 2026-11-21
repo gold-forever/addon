@@ -57,8 +57,30 @@ local function recordUnlevelled(unit, id, stored, name, named)
 		classification, kind)
 end
 
+-- Whether a player controls the unit: a pet, a demon, a guardian, a charmed mob; nil when the client
+-- keeps it secret. WoW: Forever gives a warlock's demon a Creature- GUID, so it passed as an NPC under
+-- the name its player gave it (addon#100). A client without UnitPlayerControlled tells pets only.
+local function playerControlled(unit)
+	if UnitPlayerControlled then
+		local controlled = UnitPlayerControlled(unit)
+		if ns.secret(controlled) then
+			return nil
+		end
+		return controlled and true or false
+	end
+	local pet = (UnitIsUnit and UnitIsUnit(unit, "pet")) or (UnitIsOtherPlayersPet and UnitIsOtherPlayersPet(unit))
+	return pet and true or false
+end
+
 local function seeUnit(unit)
 	if not UnitExists(unit) or UnitIsPlayer(unit) then
+		return
+	end
+	local controlled = playerControlled(unit)
+	if controlled ~= false then
+		if controlled == nil then
+			miss()
+		end
 		return
 	end
 	local id = Encode.npcId(ns.readable(UnitGUID(unit)))
@@ -390,9 +412,14 @@ end)
 -- Objects by tooltip: mousing over a herb, vein, chest or fishing pool shows a tooltip whose
 -- data carries the object's GUID on newer clients.
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and TooltipDataProcessor.AllTypes then
+	-- Whether the tooltip shows a unit a player controls, or one the client won't tell.
+	local function shownControlled(tooltip)
+		local unit = tooltip and tooltip.GetUnit and ns.readable(select(2, tooltip:GetUnit()))
+		return unit ~= nil and playerControlled(unit) ~= false
+	end
 	-- Defined once and handed the arguments, so a tooltip shown makes no new closure.
 	-- A mob's tooltip names it too: a mob still without a name takes the name it shows, in a new row if need be.
-	local function objectTooltip(_, data)
+	local function objectTooltip(tooltip, data)
 		-- The GUID and the first line are secret for a unit whose identity the client keeps.
 		local guid = data and ns.readable(data.guid)
 		local src = guid and type(guid) == "string" and Encode.source(guid)
@@ -414,7 +441,7 @@ if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and TooltipD
 			shown = { name = line, at = GetTime() }
 		elseif kind == "o" then
 			ns.db().catalogue.objects[tonumber(id)] = Encode.name(line)
-		else
+		elseif not shownControlled(tooltip) then
 			ns.nameNpc(tonumber(id), line, data.lines)
 		end
 	end
