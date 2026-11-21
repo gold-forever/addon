@@ -338,9 +338,27 @@ end
 -- not the scan); a real one is read and saved within two minutes, so the next may start.
 local ABANDONED = 600
 
+-- Where a scan is read, now: its time, market, map, zone and auctioneer; the fields of a scan's record
+-- (Searches.lua writes its own with them).
+function Market.place()
+	return {
+		t = ns.now(),
+		market = ns.market(side()),
+		map = C_Map.GetBestMapForUnit("player"),
+		zone = GetSubZoneText(),
+		npc = Encode.source(ns.readable(UnitGUID("npc"))),
+		npcFaction = UnitExists("npc") and (UnitFactionGroup("npc") or "none") or nil,
+	}
+end
+
+-- Whether a full scan is in hand (asked for, read or being saved), for the searches it shuts out.
+function Market.scanning()
+	return scan ~= nil and ns.now() - scan.t < ABANDONED
+end
+
 local function start(manual)
 	local db = ns.db()
-	if scan and ns.now() - scan.t < ABANDONED then
+	if Market.scanning() then
 		return
 	end
 	scan = nil
@@ -355,14 +373,7 @@ local function start(manual)
 		return
 	end
 	db.lastReplicate = ns.now()
-	scan = {
-		t = ns.now(),
-		market = ns.market(side()),
-		map = C_Map.GetBestMapForUnit("player"),
-		zone = GetSubZoneText(),
-		npc = Encode.source(ns.readable(UnitGUID("npc"))),
-		npcFaction = UnitExists("npc") and (UnitFactionGroup("npc") or "none") or nil,
-	}
+	scan = Market.place()
 	ns.say(L["scanning the auction house..."])
 	C_AuctionHouse.ReplicateItems()
 	ns.emit("scanState", "scanning")

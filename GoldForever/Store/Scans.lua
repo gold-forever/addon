@@ -53,24 +53,27 @@ local function byAge(scans, list)
 end
 
 -- The size guard (gf#404): drops the oldest scans until the save (ns.saveSize, as /gf check reads it) is
--- under `most` bytes: first those that are no market's newest full scan, then, if still over, the oldest
--- of those too. The newest full scan of all stays. How many it dropped.
+-- under `most` bytes: first the searches (targeted scans, addon#101), then those that are no market's
+-- newest full scan, then, if still over, the oldest of those too. The newest full scan of all stays. How
+-- many it dropped.
 function Scans.keepUnder(db, most)
 	local size, scans = ns.saveSize(db), db.scans
 	if size < most then
 		return 0
 	end
 	local newest, single = newestFull(scans)
-	local older, newestOnes = {}, {}
+	local searches, older, newestOnes = {}, {}, {}
 	for i, s in ipairs(scans) do
-		if newest[s.market] ~= s then
+		if s.kind == "targeted" then
+			searches[#searches + 1] = i
+		elseif newest[s.market] ~= s then
 			older[#older + 1] = i
 		elseif s ~= single then
 			newestOnes[#newestOnes + 1] = i
 		end
 	end
 	local dropped, n = {}, 0
-	for _, list in ipairs({ byAge(scans, older), byAge(scans, newestOnes) }) do
+	for _, list in ipairs({ byAge(scans, searches), byAge(scans, older), byAge(scans, newestOnes) }) do
 		for _, i in ipairs(list) do
 			if size < most then
 				break

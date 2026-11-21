@@ -92,4 +92,27 @@ local markers = { scans = { scan("EU-A-horde", 100, 1024), { kind = "throttled",
 eq(S.keepUnder(markers, 1), 1, "a newer marker is not the scan kept")
 eq(markers.scans[1].t, 100, "the newest full scan is")
 
+-- Searches saved as targeted scans (addon#101) are counted, and go before any full scan, an older one too,
+-- the newest search last of them.
+local function search(t, kib)
+	local s = scan("EU-A-horde", t, kib)
+	s.kind = "targeted"
+	return s
+end
+local searches = { scans = { scan("EU-A-horde", 100, 1024), scan("EU-A-horde", 200, 1024), search(300, 512), search(400, 512),
+	scan("EU-A-horde", 500, 1024) } }
+eq(S.keepUnder(searches, 3.6 * MIB), 1, "over by a search: one search goes")
+local function times(save)
+	local out = {}
+	for i, s in ipairs(save.scans) do
+		out[i] = s.t
+	end
+	return table.concat(out, ",")
+end
+eq(times(searches), "100,200,400,500", "the oldest search, not the older full scans")
+eq(S.keepUnder(searches, 3.1 * MIB), 1, "over by a search again: the other search")
+eq(times(searches), "100,200,500", "every full scan kept")
+eq(S.keepUnder(searches, 2.5 * MIB), 1, "then an older full scan")
+eq(times(searches), "200,500", "the oldest of them")
+
 return checks()

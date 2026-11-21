@@ -109,6 +109,7 @@ Tools\CraftPlanner.lua
 Recording\Auctions.lua
 Recording\Levelling.lua
 Tools\Post.lua
+Tools\Searches.lua
 Tools\Shopping.lua
 Tools\SalePlan.lua
 Tools\AuctionSettings.lua

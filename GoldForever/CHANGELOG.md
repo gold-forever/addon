@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Your auction house searches now help keep prices fresh.** Every search the game answers while Gold Forever is loaded, from Blizzard's window, Gold Forever's own Sell and Auctions views or another addon, is saved for the website as a small scan of just the items searched, so their shared prices can update between full scans. Your own listings are left out, and so are those only your other characters own. Searches made while a full scan is running are not saved, and when the save grows too big these small scans are dropped before any full scan.
+
 - **Pets and demons are no longer recorded as creatures.** On WoW: Forever a warlock's demon looks to the game like any creature, so the addon recorded it under the name its player gave it: an Imp became "Garuri" in the shared creature list. A pet, demon, guardian or other unit a player controls is now never recorded, whether targeted, moused over, on a nameplate or in a tooltip. The same creature in the wild is recorded as before.
 
 - **Coin from corpses looted one after another stays with its corpse.** With auto-loot, when you looted corpses in quick succession, a corpse's coin could arrive while the corpse before was still being recorded, and was counted as more coin for that one. The later corpse was then recorded with no coin. Now coin that arrives up to 2 seconds before a corpse's coin is taken goes to that corpse, and the earlier corpse waits until that is settled.

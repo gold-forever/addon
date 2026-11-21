@@ -5079,9 +5079,20 @@ GoldForeverDB.exportedAt = exportedBefore
 local after = ns2.test.sessionText and ns2.test.sessionText() or ""
 seen("AFTER RELOAD\n", tostring(after), "Farming 5:32\nCoin: 90c\nItems: 13c\n|cffffffffTotal: 1s 3c|r\n|cffffd100Per hour: 11s 15c|r\nXP: 44400 · 480433/h · level 31 in 6m (~213 kills)\nBags: 8 free\n|cffaaaaaa1x Item, 765: 13c|r")
 do
-  local kinds = {}
-  for _, sc in ipairs(GoldForeverDB.scans) do kinds[#kinds + 1] = sc.kind .. "@" .. tostring(sc.t) end
+  -- The session's searches are saved as targeted scans too (addon#101), kept a day as other scans than full.
+  local kinds, searched = {}, {}
+  for _, sc in ipairs(GoldForeverDB.scans) do
+    if sc.kind == "targeted" then
+      searched[#searched + 1] = table.concat(sc.rows, ";")
+    else
+      kinds[#kinds + 1] = sc.kind .. "@" .. tostring(sc.t)
+    end
+  end
   seen("SCANS KEPT ", table.concat(kinds, " "), "full@1792300900 full@1792390900 full@1792517415 full@1792520100 full@1792520200", "full@1792517415 full@1792520200")
+  -- Without the player's own: 5 Linen Cloth at 30s, the gloves at 100g and 200g, the alt's at 50g.
+  table.sort(searched)
+  local SEARCHED = "1234,4250,20,1,;2589,4250,20,1, | 2589,4000,10,1,;2592,6000,8,1, | 2589,4250,20,1, | 2589,4250,20,1, | 2589,4250,20,1, | 2589,4250,20,1,;2592,4250,20,1, | 4321,2100000,1,1,;4321,2150000,1,1,;4321,2200000,1,1,;4321,900000,1,1,;4321,910000,1,1,;4321,920000,1,1, | 4321,2100000,1,1,;4321,2150000,1,1,;4321,2200000,1,1,;4321,900000,1,1,;4321,910000,1,1,;4321,920000,1,1, | 4321,600000,1,1,;4321,700000,1,1,"
+  seen("SEARCHES SAVED ", table.concat(searched, " | "), SEARCHED, SEARCHED)
 end
 seen("SAME TOTALS ", tostring((before:match("Total: [^|]*")) == (after:match("Total: [^|]*"))), "true")
 assert(before:match("Total: [^|]*") and before:match("Total: [^|]*") == after:match("Total: [^|]*"), "the session survives a /reload")
