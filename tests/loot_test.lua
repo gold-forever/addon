@@ -323,6 +323,55 @@ handlers.LOOT_CLOSED()
 wait(5)
 eq(coins(rows), "100 200", "a rise claimed once: the next window's money slot does not take it again")
 
+-- Corpse after corpse, fast: the next window's rise comes more than a second before its money slot clears,
+-- while the window before still waits to be written. The rise is the next window's coin, not more of the
+-- first's, whether its slot clears before the close or after it.
+slots = { { coin = true, qty = 0, sources = { A, 300 } } }
+rows = {}
+take()
+earn(300)
+handlers.LOOT_CLOSED()
+wait(0.2)
+slots = { { coin = true, qty = 0, sources = { B, 500 } } }
+handlers.LOOT_READY()
+earn(500)
+wait(1.5)
+handlers.LOOT_SLOT_CLEARED(1)
+handlers.LOOT_CLOSED()
+wait(5)
+eq(coins(rows), "300 500", "back to back, the rise 1.5 s before the next slot clears: the next window's coin")
+
+slots = { { coin = true, qty = 0, sources = { A, 300 } } }
+rows = {}
+take()
+earn(300)
+handlers.LOOT_CLOSED()
+wait(0.2)
+slots = { { coin = true, qty = 0, sources = { B, 500 } } }
+handlers.LOOT_READY()
+earn(500)
+wait(1.5)
+handlers.LOOT_CLOSED()
+handlers.LOOT_SLOT_CLEARED(1)
+wait(5)
+eq(coins(rows), "300 500", "back to back, the rise 1.5 s before a close with the slot showing: the next window's coin")
+
+-- The first window is not written while the rise it took can still be the next window's coin.
+slots = { { coin = true, qty = 0, sources = { A, 300 } } }
+rows = {}
+take()
+earn(300)
+handlers.LOOT_CLOSED()
+slots = { { coin = true, qty = 0, sources = { B, 500 } } }
+handlers.LOOT_READY()
+wait(0.9)
+earn(500)
+wait(1.9)
+handlers.LOOT_SLOT_CLEARED(1)
+handlers.LOOT_CLOSED()
+wait(5)
+eq(coins(rows), "300 500", "back to back, the rise 1.9 s before the next slot clears: the first window waits")
+
 -- Where the game gives no map (old raids such as Molten Core), the loot row names the instance instead
 -- (Levelling.lua's ns.instanceId, which catalogues it); with a map it is left empty.
 ns.instanceId = function()

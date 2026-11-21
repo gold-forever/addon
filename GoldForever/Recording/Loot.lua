@@ -197,8 +197,9 @@ local purse -- GetMoney() at the last money change
 -- its coin come before the slot cleared.
 local early
 local EARLY_SECONDS = 1
--- A rise given to no window is claimed by a money slot cleared, or a window closed with its money slot
--- still showing, up to this long after it: fast auto-loot clears the slot after the close, or late.
+-- The early rises are claimed by a money slot cleared, or a window closed with its money slot still
+-- showing, up to this long after them: fast auto-loot clears the slot after the close, or late, and the
+-- window before, still waiting to be written, has taken them as more of its coin.
 local CLAIM_SECONDS = 2
 
 -- Whether a rise now would be taken as a loot window's coin, for the money row's context (Ledger.lua).
@@ -224,14 +225,17 @@ local function coinFor()
 	return newest
 end
 
--- The rise given to no window, if it came at most `seconds` ago; it is then no longer unclaimed.
-local function claimUnclaimed(seconds)
-	if not (early and not early.from and GetTime() - early.at <= seconds) then
-		return nil
+-- The early rises, if they came at most CLAIM_SECONDS ago, become w's coin, taken back from the window
+-- they were given to.
+local function claimEarly(w)
+	if not (early and GetTime() - early.at <= CLAIM_SECONDS) then
+		return
 	end
-	local rise = early
+	if early.from then
+		early.from.coin = early.from.coin - early.amount
+	end
+	w.coin, w.coinAt = (w.coin or 0) + early.amount, early.at
 	early = nil
-	return rise
 end
 
 ns.on("PLAYER_MONEY", "loot coin", function()
@@ -263,15 +267,7 @@ ns.on("LOOT_SLOT_CLEARED", "loot", function(slot)
 	end
 	if info.money then
 		info.taken = true
-		local unclaimed = claimUnclaimed(CLAIM_SECONDS)
-		if unclaimed then
-			window.coin, window.coinAt = (window.coin or 0) + unclaimed.amount, unclaimed.at
-		elseif early and GetTime() - early.at <= EARLY_SECONDS then
-			if early.from then
-				early.from.coin = early.from.coin - early.amount
-			end
-			window.coin, window.coinAt = (window.coin or 0) + early.amount, early.at
-		end
+		claimEarly(window)
 		early = nil
 		if not window.awaiting then
 			window.awaiting = true
@@ -302,13 +298,10 @@ local SETTLE_SECONDS = 1
 local COIN_WAIT_SECONDS = 5
 local closing = {} -- windows closed and not written yet, oldest first
 
--- A window closed with its money slot showing: fast auto-loot clears it after the close, so the rise
--- given to no window just before is its coin, else the next one within CLAIM_SECONDS.
+-- A window closed with its money slot showing: fast auto-loot clears it after the close, so the rises
+-- just before are its coin, else the next one within CLAIM_SECONDS.
 local function awaitLateCoin(w)
-	local unclaimed = claimUnclaimed(CLAIM_SECONDS)
-	if unclaimed then
-		w.coin, w.coinAt = unclaimed.amount, unclaimed.at
-	end
+	claimEarly(w)
 	w.claimUntil = GetTime() + CLAIM_SECONDS
 	w.awaiting = true
 	awaitingCoin[#awaitingCoin + 1] = w
@@ -433,7 +426,9 @@ ns.on("LOOT_CLOSED", "loot", function()
 		local now = GetTime()
 		local coinDue = w.awaiting and not w.coinAt and not claimOver(w) and now - closed < COIN_WAIT_SECONDS
 		local coinComing = w.coinAt and now - w.coinAt < SETTLE_SECONDS
-		if coinDue or coinComing then
+		-- Rises a later window's money slot can still claim from w: w is written once they can't.
+		local claimable = early and early.from == w and now - early.at <= CLAIM_SECONDS
+		if coinDue or coinComing or claimable then
 			ns.after(SETTLE_SECONDS, "loot", settle)
 			return
 		end
