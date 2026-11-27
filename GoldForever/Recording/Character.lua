@@ -35,6 +35,23 @@ local function readCurrencies()
 	me.currencies = { items = Encode.items(amounts), t = ns.now() }
 end
 
+-- One currencyChange row per change of a currency, from CURRENCY_DISPLAY_UPDATE's ID, total and change (retail
+-- and Forever pass them; an update without them, a list refresh, records nothing). npc: the NPC of an open
+-- merchant, gossip or quest frame, which tells a crate handed to a camp clerk from other gains.
+local function currencyChanged(id, total, change)
+	local me = ns.me()
+	if not me or type(id) ~= "number" or type(total) ~= "number" or type(change) ~= "number" or change == 0 then
+		return
+	end
+	local names = ns.db().catalogue.currencies
+	if not names[id] and C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo then
+		local info = C_CurrencyInfo.GetCurrencyInfo(id)
+		names[id] = info and info.name and Encode.name(info.name) or nil
+	end
+	ns.record("currencyChange", { t = ns.now(), char = me.ref, currency = id, delta = change, total = total,
+		npc = UnitGUID and Encode.npcId(ns.readable(UnitGUID("npc"))), map = C_Map.GetBestMapForUnit("player") })
+end
+
 -- Each faction's "factionID:reaction:value" as the client lists them now, its name catalogued.
 local function factionStandings(names)
 	local standing = {}
@@ -119,6 +136,9 @@ ns.module("Character", {
 	end,
 })
 ns.on("CURRENCY_DISPLAY_UPDATE", "currencies", ns.throttle("currencies", 10, readCurrencies))
+ns.on("CURRENCY_DISPLAY_UPDATE", "currencyChange", function(id, total, change)
+	ns.safely("currencyChange", currencyChanged, id, total, change)
+end)
 ns.on("UPDATE_FACTION", "reputation", ns.throttle("reputation", 10, readReputation))
 ns.on("PLAYER_EQUIPMENT_CHANGED", "gear", ns.throttle("gear", 5, readGear))
 

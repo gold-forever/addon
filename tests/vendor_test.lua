@@ -49,13 +49,13 @@ eq(save.catalogue.vendor[238560], nil, "the currency item has none")
 eq(save.catalogue.merchants[12345]:find("2589+238560", 1, true) ~= nil, true, "the vendor lists both")
 
 -- The merchant row ends with the visitor's side (H, A, or empty for a neutral visitor), as a trainer's place.
-eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+238560,H,", "a Horde visitor records side H")
+eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+238560,H,,", "a Horde visitor records side H")
 faction = "Alliance"
 visit()
-eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+238560,A,", "an Alliance visitor records side A")
+eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+238560,A,,", "an Alliance visitor records side A")
 faction = "Neutral"
 visit()
-eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+238560,,", "a neutral visitor records no side")
+eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+238560,,,", "a neutral visitor records no side")
 
 -- Schema 13 (gf#393): the vendor row ends with the visitor's standing with the vendor (UnitReaction, 1 Hated …
 -- 8 Exalted), the price having been seen at it; the merchant row with the wares whose tooltip says
@@ -85,12 +85,12 @@ C_TooltipInfo = {
 faction = "Horde"
 visit()
 eq(save.catalogue.vendor[2589], "50,,1792517535,1,6", "the vendor price ends with the visitor's standing, Honored")
-eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+238560,H,238560:6:76", "the ware that needs Honored with Orgrimmar")
+eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+238560,H,238560:6:76,", "the ware that needs Honored with Orgrimmar")
 
 tooltips[2] = { "Recipe: Thing", "Requires Darkspear Trolls - Reverée" }
 tooltips[1] = { "Linen Cloth", "Requires Orgrimmar - Exalted" }
 visit()
-eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+238560,H,2589:8:76+238560:7:", "a faction not catalogued: no ID; a feminine label reads too")
+eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+238560,H,2589:8:76+238560:7:,", "a faction not catalogued: no ID; a feminine label reads too")
 
 tooltips = {}
 -- Friendly and below are written as unknown: a vendor of no reputation faction reads Friendly too, and its
@@ -105,7 +105,7 @@ for _, high in ipairs({ 6, 7, 8 }) do
 	visit()
 	eq(save.catalogue.vendor[2589], "50,,1792517535,1," .. high, "Honored and up recorded: " .. high)
 end
-eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+238560,H,", "no ware needs a standing: requires empty")
+eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+238560,H,,", "no ware needs a standing: requires empty")
 
 -- Forever's client: no C_TooltipInfo; the addon's own hidden tooltip reads the ware.
 C_TooltipInfo = nil
@@ -131,13 +131,53 @@ eq(save.catalogue.vendor[2589], "50,,1792517535,1,8", "Forever: Exalted")
 reaction = 5
 visit()
 eq(save.catalogue.vendor[2589], "50,,1792517535,1,", "Forever: Friendly is unknown")
-eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+238560,H,238560:7:76", "Forever: the hidden tooltip's requirement")
+eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+238560,H,238560:7:76,", "Forever: the hidden tooltip's requirement")
 
 -- A client where the calls are missing or raise: the rows as before, their new columns empty, no error.
 UnitReaction = nil
 tip.SetMerchantItem = function() error("no merchant item") end
 visit()
 eq(save.catalogue.vendor[2589], "50,,1792517535,1,", "no UnitReaction: no standing")
-eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+238560,H,", "a tooltip that raises: no requirement")
+eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+238560,H,,", "a tooltip that raises: no requirement")
+
+-- Schema 15: the merchant row ends with each ware's extended cost (GetMerchantItemCostInfo, GetMerchantItemCostItem),
+-- "item=<kind><id>*<amount>" with kind c for a currency and i for an item, more than one joined by ";", wares by
+-- "+". A ware sold for gold alone has none; the gold is the vendor row's.
+UnitReaction = nil
+stock = {
+	{ id = 2589, price = 50, quantity = 1, available = -1, extended = false },
+	{ id = 262902, price = 0, quantity = 1, available = -1, extended = true },
+	{ id = 262766, price = 0, quantity = 1, available = -1, extended = true },
+	{ id = 262800, price = 2500, quantity = 1, available = -1, extended = true },
+}
+local costs = {
+	[2] = { { 15, "|cff00aaff|Hcurrency:3402:0|h[Merchant's Favor]|h|r" } },
+	[3] = { { 6000, "|cff00aaff|Hcurrency:3402:0|h[Merchant's Favor]|h|r" } },
+	[4] = { { 3, "|cffffffff|Hitem:2589::::::::80:::::|h[Linen Cloth]|h|r" }, { 2, "|cff00aaff|Hcurrency:3402|h[Merchant's Favor]|h|r" } },
+}
+function GetMerchantItemCostInfo(i) return #(costs[i] or {}) end
+function GetMerchantItemCostItem(i, n)
+	local cost = costs[i][n]
+	return "icon", cost[1], cost[2], "name"
+end
+visit()
+eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+262902+262766+262800,H,,262902=c3402*15+262766=c3402*6000+262800=i2589*3;c3402*2",
+	"a Favor cost, a large one, and an item and Favor cost; the gold-only ware has none")
+eq(save.catalogue.vendor[262800], nil, "a ware with an extended cost has no vendor price, gold or not")
+
+-- A cost the client has not loaded (no link) or names no amount is left out; a ware with none left has no entry.
+costs[2] = { { 15, nil } }
+costs[3] = { { nil, "|Hcurrency:3402|h" } }
+costs[4] = { { 3, "|Hitem:2589|h" }, { 2, nil } }
+visit()
+eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+262902+262766+262800,H,,262800=i2589*3", "unread costs left out")
+
+-- A client without the calls, or one that raises: the row as before, costs empty, no error.
+GetMerchantItemCostItem = function() error("no cost") end
+visit()
+eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+262902+262766+262800,H,,", "a cost call that raises: no costs")
+GetMerchantItemCostInfo, GetMerchantItemCostItem = nil, nil
+visit()
+eq(save.catalogue.merchants[12345], "2393,0.5,0.5,2589+262902+262766+262800,H,,", "no cost calls: no costs")
 
 return checks()

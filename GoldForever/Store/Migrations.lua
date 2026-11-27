@@ -112,6 +112,13 @@ ns.MIGRATIONS = {
 		to = 14,
 		run = function() end,
 	},
+	-- A merchant may end in its wares' costs in currency or items (Market.lua), a quest in its NPC (Ledger.lua), and
+	-- the currencyChange stream is new (Character.lua); the rows kept read as before.
+	{
+		from = 14,
+		to = 15,
+		run = function() end,
+	},
 }
 
 -- `save` brought to `schema` by `migrations`: the same table when none was needed, else an upgraded copy.

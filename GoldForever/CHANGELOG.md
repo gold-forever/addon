@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **What the crafting camps need is recorded for the website.** Opening a vendor now records what each ware costs in currency or items, such as a camp recipe's price in Merchant's Favor, not only what it costs in gold. Every gain or loss of a currency is recorded with the balance after it and, when you are talking to an NPC, which NPC it was, so a filled Waylaid Crate handed to the camp clerk can be told from other Favor. A quest you take or hand in now records the NPC you took it from or handed it to, so the site can tell which customer a Craftsman's Writ went to.
+
 - **Your auction house searches now help keep prices fresh.** Every search the game answers while Gold Forever is loaded, from Blizzard's window, Gold Forever's own Sell and Auctions views or another addon, is saved for the website as a small scan of just the items searched, so their shared prices can update between full scans. Your own listings are left out, and so are those only your other characters own. Searches made while a full scan is running are not saved, and when the save grows too big these small scans are dropped before any full scan.
 
 - **Pets and demons are no longer recorded as creatures.** On WoW: Forever a warlock's demon looks to the game like any creature, so the addon recorded it under the name its player gave it: an Imp became "Garuri" in the shared creature list. A pet, demon, guardian or other unit a player controls is now never recorded, whether targeted, moused over, on a nameplate or in a tooltip. The same creature in the wild is recorded as before.

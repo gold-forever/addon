@@ -5,7 +5,7 @@ local _, ns = ...
 local Encode = ns.Encode
 
 -- The save's schema: raised by one with each migration (Migrations.lua).
-ns.SCHEMA = 14
+ns.SCHEMA = 15
 
 -- Column dictionary: every stream and catalogue entry the save holds, by the file that records it, in
 -- the order the TOCs load them.
@@ -44,9 +44,11 @@ ns.FIELDS = {
 	-- schema 13): the visitor's reaction with the vendor, 1 Hated … 8 Exalted, as the price was seen at; empty
 	-- when unknown. requires (from schema 13): the wares whose tooltip says "Requires <faction> - <standing>",
 	-- each "item:standing:faction" (the faction's ID, empty when its name is not in catalogue.factions), joined
-	-- by "+"; empty when none does.
+	-- by "+"; empty when none does. costs (from schema 15): what each ware with an extended cost costs besides gold,
+	-- for the crafting camps' recipes sold for Merchant's Favor: "item=<kind><id>*<amount>", kind c for a currency and
+	-- i for an item, more than one joined by ";", wares by "+"; empty when no ware has one. Gold is the vendor row's.
 	vendor = "buy,limited,t,qty,standing",
-	merchant = "map,x,y,items,side,requires",
+	merchant = "map,x,y,items,side,requires,costs",
 	trainerPlace = "map,x,y,side",
 	-- Trade.lua.
 	merchantTrade = "t,char,kind,item,qty,price,map",
@@ -55,7 +57,9 @@ ns.FIELDS = {
 	money = "t,char,delta,ctx",
 	-- items: a turn-in's reward items, the fixed ones and the one chosen (Encode.items), as the reward window
 	-- showed them; empty for an accept, a quest turned in without the window, and rows written before it.
-	quest = "t,char,quest,kind,xp,money,map,items",
+	-- npc (from schema 15): the NPC the quest was taken from or handed to, its frame open; with the rep row at the
+	-- same t it names a Craftsman's Writ's customer. Empty without a frame and in rows written before it.
+	quest = "t,char,quest,kind,xp,money,map,items,npc",
 	questName = "name",
 	flight = "t,char,from,to,cost,map",
 	taxiNode = "name",
@@ -72,6 +76,11 @@ ns.FIELDS = {
 	trainerService = "name,category,icon,cost,skill,skillRank,level,spell",
 	-- Character.lua.
 	currency = "name",
+	-- Character.lua (from schema 15): one row per change of a currency (CURRENCY_DISPLAY_UPDATE), for the crafting
+	-- camps' Merchant's Favor (3402). delta: the change, below 0 for a loss; total: the balance after it. npc: the
+	-- NPC of an open merchant, gossip or quest frame, so a crate handed to a camp clerk is told from other gains;
+	-- empty in the open. Not "currency": that names catalogue.currencies' row.
+	currencyChange = "t,char,currency,delta,total,npc,map",
 	faction = "name",
 	-- Legacy.lua.
 	legacyPerk = "name,maxRank,spell,description,tree,x,y",

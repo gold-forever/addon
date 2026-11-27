@@ -1231,7 +1231,9 @@ fire("MERCHANT_SHOW")
 wait(1)
 -- The vendor price with the visitor's standing, the ware that needs one (gf#393).
 seen("VENDOR STANDING ", tostring(string.match(GoldForeverDB.catalogue.vendor[159] or "", "^25,,%d+,5,(%d*)$")), "6")
-seen("WARE NEEDS ", tostring(string.match(GoldForeverDB.catalogue.merchants[8661] or "", ",([^,]*)$")), "159:6:")
+seen("WARE NEEDS ", tostring(string.match(GoldForeverDB.catalogue.merchants[8661] or "", ",([^,]*),[^,]*$")), "159:6:")
+-- The ware is sold for gold alone: no extended cost in the merchant row's last column (schema 15).
+seen("WARE COSTS ", tostring(string.match(GoldForeverDB.catalogue.merchants[8661] or "", ",([^,]*)$")), "")
 -- The trainer was left without its close event; its frame is hidden, so the sale is the vendor's alone.
 ClassTrainerFrame = { IsShown = function() return false end }
 money = money + 37; fire("PLAYER_MONEY")

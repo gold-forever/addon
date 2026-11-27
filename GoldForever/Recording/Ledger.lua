@@ -360,18 +360,23 @@ local function questName(id)
 	end
 end
 
-local function quest(id, kind, xp, reward, items)
+-- The NPC whose quest or gossip frame is open; nil without one, or on a client without UnitGUID.
+local function questNpc()
+	return UnitGUID and Encode.npcId(ns.readable(UnitGUID("npc")))
+end
+
+local function quest(id, kind, xp, reward, items, npc)
 	local me = ns.me()
 	if not me or not id then
 		return
 	end
-	ns.record("quest", { t = ns.now(), char = me.ref, quest = id, kind = kind, xp = xp, money = reward, map = C_Map.GetBestMapForUnit("player"), items = items })
+	ns.record("quest", { t = ns.now(), char = me.ref, quest = id, kind = kind, xp = xp, money = reward, map = C_Map.GetBestMapForUnit("player"), items = items, npc = npc })
 	questName(id)
 end
 
 -- The items of the reward window's quest, fixed and the one chosen, as Encode.items; read when the player
--- clicks Complete Quest, since the window may close before the turn-in's event.
-local rewarded -- { quest, items }
+-- clicks Complete Quest, since the window may close before the turn-in's event; so is the NPC it was handed to.
+local rewarded -- { quest, items, npc }
 
 local function addReward(counts, kind, i)
 	local _, _, n, _, _, id = GetQuestItemInfo(kind, i)
@@ -389,7 +394,7 @@ local function chosen(choice)
 	if choice and choice >= 1 and choice <= GetNumQuestChoices() then
 		addReward(counts, "choice", choice)
 	end
-	rewarded = { quest = GetQuestID(), items = next(counts) and Encode.items(counts) or nil }
+	rewarded = { quest = GetQuestID(), items = next(counts) and Encode.items(counts) or nil, npc = questNpc() }
 end
 
 if GetQuestReward and GetQuestID and GetQuestItemInfo and GetQuestItemLink then
@@ -400,14 +405,14 @@ end
 
 ns.on("QUEST_ACCEPTED", "quest", function(a, b)
 	-- Mainline passes the quest ID first; older clients pass the log index, then the ID.
-	quest(b or a, "accept")
+	quest(b or a, "accept", nil, nil, nil, questNpc())
 end)
 -- ns.questAt: GetTime() of the last quest turned in, for money and XP from it (Levelling.lua).
 ns.on("QUEST_TURNED_IN", "quest", function(id, xp, reward)
 	ns.questAt = GetTime()
-	local items = rewarded and rewarded.quest == id and rewarded.items or nil
+	local window = rewarded and rewarded.quest == id and rewarded or {}
 	rewarded = nil
-	quest(id, "done", xp, reward, items)
+	quest(id, "done", xp, reward, window.items, window.npc or questNpc())
 end)
 
 -- Flights ----------------------------------------------------------------------------------------

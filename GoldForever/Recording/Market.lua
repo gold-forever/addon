@@ -546,10 +546,42 @@ local function requirement(i)
 	return ok and needs or nil
 end
 
+-- What ware i costs besides gold, "<kind><id>*<amount>" for each cost joined by ";" (kind c for a currency, i
+-- for an item); nil when the client has no answer. A cost not loaded yet (no link or no amount) is left out.
+local COST_KINDS = { c = "currency:(%d+)", i = "item:(%d+)" }
+local function costOf(amount, link)
+	if type(link) ~= "string" or not tonumber(amount) then
+		return nil
+	end
+	for kind, pattern in pairs(COST_KINDS) do
+		local id = string.match(link, pattern)
+		if id then
+			return kind .. id .. "*" .. amount
+		end
+	end
+	return nil
+end
+
+local function readCosts(i)
+	local parts = {}
+	for n = 1, GetMerchantItemCostInfo(i) or 0 do
+		local _, amount, link = GetMerchantItemCostItem(i, n)
+		parts[#parts + 1] = costOf(amount, link)
+	end
+	return parts[1] and table.concat(parts, ";") or nil
+end
+
+-- A client without the calls, or one that raises, records no cost.
+local function costs(i)
+	local ok, cost = pcall(readCosts, i)
+	return ok and cost or nil
+end
+
 local function readMerchant()
 	local vendor = ns.db().catalogue.vendor
 	local sold = {} -- every item this vendor sells, for "where to buy" (recipes in particular)
 	local needs = {} -- "item:standing:faction" for each ware that needs a standing
+	local priced = {} -- "item=cost" for each ware with an extended cost (currency or items)
 	local standing = visitorStanding()
 	for i = 1, GetMerchantNumItems() do
 		local id = GetMerchantItemID(i)
@@ -570,6 +602,10 @@ local function readMerchant()
 			if need then
 				needs[#needs + 1] = id .. ":" .. need
 			end
+			local cost = costs(i)
+			if cost then
+				priced[#priced + 1] = id .. "=" .. cost
+			end
 		end
 		if id and price and price > 0 and not extended then
 			vendor[id] = Encode.row(price, available and available >= 0 or nil, ns.now(), quantity, standing)
@@ -579,7 +615,7 @@ local function readMerchant()
 	if npc and #sold > 0 then
 		local map, x, y = ns.position()
 		ns.db().catalogue.merchants[npc] = Encode.row(map, x, y, table.concat(sold, "+"), SIDES[UnitFactionGroup("player")],
-			table.concat(needs, "+"))
+			table.concat(needs, "+"), table.concat(priced, "+"))
 	end
 end
 
