@@ -221,6 +221,18 @@ ns.Locale.add("koKR", {
 	["You have no auctions up."] = "등록된 경매가 없습니다.",
 	["%d of your %d auctions are undercut past %d%%."] = "내 경매 중 %d개(전체 %d개)가 %d%% 넘게 언더컷되었습니다.",
 	["Auctions"] = "경매",
+	-- Surfaces: HubCamp
+	["CRAFTING CAMP"] = "제작 야영지",
+	["CRAFTING CAMP · %s"] = "제작 야영지 · %s",
+	["Merchant's Favor"] = "상인의 호의",
+	["%s / %s · %s to %s"] = "%s / %s · %s까지 %s",
+	["%d writ delivered today"] = "오늘 주문서 %d개 납품",
+	["%d writs delivered today"] = "오늘 주문서 %d개 납품",
+	["Shipping Label not done: your first filled crate gives 2,000 reputation and 50 Favor."] = "\"Shipping Label\" 미완료: 처음 채운 상자가 평판 2,000과 호의 50을 줍니다.",
+	["No standing with the camp yet. Your first filled crate, handed in at the camp, gives 2,000 reputation and 50 Favor."] = "아직 야영지 평판이 없습니다. 처음 채운 상자를 야영지에 반납하면 평판 2,000과 호의 50을 받습니다.",
+	["Cheapest Favor: %s"] = "가장 싼 호의: %s",
+	["Cheapest Favor: scan the auction house first."] = "가장 싼 호의: 먼저 경매장을 검색하세요.",
+	["from your scan %s"] = "검색 %s 기준",
 	-- Surfaces: HubHome
 	["Open >"] = "열기 >",
 	["Scan the auction house"] = "경매장 스캔",

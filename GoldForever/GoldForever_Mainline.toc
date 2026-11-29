@@ -133,6 +133,8 @@ Surfaces\FirstRun.lua
 Tools\MailHelper.lua
 Surfaces\MailPanel.lua
 ReadModels\HomeView.lua
+ReadModels\CampView.lua
+Surfaces\HubCamp.lua
 Surfaces\HubHome.lua
 ReadModels\LedgerView.lua
 Surfaces\HubLedger.lua

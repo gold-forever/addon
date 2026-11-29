@@ -221,6 +221,18 @@ ns.Locale.add("zhCN", {
 	["You have no auctions up."] = "你没有在售的拍卖。",
 	["%d of your %d auctions are undercut past %d%%."] = "有 %d 个拍卖（共 %d 个）被压价超过 %d%%。",
 	["Auctions"] = "拍卖",
+	-- Surfaces: HubCamp
+	["CRAFTING CAMP"] = "制造营地",
+	["CRAFTING CAMP · %s"] = "制造营地 · %s",
+	["Merchant's Favor"] = "商人的青睐",
+	["%s / %s · %s to %s"] = "%s / %s · 距%s还差 %s",
+	["%d writ delivered today"] = "今天交付 %d 个订单",
+	["%d writs delivered today"] = "今天交付 %d 个订单",
+	["Shipping Label not done: your first filled crate gives 2,000 reputation and 50 Favor."] = "\"Shipping Label\"未完成：你装满的第一个箱子给 2000 声望和 50 青睐。",
+	["No standing with the camp yet. Your first filled crate, handed in at the camp, gives 2,000 reputation and 50 Favor."] = "还没有营地声望。你装满的第一个箱子交到营地，给 2000 声望和 50 青睐。",
+	["Cheapest Favor: %s"] = "最便宜的青睐：%s",
+	["Cheapest Favor: scan the auction house first."] = "最便宜的青睐：请先扫描拍卖行。",
+	["from your scan %s"] = "来自你 %s 的扫描",
 	-- Surfaces: HubHome
 	["Open >"] = "打开 >",
 	["Scan the auction house"] = "扫描拍卖行",

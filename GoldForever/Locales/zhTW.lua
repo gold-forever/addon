@@ -221,6 +221,18 @@ ns.Locale.add("zhTW", {
 	["You have no auctions up."] = "你沒有上架中的拍賣。",
 	["%d of your %d auctions are undercut past %d%%."] = "你的 %d / %d 個拍賣被壓價超過 %d%%。",
 	["Auctions"] = "拍賣",
+	-- Surfaces: HubCamp
+	["CRAFTING CAMP"] = "製造營地",
+	["CRAFTING CAMP · %s"] = "製造營地 · %s",
+	["Merchant's Favor"] = "商人的青睞",
+	["%s / %s · %s to %s"] = "%s / %s · 距%s還差 %s",
+	["%d writ delivered today"] = "今天交付 %d 個訂單",
+	["%d writs delivered today"] = "今天交付 %d 個訂單",
+	["Shipping Label not done: your first filled crate gives 2,000 reputation and 50 Favor."] = "「Shipping Label」未完成：你裝滿的第一個箱子給 2000 聲望和 50 青睞。",
+	["No standing with the camp yet. Your first filled crate, handed in at the camp, gives 2,000 reputation and 50 Favor."] = "還沒有營地聲望。你裝滿的第一個箱子交到營地，給 2000 聲望和 50 青睞。",
+	["Cheapest Favor: %s"] = "最便宜的青睞：%s",
+	["Cheapest Favor: scan the auction house first."] = "最便宜的青睞：請先掃描拍賣場。",
+	["from your scan %s"] = "來自你 %s 的掃描",
 	-- Surfaces: HubHome
 	["Open >"] = "開啟 >",
 	["Scan the auction house"] = "掃描拍賣場",

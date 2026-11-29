@@ -220,6 +220,18 @@ ns.Locale.source({
 	"You have no auctions up.",
 	"%d of your %d auctions are undercut past %d%%.",
 	"Auctions",
+	-- Surfaces: HubCamp
+	"CRAFTING CAMP",
+	"CRAFTING CAMP · %s",
+	"Merchant's Favor",
+	"%s / %s · %s to %s",
+	"%d writ delivered today",
+	"%d writs delivered today",
+	"Shipping Label not done: your first filled crate gives 2,000 reputation and 50 Favor.",
+	"No standing with the camp yet. Your first filled crate, handed in at the camp, gives 2,000 reputation and 50 Favor.",
+	"Cheapest Favor: %s",
+	"Cheapest Favor: scan the auction house first.",
+	"from your scan %s",
 	-- Surfaces: HubHome
 	"Open >",
 	"Scan the auction house",

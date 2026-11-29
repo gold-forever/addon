@@ -222,6 +222,18 @@ ns.Locale.add("itIT", {
 	["You have no auctions up."] = "Non hai aste in corso.",
 	["%d of your %d auctions are undercut past %d%%."] = "%d delle tue %d aste sono ribassate oltre il %d%%.",
 	["Auctions"] = "Aste",
+	-- Surfaces: HubCamp
+	["CRAFTING CAMP"] = "CAMPO ARTIGIANO",
+	["CRAFTING CAMP · %s"] = "CAMPO ARTIGIANO · %s",
+	["Merchant's Favor"] = "Favore dei mercanti",
+	["%s / %s · %s to %s"] = "%s / %s · %s a %s",
+	["%d writ delivered today"] = "%d ordine consegnato oggi",
+	["%d writs delivered today"] = "%d ordini consegnati oggi",
+	["Shipping Label not done: your first filled crate gives 2,000 reputation and 50 Favor."] = "«Shipping Label» non fatta: la tua prima cassa piena dà 2.000 di reputazione e 50 Favore.",
+	["No standing with the camp yet. Your first filled crate, handed in at the camp, gives 2,000 reputation and 50 Favor."] = "Ancora nessuna reputazione con il campo. La tua prima cassa piena, consegnata al campo, dà 2.000 di reputazione e 50 Favore.",
+	["Cheapest Favor: %s"] = "Favore più economico: %s",
+	["Cheapest Favor: scan the auction house first."] = "Favore più economico: scansiona prima la casa d'aste.",
+	["from your scan %s"] = "dalla tua scansione %s",
 	-- Surfaces: HubHome
 	["Open >"] = "Apri >",
 	["Scan the auction house"] = "Scansiona la casa d'aste",

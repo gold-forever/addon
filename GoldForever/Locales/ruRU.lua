@@ -222,6 +222,18 @@ ns.Locale.add("ruRU", {
 	["You have no auctions up."] = "У вас нет выставленных аукционов.",
 	["%d of your %d auctions are undercut past %d%%."] = "Перебито %d из %d ваших аукционов: больше чем на %d%%.",
 	["Auctions"] = "Аукционы",
+	-- Surfaces: HubCamp
+	["CRAFTING CAMP"] = "РЕМЕСЛЕННЫЙ ЛАГЕРЬ",
+	["CRAFTING CAMP · %s"] = "РЕМЕСЛЕННЫЙ ЛАГЕРЬ · %s",
+	["Merchant's Favor"] = "Благосклонность торговцев",
+	["%s / %s · %s to %s"] = "%s / %s · %s до «%s»",
+	["%d writ delivered today"] = "Заказов сдано сегодня: %d",
+	["%d writs delivered today"] = "Заказов сдано сегодня: %d",
+	["Shipping Label not done: your first filled crate gives 2,000 reputation and 50 Favor."] = "«Shipping Label» не выполнено: ваш первый заполненный ящик даёт 2000 репутации и 50 благосклонности.",
+	["No standing with the camp yet. Your first filled crate, handed in at the camp, gives 2,000 reputation and 50 Favor."] = "Репутации с лагерем пока нет. Ваш первый заполненный ящик, сданный в лагере, даёт 2000 репутации и 50 благосклонности.",
+	["Cheapest Favor: %s"] = "Самая дешёвая благосклонность: %s",
+	["Cheapest Favor: scan the auction house first."] = "Самая дешёвая благосклонность: сначала просканируйте аукцион.",
+	["from your scan %s"] = "по вашему скану %s",
 	-- Surfaces: HubHome
 	["Open >"] = "Открыть >",
 	["Scan the auction house"] = "Сканировать аукционный дом",

@@ -4709,6 +4709,19 @@ do
   end
   SlashCmdList.GOLDFOREVER("ui home")
   seen("HOME SCAN, ALLIANCE SCAN ONLY ", shown("No scan yet") or shown("Last scan"), "No scan yet: open the auction house", "Last scan 2h ago: scan again")
+  -- Home's crafting camp card (design 014 §7.2 item 7): Honored with the Horde camp, 820 Favor, no Horde prices.
+  local currencies, reputation = me.currencies, me.reputation
+  me.currencies, me.reputation = { items = "3402*820" }, { factions = "2587:6:11450" }
+  local function has(text)
+    for fs in pairs(fontStrings) do
+      if type(fs.text) == "string" and fs.text:find(text, 1, true) then return true end
+    end
+    return false
+  end
+  SlashCmdList.GOLDFOREVER("ui home")
+  local camp = tostring(shown("CRAFTING CAMP") ~= nil) .. " " .. tostring(has("11,450 / 21,000 · 9,550 to ")) .. " " .. tostring(has("Cheapest Favor: scan the auction house first."))
+  seen("HOME CAMP ", camp, "true true true", "true true true")
+  me.currencies, me.reputation = currencies, reputation
   -- The Scan tab drawn as after a /reload, with no scan this session (opening the auction house would
   -- start one, as the session set it to).
   ns.AuctionPanel.panel().scan:Refresh()

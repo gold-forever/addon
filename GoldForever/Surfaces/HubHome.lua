@@ -89,10 +89,9 @@ end
 
 local function column(page, half, x, title, rows, rowH)
 	local label = UI.Text(page, title, { size = "xs", medium = true, tone = "faint" })
-	label:SetPoint("TOPLEFT", x, -140)
 	local card = UI.Panel(page, { color = Theme.color.surfaceRaised, borderColor = Theme.color.border })
-	card:SetPoint("TOPLEFT", x, -158)
 	card:SetSize(half, rows * rowH + 16)
+	card.label, card.x = label, x
 	card.rows = {}
 	for i = 1, rows do
 		local r = CreateFrame("Frame", nil, card)
@@ -107,15 +106,23 @@ local function column(page, half, x, title, rows, rowH)
 	return card, label
 end
 
+-- A column's label at y and its card under it: they move down as the camp card above them grows.
+local function place(card, y)
+	card.label:ClearAllPoints()
+	card.label:SetPoint("TOPLEFT", card.x, y)
+	card:ClearAllPoints()
+	card:SetPoint("TOPLEFT", card.x, y - 18)
+end
+
 -- A gold goal (owner's answer, 2026-10-24): gold across all characters against an amount and a date.
 -- Set, the strip shows the goal and an X that cancels it on a second press; unset, the amount field, the
 -- days and Set (addon#48).
 local CANCEL_ARMED = 5 -- seconds the first press on the X waits for the second
 
-local function buildGoal(page)
-	local goalStrip = CreateFrame("Frame", nil, page)
+local function buildGoal(page, body)
+	local goalStrip = CreateFrame("Frame", nil, body)
 	goalStrip:SetPoint("TOPLEFT", 0, -86)
-	goalStrip:SetPoint("RIGHT", page, "RIGHT")
+	goalStrip:SetPoint("RIGHT", body, "RIGHT")
 	goalStrip:SetHeight(42)
 	local goalText = UI.Text(goalStrip, "", { size = "sm" })
 	goalText:SetPoint("TOPLEFT")
@@ -289,17 +296,21 @@ local function fillSell(sell, home)
 		or L["Nothing priced in your bags. Scan the auction house for prices."]) or "")
 end
 
--- The next moves, from the save and the prices; today's money by where it came from; and the bag items
--- worth most.
+-- The next moves, from the save and the prices; the crafting camp; today's money by where it came from;
+-- and the bag items worth most. The page scrolls: with the camp card it is taller than the window.
+local CAMP_Y = -140
+
 local function buildHome(page)
 	local W = Kit.pageWidth(page)
 	local GAP = 16
 	local cardW = math.floor((W - GAP * 2) / 3)
 	local half = math.floor((W - GAP) / 2)
-	local actions = buildActions(page, cardW, GAP)
-	local goal = buildGoal(page)
-	local today, todayLabel = buildToday(page, half)
-	local sell = buildSell(page, half, GAP)
+	local body = Kit.scrollBody(page, W, 600)
+	local actions = buildActions(body, cardW, GAP)
+	local goal = buildGoal(page, body)
+	local camp = ns.HubCamp.build(body, 0, CAMP_Y, W)
+	local today, todayLabel = buildToday(body, half)
+	local sell = buildSell(body, half, GAP)
 
 	homes[#homes + 1] = page
 
@@ -310,6 +321,11 @@ local function buildHome(page)
 		end)
 		fillActions(actions, home, now)
 		fillGoal(goal, home, now)
+		camp:Fill(now)
+		local columnsY = CAMP_Y - camp.height - GAP
+		place(today, columnsY)
+		place(sell, columnsY)
+		body:SetHeight(-columnsY + 18 + math.max(today:GetHeight(), sell:GetHeight()))
 		fillToday(today, todayLabel, home)
 		fillSell(sell, home)
 	end
