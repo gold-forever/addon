@@ -127,13 +127,19 @@ ns.on("PLAYER_REGEN_DISABLED", "session fights", function()
 	end)
 end)
 
+-- A battleground's or arena's kill XP is an enemy player's: no kill, as their corpses are none (Kills.lua).
+local function inPvp()
+	local _, kind = IsInInstance()
+	return kind == "pvp" or kind == "arena"
+end
+
 ns.listen("xpGained", "xp listener", function(gained, kind)
 	local s = current()
 	if not s then
 		return
 	end
 	s.xp = s.xp + gained
-	if kind == "kill" or kind == "boss" then
+	if (kind == "kill" or kind == "boss") and not inPvp() then
 		s.killXp = s.killXp + gained
 		s.xpKills = (s.xpKills or 0) + 1
 		if fight then
@@ -148,6 +154,9 @@ end)
 -- The session's kills, for the tests.
 ns.test.sessionKills = function()
 	return session and session.kills
+end
+ns.test.session = function()
+	return session
 end
 
 -- What shows the session (the HUD) is told when it changes: "loot" and "restored" may bring it up,

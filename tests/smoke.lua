@@ -3705,13 +3705,37 @@ seen("MOB ", tostring(GameTooltip.lines[1]) .. " | " .. tostring(GameTooltip.lin
 -- One more loot of that mob after its tooltip was built: counted in place, not by reading every row.
 -- It is a fight of its own with no kill XP (a grey mob): its corpse counts as one kill once the fight
 -- closes, and looting it again later counts nothing.
-local killsBefore = ns.test.sessionKills() or 0
+-- An enemy player's corpse in the same window (a battleground) is no kill; its coin still counts.
+local killsBefore, coinBefore = ns.test.sessionKills() or 0, (ns.test.session() or {}).coin or 0
 fire("PLAYER_REGEN_DISABLED")
 fire("PLAYER_REGEN_ENABLED")
-slots = { { kind = 2, sources = { "Creature-0-4620-0-12-1922-000J", 40 } } }
-fire("LOOT_READY") fire("LOOT_SLOT_CLEARED", 1) money = money + 40; fire("PLAYER_MONEY") fire("LOOT_CLOSED")
+slots = { { kind = 2, sources = { "Creature-0-4620-0-12-1922-000J", 40, "Player-4620-0E0E0E0E", 25 } } }
+fire("LOOT_READY") fire("LOOT_SLOT_CLEARED", 1) money = money + 65; fire("PLAYER_MONEY") fire("LOOT_CLOSED")
 wait(10)
-assert(ns.test.sessionKills() == killsBefore + 1, "a grey mob's corpse is a kill: " .. tostring(ns.test.sessionKills()) .. " after " .. killsBefore)
+assert(ns.test.sessionKills() == killsBefore + 1, "a grey mob's corpse is a kill, the player's beside it none: " .. tostring(ns.test.sessionKills()) .. " after " .. killsBefore)
+assert(ns.test.session().coin == coinBefore + 65, "both corpses' coin counts: " .. tostring(ns.test.session().coin) .. " after " .. coinBefore)
+-- An enemy player's corpse alone, in a fight of its own: no kill, its coin counts.
+fire("PLAYER_REGEN_DISABLED")
+fire("PLAYER_REGEN_ENABLED")
+slots = { { kind = 2, sources = { "Player-4620-0F0F0F0F", 30 } } }
+fire("LOOT_READY") fire("LOOT_SLOT_CLEARED", 1) money = money + 30; fire("PLAYER_MONEY") fire("LOOT_CLOSED")
+wait(10)
+assert(ns.test.sessionKills() == killsBefore + 1, "an enemy player's corpse is no kill: " .. tostring(ns.test.sessionKills()))
+assert(ns.test.session().coin == coinBefore + 95, "its coin counts: " .. tostring(ns.test.session().coin))
+-- XP from a kill in a battleground or arena (an enemy player's): XP, but no kill and no XP a kill.
+do
+  local s, inside = ns.test.session(), IsInInstance
+  local kills, xpKills, killXp, xp = s.kills, s.xpKills, s.killXp, s.xp
+  IsInInstance = function() return true, "pvp" end
+  fire("PLAYER_REGEN_DISABLED")
+  ns.emit("xpGained", 200, "kill")
+  fire("PLAYER_REGEN_ENABLED")
+  wait(10)
+  ns.emit("xpGained", 150, "kill") -- after the fight
+  IsInInstance = inside
+  assert(s.kills == kills and s.xpKills == xpKills and s.killXp == killXp, "a battleground kill's XP is no kill: " .. s.kills .. " after " .. kills .. ", " .. s.killXp .. " kill XP after " .. killXp)
+  assert(s.xp == xp + 350, "its XP still counts: " .. s.xp .. " after " .. xp)
+end
 GameTooltip.lines = {}
 for _, h in ipairs(unitTooltipHooks) do h(GameTooltip, { guid = "Creature-0-4620-0-12-1922-000F" }) end
 seen("MOB AFTER LOOT ", tostring(GameTooltip.lines[1]), "looted 5x · ~3s 68c a loot", "looted 5x · ~2s 18c a loot")
@@ -3830,7 +3854,7 @@ wait(15)
 seen("MAP RECT ", tostring(GoldForeverDB.mapArt and GoldForeverDB.mapArt.rects[1429]), "1415,0.40000,0.60000,0.30000,0.50000", "nil")
 seen("MAP ART ", tostring(GoldForeverDB.mapArt and GoldForeverDB.mapArt.maps[1411]) .. " | maps " .. tostring(GoldForeverDB.mapArt and GoldForeverDB.mapArt.build), "1002,668,256,256;768730+768731+768732+768733 | maps 1.60.1.70450", "nil | maps nil")
 seen("XP ROWS ", tostring(lday.xp and lday.xp[1]), "1792517415,1,330,other,,,1429,30,412,679,,;1792517415,1,400,other,,,1429,30,412,679,,;1792517535,1,300,kill,100,party,1429,30,412,679,,389;1792517535,1,100,boss,100,party,1429,30,412,679,,389;1792517535,1,500,quest,,,1429,30,412,679,,;1792517535,1,55,explore,,,1429,30,412,679,,;1792517535,1,40,gather,,,1429,30,412,679,,;1792517535,1,60,gather,,,1429,30,412,679,,;1792517535,1,10,gather,,,1429,30,412,679,,;1792517535,1,5,other,,,1429,30,412,679,,;1792517535,1,20,kill,,,1429,30,412,679,,;1792517535,1,25,kill,,,1429,30,412,679,Kobold,;1792517535,1,55,explore,,,1429,30,412,679,,;1792517535,1,42530,other,,,1429,30,412,679,,;1792517535,1,700,kill,,,1429,30,412,679,,")
-seen("LEVEL ROWS ", tostring(lday.level and lday.level[1]) .. " | chat listens " .. tostring(ChatFrame1.registered.TIME_PLAYED_MSG), "1792517410,1,login,30,86400,600,79098,1429,412,679;1792517535,1,up,31,90000,0,79450,1429,412,679 | chat listens true")
+seen("LEVEL ROWS ", tostring(lday.level and lday.level[1]) .. " | chat listens " .. tostring(ChatFrame1.registered.TIME_PLAYED_MSG), "1792517410,1,login,30,86400,600,79098,1429,412,679;1792517535,1,up,31,90000,0,79505,1429,412,679 | chat listens true")
 seen("ZONE ROWS ", tostring(lday.zone and lday.zone[1]), "1792517410,1,1429,,;1792517535,1,1446,,;1792517535,1,1429,,;1792517535,1,1429,party,389", "1792517410,1,1429,,;1792517535,1,1429,party,389")
 seen("BOSS ROWS ", tostring(lday.boss and lday.boss[1]) .. " | instance " .. tostring(GoldForeverDB.catalogue.instances and GoldForeverDB.catalogue.instances[389]), "1792517535,1,1443,Taragaman the Hungerer,1,5,,1429,389;1792517535,1,1443,Taragaman the Hungerer,1,5,1,1429,389 | instance Ragefire Chasm,party")
 -- Scans from three days, several a day: the newest two and one from each earlier day stay.
@@ -5026,7 +5050,7 @@ do
   local led = V.ledger(V.rows(db, "money"), V.rows(db, "flight"), nil, 0)
   local cats = {}
   for _, c in ipairs(led.categories) do cats[#cats + 1] = c.key .. "=" .. c.net end
-  seen("UI LEDGER ", table.concat(cats, " ") .. " net " .. led.net, "loot=240 quest=75 vendor=37 net 352")
+  seen("UI LEDGER ", table.concat(cats, " ") .. " net " .. led.net, "loot=295 quest=75 vendor=37 net 407")
   local lv = V.levelling(V.rows(db, "level"), V.rows(db, "xp"), ns.me().ref)
   seen("UI LEVELLING levels ", #lv.levels .. " xp " .. lv.xp .. " perHour " .. tostring(lv.perHour), "2 xp 45130 perHour nil")
 end
@@ -5131,7 +5155,7 @@ assert(GoldForeverDB.events["2026-09-24"] and GoldForeverDB.events["2026-10-01"]
 GoldForeverDB.events["2026-09-24"], GoldForeverDB.events["2026-10-01"] = nil, nil
 GoldForeverDB.exportedAt = exportedBefore
 local after = ns2.test.sessionText and ns2.test.sessionText() or ""
-seen("AFTER RELOAD\n", tostring(after), "Farming 5:32\nCoin: 90c\nItems: 13c\n|cffffffffTotal: 1s 3c|r\n|cffffd100Per hour: 11s 15c|r\nXP: 44400 · 480433/h · level 31 in 6m (~213 kills)\nBags: 8 free\n|cffaaaaaa1x Item, 765: 13c|r")
+seen("AFTER RELOAD\n", tostring(after), "Farming 6:08\nCoin: 1s 45c\nItems: 13c\n|cffffffffTotal: 1s 58c|r\n|cffffd100Per hour: 15s 43c|r\nXP: 44750 · 436941/h · level 31 in 7m (~213 kills)\nBags: 8 free\n|cffaaaaaa1x Item, 765: 13c|r")
 do
   -- The session's searches are saved as targeted scans too (addon#101), kept a day as other scans than full.
   local kinds, searched = {}, {}
