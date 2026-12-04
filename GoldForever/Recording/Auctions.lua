@@ -201,7 +201,8 @@ local function readSale(i, me, db, now, matched)
 	-- invoiceType, itemName, playerName (the buyer: not kept), bid, buyout, deposit, consignment,
 	-- moneyDelay, etherealTime, count, commerceAuction
 	local invoice, itemName, _, bid, buyout, deposit, cut, _, _, count = GetInboxInvoiceInfo(i)
-	if invoice ~= "seller" or not itemName then
+	-- The name can read "" until it has loaded: the mail is left unseen, for a later read to record.
+	if invoice ~= "seller" or not itemName or itemName == "" then
 		return
 	end
 	-- The client gives 0 here: an unknown count is left empty, for the web app to work out from the post.

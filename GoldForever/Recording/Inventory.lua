@@ -303,7 +303,8 @@ local function readGuildBankTab(tab)
 			local _, count = GetGuildBankItemInfo(tab, slot)
 			local itemKey = Encode.itemKey(link)
 			if itemKey then
-				counts[itemKey] = (counts[itemKey] or 0) + (count or 1)
+				-- A slot with an item holds one at least: a count not sent yet (nil or 0) is one.
+				counts[itemKey] = (counts[itemKey] or 0) + math.max(tonumber(count) or 1, 1)
 				ns.catalogueItem(itemKey)
 			end
 		end

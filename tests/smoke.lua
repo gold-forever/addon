@@ -3069,6 +3069,21 @@ function GetInboxNumItems() return 2 end
 function GetInboxHeaderInfo(i) return nil, nil, "Alliance Auction House", "Auction successful", 1925, 0, i == 1 and (29.95 - 120 / 86400) or 29.999 end
 fire("MAIL_INBOX_UPDATE") wait(2)
 seen("SALES AFTER SECOND MAIL ", tostring(day.sale and day.sale[1]), "1792517415,1,Wool Cloth‚ bundle,20,1900,120,95;1792517535,1,Wool Cloth‚ bundle,20,1900,120,95")
+-- A sale mail read before its item's name has loaded (the client answers ""): no row without an item,
+-- and the read once the name has come writes it, once.
+do
+  local count, header, invoice = GetInboxNumItems, GetInboxHeaderInfo, GetInboxInvoiceInfo
+  local salesBefore = day.sale[1]
+  function GetInboxNumItems() return 1 end
+  function GetInboxHeaderInfo(i) return nil, nil, "Alliance Auction House", "Auction successful", 5250, 0, 12 end
+  function GetInboxInvoiceInfo(i) return "seller", "", "SomeBuyer", 0, 5000, 200, 250, 0, 0, 0, false end
+  fire("MAIL_INBOX_UPDATE") wait(2)
+  seen("SALE WITHOUT NAME ", tostring(day.sale[1] == salesBefore), "true")
+  function GetInboxInvoiceInfo(i) return "seller", "Linen Cloth", "SomeBuyer", 0, 5000, 200, 250, 0, 0, 0, false end
+  fire("MAIL_INBOX_UPDATE") wait(2) fire("MAIL_INBOX_UPDATE") wait(2)
+  seen("SALE ONCE NAMED ", day.sale[1]:sub(#salesBefore + 1), ";" .. now .. ",1,Linen Cloth,,5000,200,250")
+  GetInboxNumItems, GetInboxHeaderInfo, GetInboxInvoiceInfo = count, header, invoice
+end
 -- The mailbox as a snapshot: a returned stack and gold; no sender kept.
 function GetInboxHeaderInfo(i) return nil, nil, "SomeBuyer", "Auction expired", i == 1 and 1925 or 0, 0, 29.5 + i, 1 end
 function GetInboxItemLink(i, slot) return slot == 1 and "|Hitem:2592::::::::30|h[Wool Cloth]|h" or nil end
@@ -5899,12 +5914,14 @@ do
   function GetCurrentGuildBankTab() return 1 end
   function QueryGuildBankTab() end
   function GetGuildBankItemLink(tab, slot) local id = stock[tab] and stock[tab][slot] return id and "|Hitem:" .. id .. "::::::::30|h[x]|h" or nil end
-  function GetGuildBankItemInfo(tab, slot) return "icon", 10 end
+  -- A slot with an item can read a count of 0 (the client has not sent it): one item, never "*0".
+  function GetGuildBankItemInfo(tab, slot) return "icon", tab == 2 and 0 or 10 end
   local key = ns.market(string.lower(ns.me().faction or "?")) .. ":" .. GetGuildInfo("player")
   fire("GUILDBANKFRAME_OPENED")
   wait(2)
   local bank = GoldForeverDB.guildBanks[key]
   assert(bank and bank.tabs[1] and bank.tabs[1].items == "2589*10", "the guild bank's first tab: " .. tostring(bank and bank.tabs[1] and bank.tabs[1].items))
+  assert(bank.tabs[2] and bank.tabs[2].items == "2592*1", "a slot read with a count of 0 is one item: " .. tostring(bank.tabs[2] and bank.tabs[2].items))
   assert(bank.money == nil, "no gold before the server has sent it: " .. tostring(bank.money))
   assert(bank.moneyWithdraw == nil, "no allowance before the server has sent it: " .. tostring(bank.moneyWithdraw))
   assert(bank.tabs[1].withdraw == -1 and bank.tabs[2].withdraw == 0 and bank.tabs[3].withdraw == 5,

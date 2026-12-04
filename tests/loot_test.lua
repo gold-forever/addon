@@ -172,6 +172,28 @@ eq(got[2].src .. " " .. got[2].items, "n256862 242639*1+260643*1+275281*1", "the
 eq(mobs[256862].loots, 2, "the mob tooltip counts the window's two Hawkstriders as two loots")
 eq(mobs[256862].items[242639].units, 2, "and the item both dropped once each as two")
 
+-- An enemy player's corpse (a battleground): no mob dropped it, so it writes no loot row; its coin and
+-- items still reach the listeners (the session's gold), as the gold reached the purse.
+local heard
+table.insert(ns.lootListeners, function(coin, taken)
+	heard = { coin = coin, taken = taken }
+end)
+local P = "Player-3676-0A1B2C3D"
+slots = { { coin = true, qty = 0, sources = { P, 640 } }, { item = 17306, qty = 1, sources = { P, 1 } } }
+take()
+handlers.LOOT_CLOSED()
+earn(640)
+wait(5)
+eq(#rows, 0, "a player's corpse writes no loot row")
+eq(heard.coin, 640, "its coin still counts toward the session")
+eq(heard.taken["17306"], 1, "and its items")
+-- With a mob in the same window, the mob's row is written alone.
+slots = { { item = 17306, qty = 1, sources = { P, 1 } }, { item = 260656, qty = 1, sources = { A, 1 } } }
+got = lootAll()
+eq(#got, 1, "a mob and a player's corpse in one window: the mob's row alone")
+eq(got[1].src .. " " .. got[1].items, "n256862 260656*1", "the mob's own items")
+table.remove(ns.lootListeners)
+
 -- Coin -------------------------------------------------------------------------------------------
 
 -- A raid's area-loot window of two corpses: the coin comes as two shares, one rise each, after it closed,

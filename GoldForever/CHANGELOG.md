@@ -4,6 +4,12 @@
 
 - **Scan now always starts a scan or says why not.** The Scan now button could do nothing for up to 10 minutes, or stay greyed out, after a scan that stopped partway. It can now always be pressed, and a chat line says why no scan starts: one is already running (and since when), the next scan is possible in m:ss, or the game client offers no full scan. A scan that stops on an error, or that the game had not answered yet when you closed the auction house, no longer holds the next one back. When the game does not answer a scan, often because another addon or the game itself had just asked for one, you no longer wait 15 minutes to try again: the wait counts only from a scan the game answered. And when the game answers late, after Gold Forever had marked the scan failed, the listings are read after all. In every language.
 
+- **Auction sales no longer go missing from your ledger.** When you opened the mailbox before the game had loaded a sold item's name, the sale was recorded without its item, and the website could not count its gold. Such a mail is now left for the next time the mailbox is read, once the name has loaded, and recorded then, once.
+
+- **Loot from enemy players is no longer recorded as a drop.** Looting an enemy player's corpse in a battleground, such as Alterac Valley, recorded loot from no creature, which the website could not read. These corpses are no mob's drop table, so their loot is no longer recorded as one. Their coin and items still count toward your session's gold and items on the HUD, and the gold is in your ledger as before.
+
+- **Guild bank tabs are read whole.** The game can report a stack in the guild bank as holding 0 items before it has sent the count, and the website could then not read that tab at all. A slot with an item in it now counts as at least one, and the right count is recorded once the game sends it.
+
 ## 0.25.0 (2026-12-04)
 
 - **The crafting strip can be moved, or closed for good.** The panel beside the profession window could cover the window's own tabs on its right, or another addon's window. Drag it anywhere and it stays there, also the next time you open a profession. Its X turns it off, and a chat line says where to turn it back on: Settings > Modules > Crafting strip. In every language.
