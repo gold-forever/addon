@@ -1,6 +1,6 @@
 # Gold Forever
 
-## Unreleased
+## 0.25.0 (2026-12-04)
 
 - **The crafting strip can be moved, or closed for good.** The panel beside the profession window could cover the window's own tabs on its right, or another addon's window. Drag it anywhere and it stays there, also the next time you open a profession. Its X turns it off, and a chat line says where to turn it back on: Settings > Modules > Crafting strip. In every language.
 
