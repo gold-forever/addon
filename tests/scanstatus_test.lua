@@ -44,6 +44,7 @@ local ns = {
 	me = function() return { faction = "Alliance" } end,
 	frameStart = function() return nil end,
 	frameSpent = function() return false end,
+	safely = function(_, fn, ...) return (pcall(fn, ...)) end,
 	catalogueItem = function() end,
 }
 loadEncode(ns)
@@ -85,8 +86,10 @@ given = 1
 eq(visit(true), "scanning, failed cut short", "a scan the client gave a third of: failed, cut short")
 given = 3
 eq(visit(false), "scanning, failed throttled", "no answer within a minute: failed, throttled")
--- In the cooldown nothing starts, so the line says nothing.
+-- In the cooldown nothing starts, so the line says nothing. (An unanswered request spends no cooldown: an
+-- answered one is set here.)
 states = {}
+save.lastReplicate = clock
 handlers.AUCTION_HOUSE_SHOW()
 wait(2)
 handlers.AUCTION_HOUSE_CLOSED()

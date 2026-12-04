@@ -1,5 +1,9 @@
 # Gold Forever
 
+## Unreleased
+
+- **Scan now always starts a scan or says why not.** The Scan now button could do nothing for up to 10 minutes, or stay greyed out, after a scan that stopped partway. It can now always be pressed, and a chat line says why no scan starts: one is already running (and since when), the next scan is possible in m:ss, or the game client offers no full scan. A scan that stops on an error, or that the game had not answered yet when you closed the auction house, no longer holds the next one back. When the game does not answer a scan, often because another addon or the game itself had just asked for one, you no longer wait 15 minutes to try again: the wait counts only from a scan the game answered. And when the game answers late, after Gold Forever had marked the scan failed, the listings are read after all. In every language.
+
 ## 0.25.0 (2026-12-04)
 
 - **The crafting strip can be moved, or closed for good.** The panel beside the profession window could cover the window's own tabs on its right, or another addon's window. Drag it anywhere and it stays there, also the next time you open a profession. Its X turns it off, and a chat line says where to turn it back on: Settings > Modules > Crafting strip. In every language.

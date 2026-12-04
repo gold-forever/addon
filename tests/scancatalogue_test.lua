@@ -40,6 +40,7 @@ local ns = {
 	me = function() return { faction = "Alliance" } end,
 	frameStart = function() return nil end,
 	frameSpent = function() return false end,
+	safely = function(_, fn, ...) return (pcall(fn, ...)) end,
 	catalogueItem = function(key) named[#named + 1] = tostring(key) end,
 }
 loadEncode(ns)

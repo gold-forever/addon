@@ -15,6 +15,7 @@ local KEEP_MAX = 10 -- with one more a day before them, up to this many: a week 
 local NEUTRAL_MAPS = { [1434] = true, [1446] = true, [1452] = true } -- Stranglethorn, Tanaris, Winterspring
 
 local scan -- the scan in progress
+local late -- the last request given up on unanswered, while its list may still come
 
 -- Whether the map, or a map it lies in, is a zone with a neutral auction house.
 local function inNeutralZone(map)
@@ -199,6 +200,7 @@ local function store(s, n, partial, rows, prices)
 	end
 	local scans = ns.db().scans
 	scans[#scans + 1] = record
+	s.record = record
 	prune()
 	-- In a frame of its own (through ns.safely): it measures the whole save.
 	ns.after(0, "save size", guardNow)
@@ -223,6 +225,17 @@ local function store(s, n, partial, rows, prices)
 		ns.say(string.format(L["scanned %d auctions into %d prices (%s)."], n, prices, s.market))
 	end
 	scan = nil
+end
+
+-- A step of scan s whose error ends the scan, so it cannot stay in hand and hold the next one back. The
+-- client did answer it, so the cooldown stands.
+local function guarded(s, fn)
+	return function()
+		if not ns.safely("scan", fn) and scan == s then
+			scan = nil
+			ns.emit("scanState", "failed", "error")
+		end
+	end
 end
 
 local function finish(s, buckets, n)
@@ -250,12 +263,12 @@ local function finish(s, buckets, n)
 		end
 		i = stop
 		if i < #keys then
-			ns.after(0, "scan", encode)
+			ns.after(0, "scan", guarded(s, encode))
 		else
 			store(s, n, partial, rows, #keys)
 		end
 	end
-	encode()
+	guarded(s, encode)()
 end
 
 -- The client's item functions, for Encode.itemRow.
@@ -326,16 +339,16 @@ local function read()
 		i = stop
 		s.done = i
 		if i < n then
-			ns.after(0, "scan", batch)
+			ns.after(0, "scan", guarded(s, batch))
 		else
 			finish(s, buckets, n)
 		end
 	end
-	batch()
+	guarded(s, batch)()
 end
 
--- A scan still in hand after this long failed partway (an error in reading or saving it ends the step,
--- not the scan); a real one is read and saved within two minutes, so the next may start.
+-- A scan still in hand after this long is dead (an error ends it at once; this is for one the client
+-- stopped feeding): a real one is read and saved within two minutes, so the next may start.
 local ABANDONED = 600
 
 -- Where a scan is read, now: its time, market, map, zone and auctioneer; the fields of a scan's record
@@ -356,32 +369,55 @@ function Market.scanning()
 	return scan ~= nil and ns.now() - scan.t < ABANDONED
 end
 
+local function minutes(seconds)
+	return math.floor(seconds / 60), seconds % 60
+end
+
+-- A request the client never answered spends no cooldown: the client's own limit counts from a replication
+-- it gave (owner, 2026-12-04: an automatic scan the client ignored held the Scan button back 15 minutes).
+local function unanswered(s)
+	ns.db().lastReplicate = s.before
+end
+
+-- Starts a full scan; one the player asked for (`manual`) says in chat why when it cannot.
 local function start(manual)
 	local db = ns.db()
+	local function tell(text)
+		if manual then
+			ns.say(text)
+		end
+	end
 	if Market.scanning() then
+		tell(string.format(L["a scan is already running, started %d:%02d ago."], minutes(ns.now() - scan.t)))
 		return
 	end
 	scan = nil
 	local wait = (db.lastReplicate or 0) + COOLDOWN - ns.now()
 	if wait > 0 then
-		if manual then
-			ns.say(string.format(L["next scan possible in %d:%02d."], math.floor(wait / 60), wait % 60))
-		end
+		tell(string.format(L["next scan possible in %d:%02d."], minutes(wait)))
 		return
 	end
 	if not C_AuctionHouse or not C_AuctionHouse.ReplicateItems then
+		tell(L["this game client offers no full auction house scan."])
 		return
 	end
+	late = nil
+	local mine = Market.place()
+	mine.before = db.lastReplicate
 	db.lastReplicate = ns.now()
-	scan = Market.place()
+	scan = mine
 	ns.say(L["scanning the auction house..."])
 	C_AuctionHouse.ReplicateItems()
 	ns.emit("scanState", "scanning")
-	-- No update within a minute: the client is throttling; record that instead of waiting forever.
-	local mine = scan
+	-- No update within a minute: the client is throttling; record that instead of waiting forever. The list
+	-- may still come (a big auction house on a slow client): it is read then, in place of the marker.
 	ns.after(60, "scan", function()
 		if scan == mine and not mine.reading then
-			finish(mine, {}, 0)
+			unanswered(mine)
+			late = mine
+			guarded(mine, function()
+				finish(mine, {}, 0)
+			end)()
 		end
 	end)
 end
@@ -407,23 +443,51 @@ local function auctionOpened()
 end
 local function auctionClosed()
 	auctionOpen = false
-	-- Closed while reading: the rest of the listings never come; the scan is partial.
+	late = nil
+	-- Closed while reading: the rest of the listings never come; the scan is partial. Closed while asking:
+	-- no list comes, and the next visit may ask again.
 	if scan and scan.reading then
 		scan.cutShort = true
+	elseif scan then
+		unanswered(scan)
+		scan = nil
 	end
 end
 ns.on("AUCTION_HOUSE_SHOW", "scan", auctionOpened)
 ns.on("AUCTION_HOUSE_CLOSED", "scan", auctionClosed)
+-- The answer to the request given up on: read after all, its marker taken out of the save.
+local function answeredLate()
+	local s = late
+	late = nil
+	local scans = ns.db().scans
+	for i = #scans, 1, -1 do
+		if scans[i] == s.record then
+			table.remove(scans, i)
+		end
+	end
+	s.record = nil
+	ns.db().lastReplicate = s.t
+	scan = s
+	ns.emit("scanState", "scanning")
+end
+
 -- Read a moment after the list arrives so more item links have loaded.
 ns.on("REPLICATE_ITEM_LIST_UPDATE", "scan", function()
-	ns.after(1, "scan", read)
+	if not scan and late and auctionOpen then
+		answeredLate()
+	end
+	ns.after(1, "scan", function()
+		if scan then
+			guarded(scan, read)()
+		end
+	end)
 end)
 
 -- Where the scan stands, for the auction panel: "asking" (the server has not answered), "reading"
 -- (done of total), or "idle"; the seconds until the next full scan may start (0 when it may now).
 function ns.scanState()
 	local wait = math.max(0, ((ns.db() and ns.db().lastReplicate) or 0) + COOLDOWN - ns.now())
-	if scan then
+	if Market.scanning() then
 		return { phase = scan.reading and "reading" or "asking", done = scan.done or 0, total = scan.total or 0, wait = wait }
 	end
 	return { phase = "idle", wait = wait, last = ns.lastScan }

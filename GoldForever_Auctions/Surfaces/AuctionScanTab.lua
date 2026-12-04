@@ -59,7 +59,9 @@ local function buildScan(page)
 			bar:Set(1, { { value = st.wait > 0 and 1 or 0, color = Theme.color.accent } })
 		end
 		line:SetText(st.wait > 0 and string.format(L["Next full scan in %d:%02d"], math.floor(st.wait / 60), st.wait % 60) or L["A full scan can start now."])
-		button:SetEnabled(st.wait <= 0 and st.phase == "idle")
+		-- Always pressable: a press in the cooldown or during a scan says in chat why none starts (owner,
+		-- 2026-12-04: a disabled button did nothing and said nothing).
+		button:SetEnabled(true)
 		local last = st.last
 		if not last then
 			-- After a /reload: the newest full scan of the character's market in the save.

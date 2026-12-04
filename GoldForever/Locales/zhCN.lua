@@ -1094,6 +1094,8 @@ ns.Locale.add("zhCN", {
 	["next scan possible in %d:%02d."] = "下次扫描可在 %d:%02d 后进行。",
 	["scanning the auction house..."] = "正在扫描拍卖行...",
 	["open the auction house first."] = "请先打开拍卖行。",
+	["a scan is already running, started %d:%02d ago."] = "扫描已在进行中，开始于 %d:%02d 前。",
+	["this game client offers no full auction house scan."] = "此游戏客户端不支持完整扫描拍卖行。",
 	[" elite"] = " 精英",
 	[" · /gf mark to skull it"] = " · /gf mark 标记骷髅",
 	["Rare: %s (%s%s)%s%s"] = "稀有：%s（%s%s）%s%s",

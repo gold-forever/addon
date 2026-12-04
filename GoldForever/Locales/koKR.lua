@@ -1094,6 +1094,8 @@ ns.Locale.add("koKR", {
 	["next scan possible in %d:%02d."] = "다음 스캔 가능까지 %d:%02d.",
 	["scanning the auction house..."] = "경매장 스캔 중...",
 	["open the auction house first."] = "먼저 경매장을 여십시오.",
+	["a scan is already running, started %d:%02d ago."] = "스캔이 이미 진행 중입니다. %d:%02d 전에 시작했습니다.",
+	["this game client offers no full auction house scan."] = "이 게임 클라이언트는 경매장 전체 스캔을 지원하지 않습니다.",
 	[" elite"] = " 정예",
 	[" · /gf mark to skull it"] = " · /gf mark로 해골 표시",
 	["Rare: %s (%s%s)%s%s"] = "희귀 몬스터: %s (%s%s)%s%s",

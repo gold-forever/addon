@@ -1094,6 +1094,8 @@ ns.Locale.add("frFR", {
 	["next scan possible in %d:%02d."] = "prochaine analyse possible dans %d:%02d.",
 	["scanning the auction house..."] = "analyse de l'hôtel des ventes...",
 	["open the auction house first."] = "ouvrez d'abord l'hôtel des ventes.",
+	["a scan is already running, started %d:%02d ago."] = "une analyse est déjà en cours, lancée il y a %d:%02d.",
+	["this game client offers no full auction house scan."] = "ce client de jeu ne propose pas d'analyse complète de l'hôtel des ventes.",
 	[" elite"] = " élite",
 	[" · /gf mark to skull it"] = " · /gf mark pour y mettre un crâne",
 	["Rare: %s (%s%s)%s%s"] = "Rare : %s (%s%s)%s%s",

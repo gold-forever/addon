@@ -51,6 +51,7 @@ local ns = {
 	market = function(side) return "EU-Realm-" .. side end,
 	frameStart = function() return nil end,
 	frameSpent = function() return false end,
+	safely = function(_, fn, ...) return (pcall(fn, ...)) end,
 	catalogueItem = function() end,
 }
 loadEncode(ns)

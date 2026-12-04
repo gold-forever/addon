@@ -1093,6 +1093,8 @@ ns.Locale.source({
 	"next scan possible in %d:%02d.",
 	"scanning the auction house...",
 	"open the auction house first.",
+	"a scan is already running, started %d:%02d ago.",
+	"this game client offers no full auction house scan.",
 	" elite",
 	" · /gf mark to skull it",
 	"Rare: %s (%s%s)%s%s",

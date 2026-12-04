@@ -1601,7 +1601,6 @@
 + fields.vendor = "buy,limited,t,qty,standing"
 + fields.xp = "t,char,xp,kind,rested,instance,map,level,x,y,mob,instanceId"
 + fields.zone = "t,char,map,instance,instanceId"
-+ lastReplicate = 1792835263
 + mapArt.build = "1.60.1.70450"
 + mapArt.maps[1411] = "1002,668,256,256;768730+768731+768732+768733"
 + mapArt.maps[1429] = "1002,668,256,256;768730+768731+768732+768733"

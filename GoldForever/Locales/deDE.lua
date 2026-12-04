@@ -1095,6 +1095,8 @@ ns.Locale.add("deDE", {
 	["next scan possible in %d:%02d."] = "nächster Scan möglich in %d:%02d.",
 	["scanning the auction house..."] = "scanne das Auktionshaus...",
 	["open the auction house first."] = "öffnet zuerst das Auktionshaus.",
+	["a scan is already running, started %d:%02d ago."] = "ein Scan läuft bereits, gestartet vor %d:%02d.",
+	["this game client offers no full auction house scan."] = "dieser Spielclient bietet keinen vollständigen Scan des Auktionshauses.",
 	[" elite"] = " Elite",
 	[" · /gf mark to skull it"] = " · /gf mark für einen Totenkopf",
 	["Rare: %s (%s%s)%s%s"] = "Rare: %s (%s%s)%s%s",

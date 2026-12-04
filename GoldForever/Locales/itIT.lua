@@ -1095,6 +1095,8 @@ ns.Locale.add("itIT", {
 	["next scan possible in %d:%02d."] = "prossima scansione possibile tra %d:%02d.",
 	["scanning the auction house..."] = "scansione della casa d'aste...",
 	["open the auction house first."] = "apri prima la casa d'aste.",
+	["a scan is already running, started %d:%02d ago."] = "una scansione è già in corso, avviata %d:%02d fa.",
+	["this game client offers no full auction house scan."] = "questo client di gioco non offre una scansione completa della casa d'aste.",
 	[" elite"] = " élite",
 	[" · /gf mark to skull it"] = " · /gf mark per segnarlo con un teschio",
 	["Rare: %s (%s%s)%s%s"] = "Raro: %s (%s%s)%s%s",

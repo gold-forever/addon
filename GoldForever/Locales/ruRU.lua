@@ -1095,6 +1095,8 @@ ns.Locale.add("ruRU", {
 	["next scan possible in %d:%02d."] = "следующее сканирование возможно через %d:%02d.",
 	["scanning the auction house..."] = "сканирование аукционного дома...",
 	["open the auction house first."] = "сначала откройте аукционный дом.",
+	["a scan is already running, started %d:%02d ago."] = "сканирование уже идёт, начато %d:%02d назад.",
+	["this game client offers no full auction house scan."] = "этот игровой клиент не поддерживает полное сканирование аукционного дома.",
 	[" elite"] = " элитный",
 	[" · /gf mark to skull it"] = " · /gf mark - пометить черепом",
 	["Rare: %s (%s%s)%s%s"] = "Редкий: %s (%s%s)%s%s",

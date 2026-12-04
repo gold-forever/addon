@@ -1094,6 +1094,8 @@ ns.Locale.add("zhTW", {
 	["next scan possible in %d:%02d."] = "下次可掃描時間：%d:%02d 後。",
 	["scanning the auction house..."] = "正在掃描拍賣場...",
 	["open the auction house first."] = "請先開啟拍賣場。",
+	["a scan is already running, started %d:%02d ago."] = "掃描已在進行中，開始於 %d:%02d 前。",
+	["this game client offers no full auction house scan."] = "此遊戲用戶端不支援完整掃描拍賣場。",
 	[" elite"] = " 精英",
 	[" · /gf mark to skull it"] = " · /gf mark 標上骷髏",
 	["Rare: %s (%s%s)%s%s"] = "稀有怪：%s（%s%s）%s%s",

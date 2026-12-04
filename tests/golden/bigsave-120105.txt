@@ -23120,7 +23120,6 @@
 + fields.vendor = "buy,limited,t,qty,standing"
 + fields.xp = "t,char,xp,kind,rested,instance,map,level,x,y,mob,instanceId"
 + fields.zone = "t,char,map,instance,instanceId"
-+ lastReplicate = 1792835263
 + migrated[1].from = 1
 + migrated[1].t = 1792835263
 + migrated[1].to = 2

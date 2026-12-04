@@ -1095,6 +1095,8 @@ ns.Locale.add("ptBR", {
 	["next scan possible in %d:%02d."] = "próxima varredura possível em %d:%02d.",
 	["scanning the auction house..."] = "escaneando a Casa de Leilões...",
 	["open the auction house first."] = "abra a Casa de Leilões primeiro.",
+	["a scan is already running, started %d:%02d ago."] = "já há uma varredura em andamento, iniciada há %d:%02d.",
+	["this game client offers no full auction house scan."] = "este cliente do jogo não oferece varredura completa da Casa de Leilões.",
 	[" elite"] = " elite",
 	[" · /gf mark to skull it"] = " · /gf mark para marcá-lo com caveira",
 	["Rare: %s (%s%s)%s%s"] = "Raro: %s (%s%s)%s%s",
