@@ -184,6 +184,7 @@ ns.Locale.add("zhCN", {
 	["Beside the mailbox: open all the auction house's mail in one press."] = "在邮箱旁：一键打开拍卖行的所有邮件。",
 	["Crafting strip"] = "制造条",
 	["Beside the profession window: a recipe's cost, sale, profit and what to buy."] = "在专业技能窗口旁：配方的成本、售价、利润和需购买的物品。",
+	["Crafting strip off: turn it back on in Settings > Modules."] = "制造条已关闭：可在「设置 > 模块」中重新开启。",
 	["Rare alerts"] = "稀有提醒",
 	["Off on retail: its cities are full of markers the alert took for rares."] = "正式服上关闭：主城里满是被提醒误认为稀有的标记。",
 	["A message and a sound when a rare is near."] = "稀有在附近时发出消息和声音。",

@@ -183,6 +183,7 @@ ns.Locale.source({
 	"Beside the mailbox: open all the auction house's mail in one press.",
 	"Crafting strip",
 	"Beside the profession window: a recipe's cost, sale, profit and what to buy.",
+	"Crafting strip off: turn it back on in Settings > Modules.",
 	"Rare alerts",
 	"Off on retail: its cities are full of markers the alert took for rares.",
 	"A message and a sound when a rare is near.",

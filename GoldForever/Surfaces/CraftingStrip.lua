@@ -28,8 +28,14 @@ local function host()
 end
 
 local function build()
+	-- Dragged anywhere, and kept there (a player's other addon sat under it); its X turns it off until
+	-- Settings > Modules turns it on again, and chat says so (player feedback, 2026-12-04).
 	local f = UI.Dialog({ window = true, width = W, height = 120 + 4 * 20 + LINES * 18 + 30, strata = "HIGH", icon = "flask-conical", title = "Gold Forever",
-		titleTone = "muted" })
+		titleTone = "muted", movable = true, store = settings, close = function()
+			settings().strip = false
+			recipeID = nil
+			ns.say(L["Crafting strip off: turn it back on in Settings > Modules."])
+		end })
 	f:Hide()
 	f.title = UI.Text(f, "", { size = "md", medium = true, wrap = true })
 	f.title:SetPoint("TOPLEFT", 14, -40)
@@ -67,7 +73,7 @@ local function build()
 			f.note:SetText(L["Queued. The Buy tab's \"Craft queue\" list buys what is missing."])
 		end
 	end, { kind = "ghost", width = 70, height = 22 })
-	f.queue:SetPoint("TOPRIGHT", -12, -12)
+	f.queue:SetPoint("TOPRIGHT", -44, -12)
 	f.note = UI.Text(f, "", { size = "xs", tone = "faint", wrap = true })
 	f.note:SetPoint("BOTTOMLEFT", 14, 12)
 	f.note:SetWidth(W - 28)
@@ -79,8 +85,11 @@ end
 -- gap is fixed; the owner checks it in game.
 local GAP = 46
 
--- Beside the profession window.
+-- Where the player dragged it, else beside the profession window.
 local function dock(f)
+	if settings().point then
+		return f:Restore()
+	end
 	f:ClearAllPoints()
 	f:SetPoint("TOPLEFT", host(), "TOPRIGHT", GAP, 0)
 end

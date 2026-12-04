@@ -1668,6 +1668,30 @@ do
     assert(ns.CraftingStrip.line(5):find("1x ", 1, true) and last and last:find("+3 more", 1, true), "the last line says how many more: " .. tostring(last))
     GoldForeverDB.catalogue.recipes[99997] = nil
   end
+  -- Dragged out of the way of another addon's window: kept where it was left, the next window too.
+  do
+    local strip = ns.CraftingStrip.frame()
+    strip.GetPoint = function() return "TOPLEFT", UIParent, "BOTTOMLEFT", 300, 500 end
+    strip:GetScript("OnDragStop")(strip)
+    strip.GetPoint = nil
+    fireNow("TRADE_SKILL_CLOSE")
+    ns.CraftingStrip.open()
+    local at = anchor(ns.CraftingStrip.frame(), "TOPLEFT")
+    assert(at and at[2] == UIParent and at[3] == "BOTTOMLEFT" and at[4] == 300 and at[5] == 500,
+      "the strip stays where it was dragged: " .. tostring(at and at[3]))
+    -- Its X turns it off, and chat says where it comes back on.
+    local said, saved = {}, print
+    function print(...) said[#said + 1] = table.concat({...}, " ") end
+    strip.close:GetScript("OnClick")(strip.close)
+    print = saved
+    assert(not ns.CraftingStrip.shown(), "the X closes the strip")
+    assert(ns.settings("crafting").strip == false, "and turns it off")
+    assert(said[1] and said[1]:find(T("Crafting strip off: turn it back on in Settings > Modules."), 1, true),
+      "chat says where to turn it back on: " .. tostring(said[1]))
+    ns.CraftingStrip.open()
+    assert(not ns.CraftingStrip.shown(), "the next profession window opens without it")
+    ns.settings("crafting").strip, ns.settings("crafting").point = nil, nil
+  end
   fireNow("TRADE_SKILL_CLOSE")
   ProfessionsFrame = nil
 end

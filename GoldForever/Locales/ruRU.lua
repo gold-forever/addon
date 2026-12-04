@@ -185,6 +185,7 @@ ns.Locale.add("ruRU", {
 	["Beside the mailbox: open all the auction house's mail in one press."] = "У почтового ящика: открыть всю почту аукционного дома одним нажатием.",
 	["Crafting strip"] = "Полоса ремесла",
 	["Beside the profession window: a recipe's cost, sale, profit and what to buy."] = "Рядом с окном профессии: стоимость рецепта, продажа, прибыль и что купить.",
+	["Crafting strip off: turn it back on in Settings > Modules."] = "Полоса ремесла выключена: включите её снова в Настройки > Модули.",
 	["Rare alerts"] = "Оповещения о редких",
 	["Off on retail: its cities are full of markers the alert took for rares."] = "Отключено в основной версии игры: ее города полны меток, которые оповещение принимало за редких.",
 	["A message and a sound when a rare is near."] = "Сообщение и звук, когда рядом редкий противник.",

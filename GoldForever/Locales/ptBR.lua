@@ -185,6 +185,7 @@ ns.Locale.add("ptBR", {
 	["Beside the mailbox: open all the auction house's mail in one press."] = "Ao lado da caixa de correio: abra todo o correio da Casa de Leilões de uma vez.",
 	["Crafting strip"] = "Faixa de criação",
 	["Beside the profession window: a recipe's cost, sale, profit and what to buy."] = "Ao lado da janela de profissão: custo, venda e lucro de uma receita, e o que comprar.",
+	["Crafting strip off: turn it back on in Settings > Modules."] = "Faixa de criação desligada: ative-a de novo em Configurações > Módulos.",
 	["Rare alerts"] = "Alertas de raros",
 	["Off on retail: its cities are full of markers the alert took for rares."] = "Desligado no retail: as cidades de lá estão cheias de marcadores que o alerta confundia com raros.",
 	["A message and a sound when a rare is near."] = "Uma mensagem e um som quando há um raro por perto.",

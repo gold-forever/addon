@@ -184,6 +184,7 @@ ns.Locale.add("koKR", {
 	["Beside the mailbox: open all the auction house's mail in one press."] = "우편함 옆: 경매장 우편을 한 번에 모두 열기.",
 	["Crafting strip"] = "제작 바",
 	["Beside the profession window: a recipe's cost, sale, profit and what to buy."] = "전문 기술 창 옆: 제조법의 비용, 판매가, 수익, 구매할 것.",
+	["Crafting strip off: turn it back on in Settings > Modules."] = "제작 바 꺼짐: 설정 > 모듈에서 다시 켤 수 있습니다.",
 	["Rare alerts"] = "희귀 몬스터 알림",
 	["Off on retail: its cities are full of markers the alert took for rares."] = "리테일에서는 꺼짐: 도시에 알림이 희귀 몬스터로 착각한 표시가 가득합니다.",
 	["A message and a sound when a rare is near."] = "희귀 몬스터가 가까이 있으면 메시지와 소리.",

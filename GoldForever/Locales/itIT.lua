@@ -185,6 +185,7 @@ ns.Locale.add("itIT", {
 	["Beside the mailbox: open all the auction house's mail in one press."] = "Accanto alla cassetta postale: apri tutta la posta della casa d'aste con un clic.",
 	["Crafting strip"] = "Barra di creazione",
 	["Beside the profession window: a recipe's cost, sale, profit and what to buy."] = "Accanto alla finestra della professione: costo di una ricetta, vendita, profitto e cosa comprare.",
+	["Crafting strip off: turn it back on in Settings > Modules."] = "Barra di creazione disattivata: riattivala in Impostazioni > Moduli.",
 	["Rare alerts"] = "Avvisi dei rari",
 	["Off on retail: its cities are full of markers the alert took for rares."] = "Disattivato su retail: le sue città sono piene di indicatori che l'avviso scambiava per rari.",
 	["A message and a sound when a rare is near."] = "Un messaggio e un suono quando un raro è vicino.",

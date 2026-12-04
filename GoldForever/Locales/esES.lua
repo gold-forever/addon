@@ -185,6 +185,7 @@ ns.Locale.add("esES", {
 	["Beside the mailbox: open all the auction house's mail in one press."] = "Junto al buzón: abre todo el correo de la casa de subastas de una vez.",
 	["Crafting strip"] = "Barra de fabricación",
 	["Beside the profession window: a recipe's cost, sale, profit and what to buy."] = "Junto a la ventana de profesión: coste, venta y beneficio de una receta, y qué comprar.",
+	["Crafting strip off: turn it back on in Settings > Modules."] = "Barra de fabricación desactivada: vuelve a activarla en Opciones > Módulos.",
 	["Rare alerts"] = "Avisos de raros",
 	["Off on retail: its cities are full of markers the alert took for rares."] = "Desactivado en retail: sus ciudades están llenas de marcadores que el aviso tomaba por raros.",
 	["A message and a sound when a rare is near."] = "Un mensaje y un sonido cuando hay un raro cerca.",

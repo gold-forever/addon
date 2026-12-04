@@ -184,6 +184,7 @@ ns.Locale.add("zhTW", {
 	["Beside the mailbox: open all the auction house's mail in one press."] = "在信箱旁：一鍵開啟拍賣場的所有郵件。",
 	["Crafting strip"] = "製作列",
 	["Beside the profession window: a recipe's cost, sale, profit and what to buy."] = "在專業技能視窗旁：配方的成本、售價、利潤與需購買的材料。",
+	["Crafting strip off: turn it back on in Settings > Modules."] = "製作列已關閉：可在 設定 > 模組 中重新開啟。",
 	["Rare alerts"] = "稀有怪警示",
 	["Off on retail: its cities are full of markers the alert took for rares."] = "正式版預設關閉：主城中滿是被警示誤認為稀有怪的標記。",
 	["A message and a sound when a rare is near."] = "稀有怪在附近時顯示訊息並播放音效。",
