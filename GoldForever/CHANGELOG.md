@@ -1,6 +1,6 @@
 # Gold Forever
 
-## Unreleased
+## 0.25.2 (2026-12-05)
 
 - **Enemy players are no longer counted as kills.** In a battleground or an arena, the experience you gain for killing an enemy player was counted as a kill on the session HUD, so kills and kills an hour went up with every player you killed, and the kills-to-level estimate was off. That experience still counts toward your XP and XP an hour, but no longer as a kill. Looting an enemy player's corpse never counted as a kill, and its coin and items still count toward your session's gold and items.
 
