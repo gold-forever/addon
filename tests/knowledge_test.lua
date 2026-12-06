@@ -153,6 +153,39 @@ fire("LOOT_READY")
 eq(catalogue.objects[1618], "Peacebloom", "Forever: a gathered object named from its cast")
 tooltip({ guid = "GameObject-0-4620-0-12-180682-000D", lines = { { leftText = "Oily Blackmouth School" } } })
 eq(catalogue.objects[180682], "Oily Blackmouth School", "Forever: an object named from its tooltip")
+-- Only a gathering, opening or fishing cast names an object (gold-forever#424: object 571511 was named
+-- after two players): any other cast is ignored, even on a party member no unit token shows.
+fire("UNIT_SPELLCAST_SENT", "player", "Gwendhiel Dawnlighter", "Cast-11", 2061)
+ns.lootSource = "o571511"
+fire("LOOT_READY")
+eq(catalogue.objects[571511], nil, "a heal on an untargeted party member names no object")
+fire("UNIT_SPELLCAST_SENT", "player", "Nordrassil Root Cap", "Cast-12", 2366)
+fire("LOOT_READY")
+eq(catalogue.objects[571511], "Nordrassil Root Cap", "a gathering cast names the object")
+fire("UNIT_SPELLCAST_SENT", "player", "Enkla Themove", "Cast-13", 1243)
+clock = clock + 5
+fire("LOOT_READY")
+eq(catalogue.objects[571511], "Nordrassil Root Cap", "a buff cast then a loot within 10 s keeps the stored name")
+fire("UNIT_SPELLCAST_SENT", "player", "Rough Stone Vein", "Cast-14", 8613)
+ns.lootSource = "o571512"
+fire("LOOT_READY")
+eq(catalogue.objects[571512], nil, "a skinning cast names no object")
+fire("UNIT_SPELLCAST_SENT", "player", "Battered Chest", "Cast-15", 1804)
+fire("LOOT_READY")
+eq(catalogue.objects[571512], "Battered Chest", "a lockpicking cast names the object")
+-- A client's own opening spell (retail's), known by the name it shares with Opening.
+C_Spell = { GetSpellName = function(id)
+	return (id == 3365 or id == 386394) and "Opening" or "Spell " .. id
+end }
+fire("UNIT_SPELLCAST_SENT", "player", "Gilded Coffer", "Cast-16", 386394)
+ns.lootSource = "o571513"
+fire("LOOT_READY")
+eq(catalogue.objects[571513], "Gilded Coffer", "an opening spell known by its name names the object")
+fire("UNIT_SPELLCAST_SENT", "player", "Enkla Themove", "Cast-17", 774)
+ns.lootSource = "o571514"
+fire("LOOT_READY")
+eq(catalogue.objects[571514], nil, "another spell's name names no object")
+C_Spell = nil
 -- A name the client has not loaded yet is "Unknown": no name, and the real one fills it later.
 target({ guid = "Creature-0-4620-0-12-237399-000C", name = "Unknown", level = 80, kind = "Beast" })
 eq(catalogue.npcs[237399], ",80,80,normal,Beast", "\"Unknown\" is never written as a name")
@@ -359,6 +392,11 @@ fire("UNIT_SPELLCAST_SENT", "player", SECRET, "Cast-5", 6478)
 ns.lootSource = "o584517"
 fire("LOOT_READY")
 eq(catalogue.objects[584517], "Darkway Coffer", "instance: a chest is named from its tooltip's line")
+tooltip({ guid = SECRET, type = 33, lines = { { leftText = "Darkway Strongbox" } } })
+fire("UNIT_SPELLCAST_SENT", "player", "Someone", "Cast-18", 2061)
+ns.lootSource = "o584522"
+fire("LOOT_READY")
+eq(catalogue.objects[584522], "Darkway Strongbox", "a heal cast never replaces the tooltip's name")
 tooltip({ guid = SECRET, type = 2, lines = { { leftText = "Someone" } } })
 ns.lootSource = "o584518"
 fire("LOOT_READY")

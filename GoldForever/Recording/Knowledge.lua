@@ -366,8 +366,49 @@ table.insert(ns.lootListeners, function(_, _, rows)
 	retryLooted()
 end)
 
--- Objects: a gathering or opening cast names its target; the loot window that follows gives the
--- object's ID.
+-- The gathering, opening and fishing spells, each rank's ID, the first each kind's base spell. A client's
+-- own (retail's, one an expansion) shares its base spell's name, so a cast of that name in the client's
+-- language is of that kind too.
+local SPELLS = {
+	herb = { 2366, 2368, 3570, 11993 },
+	mining = { 2575, 2576, 3564, 10248 },
+	skinning = { 8613, 8617, 8618, 10768 },
+	opening = { 3365, 6247, 6477, 6478, 21651, 22810, 1804 },
+	fishing = { 7620, 7731, 7732, 18248, 33095, 51294, 88868, 131474 },
+}
+local SPELL_KIND = {}
+for kind, ids in pairs(SPELLS) do
+	for _, id in ipairs(ids) do
+		SPELL_KIND[id] = kind
+	end
+end
+
+local function spellName(id)
+	if C_Spell and C_Spell.GetSpellName then
+		return C_Spell.GetSpellName(id)
+	end
+	return GetSpellInfo and (GetSpellInfo(id)) or nil
+end
+
+-- A spell's kind: "herb", "mining", "skinning", "opening", "fishing", or nil for any other spell.
+function ns.spellKind(spell)
+	if SPELL_KIND[spell] then
+		return SPELL_KIND[spell]
+	end
+	local name = spell and spellName(spell)
+	if not name then
+		return nil
+	end
+	for kind, ids in pairs(SPELLS) do
+		if spellName(ids[1]) == name then
+			return kind
+		end
+	end
+	return nil
+end
+
+-- Objects: a gathering, opening or fishing cast names its target; the loot window that follows gives the
+-- object's ID. Any other cast (a heal, a buff, on a unit no token shows) names nothing (gold-forever#424).
 local cast -- { name, at }
 -- An object's tooltip whose GUID was secret (in an instance), its first line readable: { name, at }.
 local shown
@@ -385,13 +426,14 @@ local function onUnit(target)
 	return false
 end
 
-ns.on("UNIT_SPELLCAST_SENT", "objects", function(unit, target)
+ns.on("UNIT_SPELLCAST_SENT", "objects", function(unit, target, _, spell)
 	if unit ~= "player" then
 		return
 	end
 	-- Every cast replaces the last, so an older cast never names the next loot.
 	probe.cast = target
-	target = realName(target)
+	local kind = ns.spellKind(spell)
+	target = kind and kind ~= "skinning" and realName(target)
 	cast = target and not onUnit(target) and { name = target, at = GetTime() } or nil
 end, "player")
 local function recent(seen)
