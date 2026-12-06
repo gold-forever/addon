@@ -192,6 +192,18 @@ slots = { { item = 17306, qty = 1, sources = { P, 1 } }, { item = 260656, qty = 
 got = lootAll()
 eq(#got, 1, "a mob and a player's corpse in one window: the mob's row alone")
 eq(got[1].src .. " " .. got[1].items, "n256862 260656*1", "the mob's own items")
+-- A source the addon cannot name writes no row either (addon#102: the server skips a row with no src): a
+-- window whose slots name no source and that is no fishing catch, an Item GUID whose item has left the
+-- bags with no container used just before, a GUID of a kind that is no mob, object or item. Its coin and
+-- items still reach the listeners.
+for _, unnamed in ipairs({ {}, { "Item-5-0-4000000F", 1 }, { "Pet-0-3676-0-0-1-0A1B2C3D", 1 } }) do
+	local what = unnamed[1] or "no source"
+	heard = nil
+	slots = { { item = 17422, qty = 1, sources = unnamed } }
+	got = lootAll()
+	eq(#got, 0, what .. ": no loot row")
+	eq(heard and heard.taken["17422"], 1, what .. ": its items still reach the listeners")
+end
 table.remove(ns.lootListeners)
 
 -- Coin -------------------------------------------------------------------------------------------
@@ -423,7 +435,7 @@ local function srcOf(sources)
 	slots = { { item = 10940, qty = 2, sources = sources or DUST[1].sources } }
 	local out = lootAll()
 	wait(10)
-	return out[1].src
+	return out[1] and out[1].src -- nil: no row, the source unknown
 end
 
 hooks.PickupContainerItem(0, 1) -- a left click on the item being targeted
@@ -457,16 +469,16 @@ eq(srcOf(), "d16000", "an item touched during the cast is not the one disenchant
 hooks.PickupContainerItem(0, 1)
 wait(3)
 cast()
-eq(srcOf(), "", "an item touched long before the cast is not its target")
+eq(srcOf(), nil, "an item touched long before the cast is not its target")
 hooks.PickupContainerItem(0, 1)
 handlers.UNIT_SPELLCAST_START("player", "Cast-1", DISENCHANT) -- and never succeeds
-eq(srcOf(), "", "an interrupted cast marks nothing")
+eq(srcOf(), nil, "an interrupted cast marks nothing")
 hooks.PickupContainerItem(0, 1)
 cast("party1")
-eq(srcOf(), "", "another player's cast marks nothing")
+eq(srcOf(), nil, "another player's cast marks nothing")
 hooks.PickupContainerItem(0, 1)
 cast("player", 133)
-eq(srcOf(), "", "another spell marks nothing")
+eq(srcOf(), nil, "another spell marks nothing")
 
 hooks.PickupContainerItem(0, 1)
 cast()
@@ -474,7 +486,7 @@ rows = {}
 wait(4.5)
 eq(#rows, 0, "a cast with no loot writes nothing")
 wait(1)
-eq(srcOf(), "", "and a loot window after 5 s is not its loot")
+eq(srcOf(), nil, "and a loot window after 5 s is not its loot")
 hooks.PickupContainerItem(0, 1)
 cast()
 wait(4.5)
@@ -483,7 +495,7 @@ hooks.PickupContainerItem(0, 1)
 cast()
 slots = { { item = 10940, qty = 2, sources = DUST[1].sources } }
 eq(lootAll()[1].src, "d16000", "one disenchant's window")
-eq(srcOf(), "", "marks that window alone")
+eq(srcOf(), nil, "marks that window alone")
 
 hooks.PickupContainerItem(0, 1)
 cast()
@@ -502,7 +514,7 @@ hooks.PickupContainerItem(0, 1)
 cast()
 eq(srcOf(), "d16000", "a cast's item")
 handlers.UNIT_SPELLCAST_SUCCEEDED("player", "Cast-3", DISENCHANT)
-eq(srcOf(), "", "serves that cast alone")
+eq(srcOf(), nil, "serves that cast alone")
 
 -- The bags name an Item GUID's item where the client can: the container wins, the gear being destroyed does not.
 local bagGuid = { [1] = "Item-gear", [2] = "Item-box" }

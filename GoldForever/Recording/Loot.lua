@@ -398,10 +398,10 @@ local function finish(w)
 			ns.catalogueItem(key)
 		end
 		local src = w.sources[guid].src or sourceOf(guid)
-		-- An enemy player's corpse (a battleground) is no mob's drop: no row. Its coin and items still
-		-- go to the listeners, the session's gold among them.
-		local fromPlayer = string.find(guid, "^Player%-") ~= nil
-		if not fromPlayer then
+		-- A source with no name writes no row (the server skips one; addon#102): an enemy player's corpse
+		-- (a battleground), a window that names no source, an item that left the bags, a GUID of another
+		-- kind. Its coin and items still go to the listeners, the session's gold among them.
+		if src ~= "" then
 			ns.record("loot", { t = w.t, char = me.ref, map = w.map, x = w.x, y = w.y, src = src, first = first, coin = shares[guid] or 0, items = Encode.items(items), fish = w.fish, instanceId = w.instanceId })
 		end
 		-- guid and first stay in memory, for the session HUD's kill count; the row saved is the one above.
