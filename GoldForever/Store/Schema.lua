@@ -69,7 +69,9 @@ ns.FIELDS = {
 	mail = "t,char,to,items,money,cod",
 	-- Knowledge.lua.
 	npc = "name,minLevel,maxLevel,classification,type",
-	object = "name",
+	-- named (gold-forever#424): 1 on every row this version writes, its name from a gathering, opening or fishing
+	-- cast or the object's tooltip; empty in rows older versions wrote, which may have taken another unit's name.
+	object = "name,named",
 	map = "name,type,parent",
 	-- On Forever GetTrainerServiceInfo returns name, category, icon; the columns follow that order. spell: the
 	-- spell the service teaches, from a tooltip's GetSpell (from schema 11); empty where the client cannot tell.

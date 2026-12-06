@@ -150,9 +150,9 @@ eq(catalogue.npcs[1922], "Gray Forest Wolf,9,11,normal,Beast", "Forever: the lev
 fire("UNIT_SPELLCAST_SENT", "player", "Peacebloom", "Cast-1", 2366)
 ns.lootSource = "o1618"
 fire("LOOT_READY")
-eq(catalogue.objects[1618], "Peacebloom", "Forever: a gathered object named from its cast")
+eq(catalogue.objects[1618], "Peacebloom,1", "Forever: a gathered object named from its cast")
 tooltip({ guid = "GameObject-0-4620-0-12-180682-000D", lines = { { leftText = "Oily Blackmouth School" } } })
-eq(catalogue.objects[180682], "Oily Blackmouth School", "Forever: an object named from its tooltip")
+eq(catalogue.objects[180682], "Oily Blackmouth School,1", "Forever: an object named from its tooltip")
 -- Only a gathering, opening or fishing cast names an object (gold-forever#424: object 571511 was named
 -- after two players): any other cast is ignored, even on a party member no unit token shows.
 fire("UNIT_SPELLCAST_SENT", "player", "Gwendhiel Dawnlighter", "Cast-11", 2061)
@@ -161,18 +161,18 @@ fire("LOOT_READY")
 eq(catalogue.objects[571511], nil, "a heal on an untargeted party member names no object")
 fire("UNIT_SPELLCAST_SENT", "player", "Nordrassil Root Cap", "Cast-12", 2366)
 fire("LOOT_READY")
-eq(catalogue.objects[571511], "Nordrassil Root Cap", "a gathering cast names the object")
+eq(catalogue.objects[571511], "Nordrassil Root Cap,1", "a gathering cast names the object")
 fire("UNIT_SPELLCAST_SENT", "player", "Enkla Themove", "Cast-13", 1243)
 clock = clock + 5
 fire("LOOT_READY")
-eq(catalogue.objects[571511], "Nordrassil Root Cap", "a buff cast then a loot within 10 s keeps the stored name")
+eq(catalogue.objects[571511], "Nordrassil Root Cap,1", "a buff cast then a loot within 10 s keeps the stored name")
 fire("UNIT_SPELLCAST_SENT", "player", "Rough Stone Vein", "Cast-14", 8613)
 ns.lootSource = "o571512"
 fire("LOOT_READY")
 eq(catalogue.objects[571512], nil, "a skinning cast names no object")
 fire("UNIT_SPELLCAST_SENT", "player", "Battered Chest", "Cast-15", 1804)
 fire("LOOT_READY")
-eq(catalogue.objects[571512], "Battered Chest", "a lockpicking cast names the object")
+eq(catalogue.objects[571512], "Battered Chest,1", "a lockpicking cast names the object")
 -- A client's own opening spell (retail's), known by the name it shares with Opening.
 C_Spell = { GetSpellName = function(id)
 	return (id == 3365 or id == 386394) and "Opening" or "Spell " .. id
@@ -180,7 +180,7 @@ end }
 fire("UNIT_SPELLCAST_SENT", "player", "Gilded Coffer", "Cast-16", 386394)
 ns.lootSource = "o571513"
 fire("LOOT_READY")
-eq(catalogue.objects[571513], "Gilded Coffer", "an opening spell known by its name names the object")
+eq(catalogue.objects[571513], "Gilded Coffer,1", "an opening spell known by its name names the object")
 fire("UNIT_SPELLCAST_SENT", "player", "Enkla Themove", "Cast-17", 774)
 ns.lootSource = "o571514"
 fire("LOOT_READY")
@@ -287,10 +287,10 @@ eq(catalogue.objects[2000], nil, "a secret tooltip line names no object")
 tooltip({ guid = "GameObject-0-4620-0-12-2000-000D", lines = { { leftText = "Unknown" } } })
 eq(catalogue.objects[2000], nil, "an \"Unknown\" tooltip line names no object")
 tooltip({ guid = "GameObject-0-4620-0-12-2000-000D", lines = { { leftText = "Argentleaf" } } })
-eq(catalogue.objects[2000], "Argentleaf", "a later readable tooltip names the object")
+eq(catalogue.objects[2000], "Argentleaf,1", "a later readable tooltip names the object")
 fire("UNIT_SPELLCAST_SENT", "player", "Argentleaf", "Cast-4", 2366)
 fire("LOOT_READY")
-eq(catalogue.objects[2000], "Argentleaf", "a readable cast names it as before")
+eq(catalogue.objects[2000], "Argentleaf,1", "a readable cast names it as before")
 -- A mob looted in a fight: its GUID and name secret on every unit while it lasts, and its corpse no
 -- unit to look at once it ends. The loot window's GUID names it then, by the client's unit tooltip.
 local hyperlinks = {} -- "unit:<GUID>" -> the tooltip's first line
@@ -391,12 +391,12 @@ tooltip({ guid = SECRET, type = 33, lines = { { leftText = "Darkway Coffer" } } 
 fire("UNIT_SPELLCAST_SENT", "player", SECRET, "Cast-5", 6478)
 ns.lootSource = "o584517"
 fire("LOOT_READY")
-eq(catalogue.objects[584517], "Darkway Coffer", "instance: a chest is named from its tooltip's line")
+eq(catalogue.objects[584517], "Darkway Coffer,1", "instance: a chest is named from its tooltip's line")
 tooltip({ guid = SECRET, type = 33, lines = { { leftText = "Darkway Strongbox" } } })
 fire("UNIT_SPELLCAST_SENT", "player", "Someone", "Cast-18", 2061)
 ns.lootSource = "o584522"
 fire("LOOT_READY")
-eq(catalogue.objects[584522], "Darkway Strongbox", "a heal cast never replaces the tooltip's name")
+eq(catalogue.objects[584522], "Darkway Strongbox,1", "a heal cast never replaces the tooltip's name")
 tooltip({ guid = SECRET, type = 2, lines = { { leftText = "Someone" } } })
 ns.lootSource = "o584518"
 fire("LOOT_READY")

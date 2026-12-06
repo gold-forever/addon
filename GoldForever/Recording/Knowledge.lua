@@ -440,13 +440,20 @@ local function recent(seen)
 	return seen and GetTime() - seen.at < RECENT and seen.name or nil
 end
 
+-- An object row as this version writes it: the name, then named = 1 (Schema.lua), which tells the server the name
+-- came from a gathering, opening or fishing cast or the object's own tooltip, never from another unit
+-- (gold-forever#424). A row without it, from an older version, may only name an object the server has no name for.
+local function objectRow(name)
+	return Encode.name(name) .. ",1"
+end
+
 ns.on("LOOT_READY", "objects", function()
 	local id = ns.lootSource and tonumber(string.match(ns.lootSource, "^o(%d+)$"))
 	local objects = ns.db().catalogue.objects
 	if id and recent(cast) then
-		objects[id] = Encode.name(cast.name)
+		objects[id] = objectRow(cast.name)
 	elseif id and not objects[id] and recent(shown) then
-		objects[id] = Encode.name(shown.name)
+		objects[id] = objectRow(shown.name)
 	end
 	cast, shown = nil, nil
 end)
@@ -482,7 +489,7 @@ if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and TooltipD
 		if object then
 			shown = { name = line, at = GetTime() }
 		elseif kind == "o" then
-			ns.db().catalogue.objects[tonumber(id)] = Encode.name(line)
+			ns.db().catalogue.objects[tonumber(id)] = objectRow(line)
 		elseif not shownControlled(tooltip) then
 			ns.nameNpc(tonumber(id), line, data.lines)
 		end
