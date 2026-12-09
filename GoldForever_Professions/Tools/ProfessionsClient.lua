@@ -182,23 +182,45 @@ function Client.close()
 end
 
 -- The game's window out of sight, still open (closing it would end the profession session, and crafting
--- with it): see-through and shrunk to a point, so it neither shows nor takes a click. Back as it was.
-local hidden -- { frame, scale, alpha } while it is out of sight
+-- with it): see-through, taking no click and moved off the screen, at its own scale (a layout worked out at
+-- a tiny scale does not come back, gold-forever/addon#104). Back: what was changed, as it was, and the
+-- game's list redrawn.
+local OFF_SCREEN = -10000
+local hidden -- { frame, alpha, mouse, points } while it is out of sight
+
+local function pointsOf(frame)
+	local points = {}
+	for i = 1, frame:GetNumPoints() do
+		points[i] = { frame:GetPoint(i) }
+	end
+	return points
+end
+
 function Client.conceal()
 	local host = Client.host()
 	if not host or hidden then
 		return
 	end
-	hidden = { frame = host, scale = host:GetScale(), alpha = host:GetAlpha() }
+	hidden = { frame = host, alpha = host:GetAlpha(), mouse = host:IsMouseEnabled(), points = pointsOf(host) }
 	host:SetAlpha(0)
-	host:SetScale(0.001)
+	host:EnableMouse(false)
+	host:ClearAllPoints()
+	host:SetPoint("TOPRIGHT", UIParent, "TOPLEFT", OFF_SCREEN, 0)
 end
 
 function Client.reveal()
 	if not hidden then
 		return
 	end
-	hidden.frame:SetScale(hidden.scale)
-	hidden.frame:SetAlpha(hidden.alpha)
+	local host = hidden.frame
+	host:ClearAllPoints()
+	for _, p in ipairs(hidden.points) do
+		host:SetPoint(p[1], p[2], p[3], p[4], p[5])
+	end
+	host:EnableMouse(hidden.mouse)
+	host:SetAlpha(hidden.alpha)
 	hidden = nil
+	if type(TradeSkillFrame_Update) == "function" then
+		TradeSkillFrame_Update()
+	end
 end

@@ -182,6 +182,10 @@ local function widget(t)
       end
     end
     if k == "ClearAllPoints" and METHODS[FLAVOUR][k] then return function(self) points[self] = nil end end
+    if k == "GetNumPoints" and METHODS[FLAVOUR][k] then return function(self) return #(points[self] or {}) end end
+    if k == "GetPoint" and METHODS[FLAVOUR][k] then
+      return function(self, i) local p = (points[self] or {})[i or 1] if p then return p[1], p[2], p[3], p[4], p[5] end end
+    end
     if k == "SetTextColor" and METHODS[FLAVOUR][k] then return function(self, r, g, b) colours[self] = { r, g, b } end end
     if k == "SetFont" and METHODS[FLAVOUR][k] then return function(_, file) fontsUsed[file] = true end end
     -- Only methods (capitalised, as the client's are); a missing field is nil, as on a real frame.

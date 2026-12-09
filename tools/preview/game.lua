@@ -331,7 +331,14 @@ function G.openProfession(p)
 		G.host = W.CreateFrame("Frame", "ProfessionsFrame", UIParent)
 		G.host:SetSize(942, 658)
 		G.host:SetPoint("TOPLEFT", 16, -116)
+		-- Its face, drawn only when the game's window shows: a flat stand-in and its profession's name.
+		local face = G.host:CreateTexture(nil, "BACKGROUND")
+		face:SetAllPoints()
+		face:SetColorTexture(0.12, 0.1, 0.08, 0.95)
+		G.host.title = G.host:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+		G.host.title:SetPoint("CENTER")
 	end
+	G.host.title:SetText(p.name .. ": the game's own window (a stand-in)")
 	G.host:Show()
 	G.fire("TRADE_SKILL_SHOW")
 	G.wait(3) -- the recipe read is throttled; the window opens on the next frame

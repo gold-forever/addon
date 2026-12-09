@@ -40,6 +40,7 @@ automating the game is against Blizzard's terms.
 | `unlearned` | Alchemy at 150 on the Unlearned tab, with how a recipe is learned |
 | `shopping` | five crafts queued (6, 4, 3, 10, 2) and the shopping list, dragged beside the window |
 | `overlap` | the same, the shopping list where it first opens: beside the profession window |
+| `blizzard` | Tailoring opened in ours, then the game's window, ours and the game's again: the game's window (a stand-in) where it was, the button back to ours above it |
 
 Scenarios are in `scenarios.lua`: each sets the stand-in client (professions, recipes, bags and bank) and
 plays the addon's own way there (a profession opened, `/gf prof` typed, crafts queued).
@@ -72,8 +73,9 @@ plays the addon's own way there (a profession opened, `/gf prof` typed, crafts q
   a dashed outline, listed under `approximated` in the JSON; coin icons in text are coloured dots. No Blizzard
   asset is committed.
 - **Fonts.** The addon's own (Roboto, Exo 2) are embedded; the client's Friz Quadrata is drawn in a serif.
-- **Not drawn.** Highlight layers and pushed textures (no mouse), the game's own profession window (the addon
-  puts it out of sight), tooltips.
+- **Not drawn.** Highlight layers and pushed textures (no mouse), tooltips. The game's own profession window
+  is a flat stand-in with its profession's name, drawn only while it shows (the addon makes it see-through
+  while its own window shows).
 - **Plans.** The levelling plan in the path scenarios is made up in `scenarios.lua`, shaped as the companion
   writes it (steps, routes, ranks, a trainer); a recipe item the fixture lacks shows as "item <id>".
 - **Data.** Recipes' skill ranks and how an unlearned recipe is learned are not in the site's public data:

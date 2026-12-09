@@ -248,6 +248,23 @@ S.ownPath = { title = "Alchemy at 77, no companion, a scan: the path worked out 
 S.ownPathTab = { title = "Alchemy at 77, no companion, a scan: the Path tab", play = ownPath("path", true) }
 S.noScan = { title = "Alchemy at 77, no companion and no scan", play = ownPath("learned", false) }
 
-S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap" }
+-- Tailoring opened in ours, then the game's window chosen, ours again and the game's again
+-- (gold-forever/addon#104): the game's window where it was, its button back to ours above it.
+S.blizzard = {
+	title = "Tailoring in the game's window after switching back",
+	play = function(G, ns)
+		stock(G)
+		local tail = { line = 197, name = "Tailoring", skill = 150, max = 150, recipes = some("Tailoring", G.data) }
+		professions(G, { tail })
+		ns.settings("professions", {}).blizzard = false
+		G.openProfession(tail)
+		for _, blizzard in ipairs({ true, false, true }) do
+			ns.ProfessionsTakeover.useBlizzard(blizzard)
+			G.wait(1)
+		end
+	end,
+}
+
+S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard" }
 
 return S

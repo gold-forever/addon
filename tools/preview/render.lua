@@ -304,7 +304,8 @@ end
 function R.collect(G, name, title)
 	local W = G.W
 	local regions, windows, approximated, seenWindow = {}, {}, {}, {}
-	local hidden = { [G.host and W.state[G.host] or false] = true }
+	-- The game's window is drawn as its stand-in only while it shows (the addon makes it see-through otherwise).
+	local hidden = { [G.host and G.host:GetAlpha() == 0 and W.state[G.host] or false] = true }
 	for _, st in ipairs(W.all) do
 		local frame = owner(st)
 		local drawable = st.kind == "Texture" or st.kind == "FontString" or st.kind == "EditBox" or st.backdrop
