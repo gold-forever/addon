@@ -1,0 +1,166 @@
+-- Gold Forever: Professions, the shopping list (design 018 decision 7): the crafts planned, each with its own
+-- amount (- / + / typed) and an X, and the materials they need in all, minus what the character holds, each
+-- with its cost and where it is bought. The list is the core's craft queue: the auction panel's Buy tab
+-- buys what it lacks, and each craft takes one off it.
+
+local _, ns = ...
+local L = ns.L
+local Theme, UI = ns.Theme, ns.UI
+local Client, Kit, Shopping = ns.ProfessionsClient, ns.ProfessionsKit, ns.ProfessionsShopping
+
+local W, H = 460, 540
+local CRAFTS, MATERIALS = 7, 11
+local LINE = 24
+
+local function changed()
+	ns.emit("queueChanged", "added")
+end
+
+local function heading(f, text, y)
+	local h = UI.Text(f, ns.upper(text), { size = "xs", medium = true, tone = "faint" })
+	h:SetPoint("TOPLEFT", 16, y)
+	return h
+end
+
+local function build()
+	local f = UI.Dialog({ window = true, width = W, height = H, name = "GoldForeverProfessionsShoppingList", strata = "HIGH", movable = true,
+		store = Kit.place("shopping"), at = { "CENTER", 460, 40 }, icon = "backpack", title = L["Shopping list"], close = true })
+	f:Hide()
+	f.blurb = UI.Text(f, L["Crafts you plan, the materials they need, minus what you hold."], { size = "xs", tone = "faint", wrap = true })
+	f.blurb:SetPoint("TOPLEFT", 16, -40)
+	f.blurb:SetWidth(W - 32)
+	heading(f, L["Crafts"], -66)
+	f.crafts = {}
+	for i = 1, CRAFTS do
+		local y = -84 - (i - 1) * LINE
+		local line = {}
+		line.name = UI.Text(f, "", { size = "sm" })
+		line.name:SetPoint("TOPLEFT", 16, y - 4)
+		line.name:SetWidth(W - 190)
+		line.amount = Kit.Amount(f, function(n)
+			if line.recipe then
+				Shopping.set(ns.queueList(), line.recipe, n)
+				changed()
+			end
+		end)
+		line.amount:SetPoint("TOPRIGHT", -48, y)
+		line.remove = UI.Button(f, "x", function()
+			if line.recipe then
+				Shopping.remove(ns.queueList(), line.recipe)
+				changed()
+			end
+		end, { kind = "ghost", width = 24, height = 22 })
+		line.remove:SetPoint("TOPRIGHT", -16, y)
+		f.crafts[i] = line
+	end
+	f.moreCrafts = UI.Text(f, "", { size = "xs", tone = "faint" })
+	f.moreCrafts:SetPoint("TOPLEFT", 16, -84 - CRAFTS * LINE)
+	local top = -84 - CRAFTS * LINE - 22
+	heading(f, L["Materials"], top)
+	f.materials = {}
+	for i = 1, MATERIALS do
+		local y = top - 18 - (i - 1) * 18
+		local name = UI.Text(f, "", { size = "xs" })
+		name:SetPoint("TOPLEFT", 16, y)
+		name:SetWidth(W - 200)
+		local cost = UI.Text(f, "", { size = "xs", align = "RIGHT" })
+		cost:SetPoint("TOPRIGHT", -16, y)
+		cost:SetWidth(170)
+		f.materials[i] = { name = name, cost = cost }
+	end
+	f.total = UI.Text(f, "", { size = "sm", tone = "muted" })
+	f.total:SetPoint("BOTTOMLEFT", 16, 18)
+	f.clear = UI.Button(f, L["Clear"], function()
+		ns.queueClear()
+	end, { kind = "ghost", height = 24 })
+	f.clear:SetPoint("BOTTOMRIGHT", -16, 14)
+	return f
+end
+
+local lists = UI.perLook(build, function(f)
+	f:Restore()
+end)
+
+-- A craft's name: what it makes, as the catalogue names it.
+local function craftName(recipe)
+	local r = ns.recipeOf(recipe)
+	return r and ns.itemName(r.output) or string.format(L["recipe %d"], recipe)
+end
+
+local function drawCrafts(f, list)
+	for i, line in ipairs(f.crafts) do
+		local x = list[i]
+		line.recipe = x and x.recipe
+		line.name:SetText(x and craftName(x.recipe) or (i == 1 and Kit.faint(L["Nothing yet: add a recipe from the profession window."]) or ""))
+		line.amount:SetShown(x ~= nil)
+		line.remove:SetShown(x ~= nil)
+		if x then
+			line.amount:SetAmount(x.count)
+		end
+	end
+	f.moreCrafts:SetText(#list > CRAFTS and string.format(L["+%d more"], #list - CRAFTS) or "")
+end
+
+local function drawMaterials(f, m)
+	local shown = #m.lines > MATERIALS and MATERIALS - 1 or #m.lines
+	for i, row in ipairs(f.materials) do
+		local x = i <= shown and m.lines[i]
+		if x then
+			local held = x.held > 0 and Kit.faint(string.format(L[" (%d held)"], x.held)) or ""
+			row.name:SetText(string.format("%dx %s", x.need, ns.itemName(x.id)) .. held)
+			if x.toBuy == 0 then
+				row.cost:SetText(Theme.escape(Theme.color.success) .. L["held"] .. "|r")
+			else
+				local source = x.from == "vendor" and L["vendor"] or L["AH"]
+				row.cost:SetText(string.format(L["buy %d"], x.toBuy) .. "  " .. (x.cost and (Kit.money(x.cost) .. " " .. Kit.faint(source)) or Kit.faint(L["unknown"])))
+			end
+		elseif i == shown + 1 and shown < #m.lines then
+			row.name:SetText(Kit.faint(string.format(L["+%d more"], #m.lines - shown)))
+			row.cost:SetText("")
+		else
+			row.name:SetText("")
+			row.cost:SetText("")
+		end
+	end
+	local total = string.format(L["To buy: %s at today's prices"], Kit.money(m.total))
+	if m.unpriced > 0 then
+		total = total .. Kit.faint(string.format(L[", %d without a price"], m.unpriced))
+	end
+	f.total:SetText(#m.lines > 0 and total or "")
+end
+
+local function refresh()
+	local f = lists.frame
+	if not f or not f:IsShown() then
+		return
+	end
+	local list = ns.queueList()
+	drawCrafts(f, list)
+	drawMaterials(f, Shopping.materials(list, ns.recipeOf, ns.price, Client.stock, ns.price.cut))
+end
+
+local function toggle()
+	local f = lists.frame
+	if f and f:IsShown() then
+		f:Hide()
+		return
+	end
+	f = lists:get()
+	f:Restore()
+	f:Show()
+	refresh()
+end
+
+lists:onLook("professions shopping list", refresh)
+
+ns.ProfessionsShoppingList = {
+	toggle = toggle,
+	refresh = refresh,
+	shown = function()
+		return lists.frame ~= nil and lists.frame:IsShown()
+	end,
+	-- For the smoke test: a material line's text.
+	material = function(i)
+		return lists.frame.materials[i].name:GetText()
+	end,
+}

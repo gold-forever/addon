@@ -1,0 +1,242 @@
+-- Gold Forever: Professions, what the profession window shows (design 018): a recipe's colour and its odds
+-- of a skill point, a craft's profit by route (the auction house after its cut, or a vendor: design 016
+-- decision 20), the recipe list's groups and order in each mode and tab, the skill bar and a batch's count.
+-- Pure Lua with no game API, so it is unit-tested outside the client (tests/professions_test.lua).
+
+local _, ns = ...
+local L = ns.L
+
+local View = {}
+ns.ProfessionsView = View
+
+-- The skill-up colours, from always a point to none; "none" is a recipe under its orange rank.
+View.COLOURS = { "orange", "yellow", "green", "grey" }
+
+-- The client's word for a recipe's difficulty (Enum.TradeskillRelativeDifficulty: Optimal, Medium, Easy,
+-- Trivial) as a colour.
+local DIFFICULTY = { [0] = "orange", [1] = "yellow", [2] = "green", [3] = "grey" }
+
+-- A recipe's colour at `skill`: from its ranks ({ orange, yellow, green, grey }) where known, else from the
+-- client's difficulty; nil without either.
+function View.colour(skill, ranks, difficulty)
+	if ranks and ranks.orange and ranks.yellow and ranks.green and ranks.grey and skill then
+		if skill < ranks.orange then
+			return "none"
+		elseif skill < ranks.yellow then
+			return "orange"
+		elseif skill < ranks.green then
+			return "yellow"
+		elseif skill < ranks.grey then
+			return "green"
+		end
+		return "grey"
+	end
+	return DIFFICULTY[difficulty]
+end
+
+-- The chance a craft gives a point: certain at orange, none at grey or under the recipe's rank; at yellow
+-- and green (grey - skill) / (grey - yellow) when the ranks are known, else unknown (nil).
+function View.chance(colour, skill, ranks)
+	if colour == "orange" then
+		return 1
+	elseif colour == "grey" or colour == "none" then
+		return 0
+	elseif not colour or not (ranks and ranks.yellow and ranks.grey and ranks.grey > ranks.yellow and skill) then
+		return nil
+	end
+	return math.max(0, math.min(1, (ranks.grey - skill) / (ranks.grey - ranks.yellow)))
+end
+
+local ODDS = {
+	orange = L["always a point"],
+	yellow = L["likely a point"],
+	green = L["sometimes a point"],
+	grey = L["no more points"],
+	none = L["skill too low"],
+}
+
+-- The odds as a player reads them: a percentage between certain and none when known, else the colour's word.
+function View.odds(colour, chance)
+	if chance and chance > 0 and chance < 1 then
+		return string.format(L["%d%% a point"], math.floor(chance * 100 + 0.5))
+	end
+	return ODDS[colour]
+end
+
+local function minus(a, b)
+	return a and b and a - b or nil
+end
+
+-- A recipe's quote (Crafting.quote) with what the craft brings back by route: "auction", its market value
+-- after the cut; "vendor", what a vendor pays (price.vendor). A random result (or one that can fail) has
+-- no sale and no profit, only its reagents' cost.
+function View.quote(recipe, price, stock, cut, route, random)
+	local q = ns.Crafting.quote(recipe, price, stock, cut)
+	if random then
+		q.revenue = nil
+	elseif route == "vendor" then
+		local paid = price.vendor(recipe.output)
+		q.revenue = paid and math.floor(paid * recipe.yield + 0.5) or nil
+	end
+	q.profit = minus(minus(q.revenue, q.cash), q.ownedValue)
+	return q
+end
+
+-- Most profitable first, an unknown profit last, then by name.
+local function byProfit(a, b)
+	if a.profit ~= b.profit then
+		if a.profit == nil or b.profit == nil then
+			return b.profit == nil
+		end
+		return a.profit > b.profit
+	end
+	return (a.name or "") < (b.name or "")
+end
+
+local function shown(recipe, tab, query)
+	if tab == "learned" and not recipe.learned or tab == "unlearned" and recipe.learned then
+		return false
+	end
+	return not query or query == "" or string.find(string.lower(recipe.name or ""), string.lower(query), 1, true) ~= nil
+end
+
+-- The path's recipes, in its order, out of `pool`; the rest stay in it.
+local function pathGroup(pool, path)
+	local at = {}
+	for i, id in ipairs(path) do
+		at[id] = at[id] or i
+	end
+	local pinned, rest = {}, {}
+	for _, recipe in ipairs(pool) do
+		if at[recipe.id] then
+			pinned[#pinned + 1] = recipe
+		else
+			rest[#rest + 1] = recipe
+		end
+	end
+	table.sort(pinned, function(a, b)
+		return at[a.id] < at[b.id]
+	end)
+	return pinned, rest
+end
+
+local function byColour(pool)
+	local groups = {}
+	for _, key in ipairs(View.COLOURS) do
+		groups[#groups + 1] = { key = key, recipes = {} }
+	end
+	groups[#groups + 1] = { key = "none", recipes = {} }
+	local index = {}
+	for i, g in ipairs(groups) do
+		index[g.key] = i
+	end
+	for _, recipe in ipairs(pool) do
+		local g = groups[index[recipe.colour or "none"]]
+		g.recipes[#g.recipes + 1] = recipe
+	end
+	return groups
+end
+
+-- By type (the client's category), the type with the most profitable recipe first.
+local function byCategory(pool)
+	local groups, index = {}, {}
+	for _, recipe in ipairs(pool) do
+		local key = recipe.category or ""
+		if not index[key] then
+			groups[#groups + 1] = { key = key, recipes = {} }
+			index[key] = #groups
+		end
+		local g = groups[index[key]]
+		g.recipes[#g.recipes + 1] = recipe
+	end
+	for _, g in ipairs(groups) do
+		table.sort(g.recipes, byProfit)
+		g.profit, g.name = g.recipes[1].profit, g.key
+	end
+	table.sort(groups, byProfit)
+	return groups
+end
+
+-- The recipe list in groups ({ key, recipes }), none empty. recipes: { id, name, colour, profit, learned,
+-- category }. opts: mode ("level" or "craft"), tab ("learned", "unlearned" or "all"), query (part of a
+-- name, any case), path (recipe IDs in the levelling path's order: pinned on top while levelling, among
+-- learned recipes). Levelling groups orange to grey, then those without a colour; crafting groups by type.
+-- Each group most profitable first.
+function View.groups(recipes, opts)
+	local pool = {}
+	for _, recipe in ipairs(recipes) do
+		if shown(recipe, opts.tab, opts.query) then
+			pool[#pool + 1] = recipe
+		end
+	end
+	local groups
+	if opts.mode == "level" then
+		local pinned
+		if opts.path and opts.tab ~= "unlearned" then
+			pinned, pool = pathGroup(pool, opts.path)
+		end
+		table.sort(pool, byProfit)
+		groups = byColour(pool)
+		if pinned then
+			table.insert(groups, 1, { key = "path", recipes = pinned })
+		end
+	else
+		groups = byCategory(pool)
+	end
+	local out = {}
+	for _, g in ipairs(groups) do
+		if #g.recipes > 0 then
+			out[#out + 1] = g
+		end
+	end
+	return out
+end
+
+-- How many recipes are learned, and how many not.
+function View.counts(recipes)
+	local learned, unlearned = 0, 0
+	for _, recipe in ipairs(recipes) do
+		if recipe.learned then
+			learned = learned + 1
+		else
+			unlearned = unlearned + 1
+		end
+	end
+	return learned, unlearned
+end
+
+-- The window's mode: the one chosen (levelling at first), only crafting at the profession's maximum.
+function View.mode(wanted, skill, top)
+	if skill and top and skill >= top then
+		return "craft"
+	end
+	return wanted or "level"
+end
+
+-- The skill bar: the skill out of the profession's maximum, the rank's cap marked below the maximum.
+function View.bar(skill, cap, top)
+	skill = skill or 0
+	local maxed = skill >= top
+	local marked = cap and cap < top and cap or nil
+	return { value = skill, max = top, cap = marked, maxed = maxed, atCap = marked ~= nil and skill >= marked }
+end
+
+-- Ticks are drawn up to this many crafts; a bigger batch is a bar alone.
+local MAX_TICKS = 100
+
+-- The same bar while a batch is crafted: `done` of `total`, a tick a craft.
+function View.batch(done, total)
+	return { value = math.min(done, total), max = total, ticks = total <= MAX_TICKS and total or 0 }
+end
+
+-- Today's best craft: the learned recipe with the most profit; gear(recipe) leaves gear out, its price
+-- one for every quality. Nil without a profitable one.
+function View.best(recipes, gear)
+	local best
+	for _, recipe in ipairs(recipes) do
+		if recipe.learned and recipe.profit and recipe.profit > 0 and not (gear and gear(recipe)) and (not best or recipe.profit > best.profit) then
+			best = recipe
+		end
+	end
+	return best
+end

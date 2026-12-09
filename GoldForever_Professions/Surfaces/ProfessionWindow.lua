@@ -1,0 +1,501 @@
+-- Gold Forever: Professions, the profession window (design 018 decisions 2 to 6): in place of the game's,
+-- the skill bar along its top (it counts the crafts while a batch is made), Levelling or Crafting, the
+-- Learned / Unlearned / All tabs, the recipes each with its profit, and the chosen recipe's details: its
+-- colour and odds of a point, its reagents (held, in the bags, in the bank, and their cost and source),
+-- what it costs, brings back and earns by route (the AH / vendor switch), an amount, Create and Create all.
+
+local _, ns = ...
+local L = ns.L
+local Theme, UI = ns.Theme, ns.UI
+local View, Client, Kit, Shopping = ns.ProfessionsView, ns.ProfessionsClient, ns.ProfessionsKit, ns.ProfessionsShopping
+
+local W, H = 860, 580
+local LIST_W, ROW, ROWS = 330, 20, 18
+local REAGENTS = 8
+local TOP_OF_COLUMNS = 140
+
+local state = {
+	recipes = {}, -- the open profession's, as Kit.recipes gives them
+	lines = {}, -- the list's lines: { header = text } or { recipe = r }
+	offset = 0, -- the first line the list shows
+	query = "",
+	amount = 1,
+}
+
+local GROUP = {
+	path = L["On your path"],
+	orange = L["Orange: always a point"],
+	yellow = L["Yellow: likely a point"],
+	green = L["Green: sometimes a point"],
+	grey = L["Grey: no more points"],
+	none = L["No colour"],
+}
+
+local COLOUR_NAME = { orange = L["orange"], yellow = L["yellow"], green = L["green"], grey = L["grey"], none = L["too low"] }
+
+local function settings()
+	return Kit.settings()
+end
+
+-- New labels on a row of page tabs, each as wide as its label.
+local function relabel(bar, texts)
+	local x = 0
+	for i, b in ipairs(bar.buttons) do
+		b.label:SetText(Theme.skin.titleCaps and ns.upper(texts[i]) or texts[i])
+		local w = (b.label:GetStringWidth() or 50) + 28
+		b:SetWidth(w)
+		b:ClearAllPoints()
+		b:SetPoint("BOTTOMLEFT", x, 0)
+		x = x + w + 4
+	end
+	bar:SetWidth(x)
+end
+
+-- A recipe's line on the right of the list: its profit, or how it is learned.
+local function rightOf(r)
+	if not r.learned then
+		return Kit.faint(L["not learned"])
+	end
+	if r.quote and r.quote.gear and r.quote.profit then
+		return Kit.faint(UI.layout.plain(Kit.profit(r.quote.profit)))
+	end
+	return r.profit and Kit.profit(r.profit) or ""
+end
+
+local function listRow(parent, i, onClick)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetHeight(ROW)
+	b:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
+	b:SetPoint("RIGHT", parent, "RIGHT")
+	b.on = UI.solid(b, "BACKGROUND", Theme.color.accentSoft)
+	b.on:SetAllPoints()
+	b.on:Hide()
+	b.name = UI.Text(b, "", { size = "sm" })
+	b.name:SetPoint("LEFT", 6, 0)
+	b.name:SetPoint("RIGHT", b, "RIGHT", -104, 0)
+	b.right = UI.Text(b, "", { size = "xs", align = "RIGHT" })
+	b.right:SetPoint("RIGHT", -6, 0)
+	b.right:SetWidth(96)
+	b:SetScript("OnClick", function(self)
+		if self.recipe then
+			onClick(self.recipe)
+		end
+	end)
+	return b
+end
+
+local function build()
+	local f = UI.Dialog({ window = true, width = W, height = H, name = "GoldForeverProfessionWindow", strata = "HIGH", movable = true,
+		store = Kit.place("window"), at = { "CENTER", 0, 40 }, icon = "flask-conical", title = "", close = function()
+			Client.close()
+		end })
+	f:Hide()
+	f.sub = UI.Text(f, L["Gold Forever: Professions"], { size = "xs", tone = "faint" })
+	f.sub:SetPoint("LEFT", f.heading, "RIGHT", 10, 0)
+
+	-- The controls under the title: the mode, the route, the shopping list, the overview, the game's window.
+	f.mode = UI.TabBar(f, { { key = "level", label = L["Levelling"] }, { key = "craft", label = L["Crafting"] } }, function(key)
+		settings().mode = key
+		ns.ProfessionWindow.redraw()
+	end)
+	f.mode:SetPoint("TOPLEFT", 14, -42)
+	f.route = UI.TabBar(f, { { key = "auction", label = L["Sell on the AH"] }, { key = "vendor", label = L["Sell to a vendor"] } }, function(key)
+		settings().route = key
+		ns.ProfessionWindow.refresh()
+	end)
+	f.route:SetPoint("LEFT", f.mode, "RIGHT", 12, 0)
+	f.blizzard = UI.Button(f, L["Blizzard window"], function()
+		ns.ProfessionsTakeover.useBlizzard(true)
+	end, { kind = "ghost", height = 24 })
+	f.blizzard:SetPoint("TOPRIGHT", -14, -44)
+	f.list = UI.Button(f, L["Shopping list"], function()
+		ns.ProfessionsShoppingList.toggle()
+	end, { width = 140, height = 24 })
+	f.list:SetPoint("RIGHT", f.blizzard, "LEFT", -8, 0)
+	f.overview = UI.Button(f, L["All professions"], function()
+		ns.ProfessionsOverview.toggle()
+	end, { kind = "ghost", height = 24 })
+	f.overview:SetPoint("RIGHT", f.list, "LEFT", -8, 0)
+
+	-- The bar, and the line under it: the rank's cap, or the batch.
+	f.bar = Kit.Bar(f, 18)
+	f.bar:SetPoint("TOPLEFT", 14, -84)
+	f.bar:SetPoint("TOPRIGHT", -14, -84)
+	f.note = UI.Text(f, "", { size = "xs", tone = "muted" })
+	f.note:SetPoint("TOPLEFT", f.bar, "BOTTOMLEFT", 0, -8)
+	f.note:SetPoint("RIGHT", f, "RIGHT", -14, 0)
+
+	-- The list: tabs, search, the recipes in groups; the wheel scrolls it.
+	f.tabs = UI.TabBar(f, { { key = "learned", label = L["Learned"] }, { key = "unlearned", label = L["Unlearned"] }, { key = "all", label = L["All"] } },
+		function(key)
+			settings().tab = key
+			state.offset = 0
+			ns.ProfessionWindow.redraw()
+		end, { variant = "underline" })
+	f.tabs:SetPoint("TOPLEFT", 14, -TOP_OF_COLUMNS + 26)
+	f.search = UI.SearchBox(f, L["Search recipes"], function(text)
+		state.query, state.offset = text, 0
+		ns.ProfessionWindow.redraw()
+	end)
+	f.search:SetPoint("TOPLEFT", 14, -TOP_OF_COLUMNS - 18)
+	f.search:SetWidth(LIST_W)
+	local rows = CreateFrame("Frame", nil, f)
+	rows:SetPoint("TOPLEFT", 14, -TOP_OF_COLUMNS - 50)
+	rows:SetSize(LIST_W, ROWS * ROW)
+	rows:EnableMouseWheel(true)
+	rows:SetScript("OnMouseWheel", function(_, delta)
+		state.offset = math.max(0, math.min(#state.lines - ROWS, state.offset - delta * 3))
+		ns.ProfessionWindow.redraw()
+	end)
+	f.rows = {}
+	for i = 1, ROWS do
+		f.rows[i] = listRow(rows, i, function(recipe)
+			state.chosen, state.amount = recipe.id, 1
+			ns.ProfessionWindow.redraw()
+		end)
+	end
+
+	-- The details.
+	local d = UI.Panel(f, { color = Theme.color.surfaceRaised, borderColor = Theme.color.border })
+	d:SetPoint("TOPLEFT", 14 + LIST_W + 16, -TOP_OF_COLUMNS + 26)
+	d:SetPoint("BOTTOMRIGHT", -14, 14)
+	f.detail = d
+	d.name = UI.Text(d, "", { size = "md", medium = true, wrap = true })
+	d.name:SetPoint("TOPLEFT", 14, -12)
+	d.name:SetPoint("RIGHT", d, "RIGHT", -14, 0)
+	d.chips = UI.Text(d, "", { size = "xs", tone = "muted", wrap = true })
+	d.chips:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -6)
+	d.chips:SetPoint("RIGHT", d, "RIGHT", -14, 0)
+	d.howto = UI.Text(d, "", { size = "xs", wrap = true })
+	d.howto:SetPoint("TOPLEFT", d.chips, "BOTTOMLEFT", 0, -8)
+	d.howto:SetPoint("RIGHT", d, "RIGHT", -14, 0)
+	-- The reagents' table: name, held of needed, bags, bank, cost and source.
+	local COLS = { { L["Reagents"], 14, "LEFT" }, { L["Have"], -230, "RIGHT" }, { L["Bags"], -180, "RIGHT" }, { L["Bank"], -130, "RIGHT" }, { L["Cost"], -14, "RIGHT" } }
+	d.table = CreateFrame("Frame", nil, d)
+	d.table:SetPoint("TOPLEFT", d.howto, "BOTTOMLEFT", -14, -10)
+	d.table:SetPoint("RIGHT", d, "RIGHT")
+	d.table:SetHeight((REAGENTS + 1) * 18)
+	local function cell(row, y, col, tone)
+		local t = UI.Text(d.table, "", { size = "xs", tone = tone, align = col[3] })
+		if col[3] == "LEFT" then
+			t:SetPoint("TOPLEFT", col[2], y)
+			t:SetWidth(220)
+		else
+			t:SetPoint("TOPRIGHT", col[2], y)
+			t:SetWidth(col[2] == -14 and 116 or 46)
+		end
+		row[#row + 1] = t
+		return t
+	end
+	local head = {}
+	for _, col in ipairs(COLS) do
+		cell(head, 0, col, "faint"):SetText(col[1])
+	end
+	d.reagents = {}
+	for i = 1, REAGENTS do
+		local row = {}
+		for _, col in ipairs(COLS) do
+			cell(row, -i * 18, col)
+		end
+		d.reagents[i] = row
+	end
+	d.sums = {}
+	for i = 1, 3 do
+		local k = UI.Text(d, "", { size = "sm", tone = "muted" })
+		k:SetPoint("TOPLEFT", d.table, "BOTTOMLEFT", 14, -8 - (i - 1) * 20)
+		local v = UI.Text(d, "", { size = "sm", medium = i == 3, align = "RIGHT" })
+		v:SetPoint("TOPRIGHT", d.table, "BOTTOMRIGHT", -14, -8 - (i - 1) * 20)
+		v:SetWidth(260)
+		d.sums[i] = { k, v }
+	end
+	-- The foot: an amount, the shopping list, Create all and Create.
+	d.amount = Kit.Amount(d, function(n)
+		state.amount = n
+	end)
+	d.amount:SetPoint("BOTTOMLEFT", 10, 12)
+	d.add = UI.Button(d, L["Add to shopping list"], function()
+		if state.chosen then
+			Shopping.set(ns.queueList(), state.chosen, state.amount)
+			ns.emit("queueChanged", "added")
+		end
+	end, { height = 24 })
+	d.add:SetPoint("LEFT", d.amount, "RIGHT", 8, 0)
+	d.create = UI.Button(d, L["Create"], function()
+		ns.ProfessionWindow.craft(state.amount)
+	end, { kind = "primary", width = 80, height = 24 })
+	d.create:SetPoint("BOTTOMRIGHT", -12, 12)
+	d.createAll = UI.Button(d, L["Create all"], function()
+		ns.ProfessionWindow.craft(state.available or 0)
+	end, { width = 110, height = 24 })
+	d.createAll:SetPoint("RIGHT", d.create, "LEFT", -8, 0)
+	return f
+end
+
+local windows = UI.perLook(build, function(f)
+	f:Restore()
+end)
+
+local function find(id)
+	for _, r in ipairs(state.recipes) do
+		if r.id == id then
+			return r
+		end
+	end
+end
+
+-- The list's lines from the groups: a header, then its recipes.
+local function lines(groups)
+	local out = {}
+	for _, g in ipairs(groups) do
+		out[#out + 1] = { header = string.format("%s (%d)", GROUP[g.key] or (g.key ~= "" and g.key) or L["Other"], #g.recipes) }
+		for _, r in ipairs(g.recipes) do
+			out[#out + 1] = { recipe = r }
+		end
+	end
+	return out
+end
+
+local function drawList(f)
+	for i, row in ipairs(f.rows) do
+		local line = state.lines[state.offset + i]
+		row.recipe = line and line.recipe
+		row:SetShown(line ~= nil)
+		if line and line.header then
+			row.name:SetText(Kit.faint(ns.upper(line.header)))
+			row.right:SetText("")
+			row.on:Hide()
+		elseif line then
+			local r = line.recipe
+			row.name:SetText(Theme.escape(Kit.colour(r.colour)) .. r.name .. "|r")
+			row.right:SetText(rightOf(r))
+			row.on:SetShown(r.id == state.chosen)
+		end
+	end
+end
+
+-- The reagents' rows: name, held of needed, bags, bank, cost and where it is bought.
+local function drawReagents(d, q)
+	local lines = q and q.lines or {}
+	for i, row in ipairs(d.reagents) do
+		local line = lines[i]
+		if line then
+			local bags, bank = Client.held(line.id)
+			local enough = line.owned >= line.needed
+			row[1]:SetText(ns.itemName(line.id))
+			row[2]:SetText(Theme.escape(enough and Theme.color.success or Theme.color.danger) .. line.owned .. "/" .. line.needed .. "|r")
+			row[3]:SetText(tostring(bags))
+			row[4]:SetText(tostring(bank))
+			local source = line.from == "vendor" and L["vendor"] or L["AH"]
+			row[5]:SetText(line.unit and (Kit.money(line.unit * line.needed) .. " " .. Kit.faint(source)) or Kit.faint(L["unknown"]))
+		else
+			for _, t in ipairs(row) do
+				t:SetText("")
+			end
+		end
+	end
+end
+
+-- What a craft costs, brings back by route and earns.
+local function drawSums(d, q, route)
+	local s = d.sums
+	s[1][1]:SetText(L["Buy for"])
+	s[2][1]:SetText(route == "vendor" and L["Vendor pays"] or L["Sells for"])
+	s[3][1]:SetText(L["Profit"])
+	if not q then
+		for _, pair in ipairs(s) do
+			pair[2]:SetText("")
+		end
+		return
+	end
+	s[1][2]:SetText(q.cost and Kit.money(q.cost) or Kit.faint(L["unknown"]))
+	if q.random then
+		s[2][2]:SetText(Kit.faint(L["random, can fail"]))
+		s[3][2]:SetText("")
+		return
+	end
+	s[2][2]:SetText(q.revenue and (Kit.money(q.revenue) .. (route == "vendor" and "" or Kit.faint(L[" after the cut"]))) or Kit.faint(L["unknown"]))
+	local profit = Kit.profit(q.profit)
+	s[3][2]:SetText(q.gear and q.profit and Kit.faint(UI.layout.plain(profit) .. L[", gear prices are rough"]) or profit)
+end
+
+-- The chips under the name: colour and odds at this skill, sold a day.
+local function chips(r, prof)
+	local parts = {}
+	if r.colour and prof.skill < prof.top then
+		local odds = View.odds(r.colour, View.chance(r.colour, prof.skill))
+		parts[#parts + 1] = Theme.escape(Kit.colour(r.colour)) .. string.format(L["%s at %d"], COLOUR_NAME[r.colour] or r.colour, prof.skill) .. "|r" .. (odds and (" · " .. odds) or "")
+	end
+	local output = r.quote and r.quote.recipe.output
+	local sold = output and ns.Prices.supply(output)
+	if sold and sold > 0 then
+		parts[#parts + 1] = string.format(L["~%s sold a day"], ns.Prices.perDay(sold))
+	end
+	return table.concat(parts, "   ")
+end
+
+-- How a recipe not learned is learned, and how many crafts pay its recipe item back where the client names one.
+local function howto(r)
+	if r.learned then
+		return ""
+	end
+	local text = Client.source(r.id) or L["The game does not say how it is learned."]
+	return Theme.escape(Theme.color.warning) .. L["Not learned yet"] .. "|r\n" .. text
+end
+
+local function drawDetail(f, prof, route)
+	local d = f.detail
+	local r = state.chosen and find(state.chosen)
+	if not r then
+		d.name:SetText(Kit.faint(L["Choose a recipe."]))
+		d.chips:SetText("")
+		d.howto:SetText("")
+		drawReagents(d, nil)
+		drawSums(d, nil, route)
+		d.add:Disable()
+		d.create:Disable()
+		d.createAll:Disable()
+		return
+	end
+	local q = r.quote
+	local yield = q and not q.random and q.recipe.yield ~= 1 and (q.recipe.yield .. "x ") or ""
+	d.name:SetText(Theme.escape(Kit.colour(r.colour)) .. yield .. r.name .. "|r")
+	d.chips:SetText(chips(r, prof))
+	d.howto:SetText(howto(r))
+	drawReagents(d, q)
+	drawSums(d, q, route)
+	d.amount:SetAmount(state.amount)
+	d.add:SetEnabled(q ~= nil)
+	state.available = r.available or 0
+	d.create:SetEnabled(r.learned and not state.batch)
+	d.createAll:SetEnabled(r.learned and state.available > 0 and not state.batch)
+	d.createAll:SetLabel(string.format(L["Create all (%d)"], state.available))
+end
+
+local function drawBar(f, prof)
+	local batch = state.batch
+	if batch then
+		local model = View.batch(batch.done, batch.total)
+		f.bar:Batch(model, string.format(L["%s · %d / %d crafted"], batch.name, model.value, model.max))
+		f.note:SetText("")
+		return
+	end
+	local model = View.bar(prof.skill, prof.cap, prof.top)
+	f.bar:Skill(model, string.format("%s %d / %d", prof.name or "", model.value, model.max),
+		model.maxed and L["maxed"] or model.cap and string.format(L["rank's cap %d"], model.cap) or "")
+	f.note:SetText(model.atCap and (Theme.escape(Theme.color.warning) .. L["At your rank's cap: train the next rank to go on."] .. "|r") or "")
+end
+
+-- Draws the window; reread: the profession and its recipes read and quoted again (a change in the game or
+-- the route), else those last read are grouped and drawn again (a tab, a search, the wheel, a choice).
+local function draw(reread)
+	local f = windows.frame
+	if not f or not f:IsShown() then
+		return
+	end
+	if reread or not state.prof then
+		state.prof = Client.profession()
+		state.recipes = state.prof and Kit.recipes(state.prof.skill, settings().route) or {}
+	end
+	local prof = state.prof
+	if not prof then
+		return
+	end
+	local s = settings()
+	local mode = View.mode(s.mode, prof.skill, prof.top)
+	f.heading:SetText(prof.name or "")
+	f.mode:Select(mode)
+	f.mode.buttons[1]:SetEnabled(prof.skill < prof.top)
+	f.route:Select(s.route)
+	f.tabs:Select(s.tab)
+	local learned, unlearned = View.counts(state.recipes)
+	relabel(f.tabs, { string.format(L["Learned (%d)"], learned), string.format(L["Unlearned (%d)"], unlearned), L["All"] })
+	f.list:SetLabel(string.format(L["Shopping list (%d)"], #ns.queueList()))
+	state.lines = lines(View.groups(state.recipes, { mode = mode, tab = s.tab, query = state.query, path = Kit.path() }))
+	state.offset = math.max(0, math.min(state.offset, #state.lines - ROWS))
+	if not (state.chosen and find(state.chosen)) then
+		local first = state.lines[1] and state.lines[2]
+		state.chosen = first and first.recipe and first.recipe.id or nil
+	end
+	drawBar(f, prof)
+	drawList(f)
+	drawDetail(f, prof, s.route)
+end
+
+local function refresh()
+	draw(true)
+end
+
+local function redraw()
+	draw(false)
+end
+
+local function show()
+	local f = windows:get()
+	f:Restore()
+	f:Show()
+	refresh()
+end
+
+local function hide()
+	if windows.frame then
+		windows.frame:Hide()
+	end
+	state.batch, state.prof = nil, nil
+end
+
+-- Crafts `n` of the chosen recipe; the bar counts them (a batch of one too).
+local function craft(n)
+	local r = state.chosen and find(state.chosen)
+	if not r or n < 1 or state.batch then
+		return
+	end
+	if Client.craft(r.id, n) then
+		state.batch = { recipe = r.id, name = r.name, total = n, done = 0 }
+		redraw()
+	end
+end
+
+-- A cast of the batch's recipe: one more crafted; the batch ends with its last, or when a cast stops.
+local function crafted(spell)
+	local batch = state.batch
+	if batch and spell == batch.recipe then
+		batch.done = batch.done + 1
+		if batch.done >= batch.total then
+			state.batch = nil
+		end
+		redraw()
+	end
+end
+
+local function stopped(spell)
+	if state.batch and spell == state.batch.recipe then
+		state.batch = nil
+		redraw()
+	end
+end
+
+windows:onLook("profession window", refresh)
+
+ns.ProfessionWindow = {
+	show = show,
+	hide = hide,
+	refresh = refresh,
+	redraw = redraw,
+	craft = craft,
+	crafted = crafted,
+	stopped = stopped,
+	shown = function()
+		return windows.frame ~= nil and windows.frame:IsShown()
+	end,
+	frame = function()
+		return windows.frame
+	end,
+	-- For the smoke test: the list's lines as text, and choose a recipe.
+	lines = function()
+		return state.lines
+	end,
+	choose = function(id)
+		state.chosen = id
+		redraw()
+	end,
+}

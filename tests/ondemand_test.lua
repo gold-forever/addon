@@ -1,6 +1,7 @@
 -- The auction house panel is an addon of its own, GoldForever_Auctions, which the core loads when the
--- auction house opens (Kernel/OnDemand.lua): once, out of combat, its files given the core's namespace and
--- its modules started at once. Nothing in the core needs it loaded: no core file reads a name only it sets.
+-- auction house opens (Kernel/OnDemand.lua), as the profession window, GoldForever_Professions, at a
+-- profession while on: once, out of combat, its files given the core's namespace and its modules started
+-- at once. Nothing in the core needs it loaded: no core file reads a name only it sets.
 
 -- Modules.lua, Errors.lua, Events.lua, Combat.lua and OnDemand.lua on a stand-in client.
 local handler
@@ -26,11 +27,12 @@ ns.startModules("enable")
 -- The client's loader: GoldForever_Auctions runs its first file (Namespace.lua) and a module of its own.
 local loaded, started = {}, {}
 local refusal = { GoldForever_Off = "DISABLED", GoldForever_Gone = "MISSING", GoldForever_Odd = "INCOMPATIBLE" }
+local refused = {} -- addon -> the client's refusal, for the profession window's own
 C_AddOns = {
 	LoadAddOn = function(addon)
 		loaded[#loaded + 1] = addon
-		if refusal[addon] then
-			return false, refusal[addon]
+		if refusal[addon] or refused[addon] then
+			return false, refusal[addon] or refused[addon]
 		end
 		local own = {}
 		assert(load(SOURCES["Namespace.lua"], "@Namespace.lua"))(addon, own)
@@ -76,6 +78,25 @@ eq(said[1], "load GoldForever_Odd failed: not loaded: INCOMPATIBLE", "and said a
 errors["load GoldForever_Fixed"] = { n = 1, msg = "not loaded: MISSING", t = 0 }
 ns.loadOnDemand("GoldForever_Fixed")
 eq(errors["load GoldForever_Fixed"], nil, "a load that works clears its old error")
+
+-- The profession window (GoldForever_Professions) turned off in the AddOns list names itself, not the auction
+-- house panel; not installed, it is told as any.
+refused.GoldForever_Professions = "DISABLED"
+said = {}
+ns.loadOnDemand("GoldForever_Professions")
+eq(said[1], "GoldForever_Professions is turned off in the AddOns list: turn it on there to use the profession window.", "the profession window's own words")
+
+-- Loaded at an event while wanted (Gold Forever: Professions while it is on), never while not.
+local wanted = false
+ns.loadOnDemandAt("TRADE_SKILL_SHOW", "GoldForever_Wanted", function() return wanted end)
+loaded = {}
+fire("TRADE_SKILL_SHOW")
+eq(#loaded, 0, "not loaded while not wanted")
+wanted = true
+fire("TRADE_SKILL_SHOW")
+eq(table.concat(loaded, ", "), "GoldForever_Wanted", "loaded at the event once wanted")
+fire("TRADE_SKILL_SHOW")
+eq(#loaded, 1, "and once")
 
 -- The core needs nothing of GoldForever_Auctions: every name a core file reads on ns is set by a core file.
 local coreSets = {}

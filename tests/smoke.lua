@@ -1595,6 +1595,8 @@ fire("AUCTION_HOUSE_SHOW")
 -- The crafting strip: beside the profession window, the selected recipe's cost, sale and profit.
 do
   ProfessionsFrame = widget()
+  -- The game's window chosen over Gold Forever: Professions' own, as the strip docks beside it.
+  ns.settings("professions", {}).blizzard = true
   fire("TRADE_SKILL_SHOW")
   ns.CraftingStrip.select(2963)
   local title = ns.CraftingStrip.shown()
@@ -1693,6 +1695,51 @@ do
     ns.settings("crafting").strip, ns.settings("crafting").point = nil, nil
   end
   fireNow("TRADE_SKILL_CLOSE")
+  -- Gold Forever: Professions (design 018), loaded at the first profession opened: our window in place of the
+  -- game's, which stays open out of sight (crafting needs its session); the strip stands aside. Its
+  -- "Blizzard window" button brings the game's back, and the choice is kept.
+  do
+    local alpha = 1
+    ProfessionsFrame = widget({ SetAlpha = function(_, a) alpha = a end, GetAlpha = function() return alpha end })
+    ns.settings("professions", {}).blizzard = false
+    fire("TRADE_SKILL_SHOW")
+    local PW = ns.ProfessionWindow
+    assert(PW and PW.shown(), "a profession opens our window")
+    assert(alpha == 0, "the game's window out of sight: " .. tostring(alpha))
+    assert(not ns.CraftingStrip.shown(), "the strip stands aside")
+    local names = {}
+    for _, line in ipairs(PW.lines()) do
+      if line.recipe then names[#names + 1] = line.recipe.name end
+    end
+    assert(table.concat(names, ", "):find("Bolt of Linen", 1, true), "the recipes listed: " .. table.concat(names, ", "))
+    -- A recipe added to the shopping list with its amount: its materials there.
+    PW.choose(2963)
+    local d = PW.frame().detail
+    d.amount.box:SetText("3")
+    d.amount.box:GetScript("OnEnterPressed")(d.amount.box)
+    d.add:GetScript("OnClick")(d.add)
+    local queued = ns.queueList()[1]
+    assert(queued and queued.recipe == 2963 and queued.count == 3, "the craft listed with its amount: " .. tostring(queued and queued.count))
+    ns.ProfessionsShoppingList.toggle()
+    local material = ns.ProfessionsShoppingList.material(1)
+    assert(material:find("6x " .. ns.itemName(2589), 1, true), "its materials, 3 crafts of 2: " .. material)
+    ns.queueClear()
+    ns.ProfessionsShoppingList.toggle()
+    -- The overview of every profession, /gf prof.
+    ns.commands.prof()
+    assert(ns.ProfessionsOverview.shown(), "/gf prof opens the overview")
+    ns.ProfessionsOverview.toggle()
+    -- The game's window back, and kept.
+    PW.frame().blizzard:GetScript("OnClick")(PW.frame().blizzard)
+    assert(alpha == 1 and not PW.shown(), "the Blizzard window button brings the game's back: " .. tostring(alpha))
+    assert(ns.settings("professions").blizzard == true, "and the choice is kept")
+    fire("TRADE_SKILL_CLOSE")
+    ns.settings("professions").blizzard = false
+    fire("TRADE_SKILL_SHOW")
+    assert(PW.shown(), "ours again when chosen")
+    fire("TRADE_SKILL_CLOSE")
+    assert(not PW.shown() and alpha == 1, "closed with the profession, the game's window as it was")
+  end
   ProfessionsFrame = nil
 end
 -- A retail salvage recipe (Portioned Steak) has no reagent slots: its reagent is the salvage slot, any

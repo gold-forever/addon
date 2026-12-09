@@ -1,0 +1,191 @@
+-- Gold Forever: Professions, what its windows share (design 018): the settings, the game's skill-up colours,
+-- money, the open profession's recipes quoted by route, the skill bar that also counts a batch, and the
+-- amount control (- / + / typed).
+
+local _, ns = ...
+local L = ns.L
+local Theme, UI = ns.Theme, ns.UI
+local View, Client = ns.ProfessionsView, ns.ProfessionsClient
+
+local Kit = {}
+ns.ProfessionsKit = Kit
+
+-- on: the module (Settings > Modules); blizzard: the game's own window chosen instead; route: what a craft
+-- brings back ("auction" or "vendor"); mode and tab: the recipe list's; places: where each window was left.
+Kit.DEFAULTS = { on = true, blizzard = false, route = "auction", mode = "level", tab = "learned", places = {} }
+
+function Kit.settings()
+	return ns.settings("professions", Kit.DEFAULTS)
+end
+
+function Kit.on()
+	return Kit.settings().on ~= false
+end
+
+-- Where the window `key` was dragged to, kept (UI.Dialog's store).
+function Kit.place(key)
+	return function()
+		local places = Kit.settings().places
+		places[key] = places[key] or {}
+		return places[key]
+	end
+end
+
+-- The game's own skill-up colours (its profession window's), the same in every look.
+Kit.COLOUR = { orange = "#ff8040", yellow = "#ffff00", green = "#40bf40", grey = "#808080" }
+
+function Kit.colour(colour)
+	return Kit.COLOUR[colour] or Theme.color.textMuted
+end
+
+function Kit.money(copper)
+	return UI.layout.money(copper, "gold")
+end
+
+function Kit.faint(text)
+	return Theme.escape(Theme.color.textFaint) .. text .. "|r"
+end
+
+-- A profit with its sign, green or red; faint when unknown.
+function Kit.profit(copper)
+	if not copper then
+		return Kit.faint(L["unknown"])
+	end
+	if copper >= 0 then
+		return Theme.escape(Theme.color.success) .. "+|r" .. Kit.money(copper)
+	end
+	return Theme.escape(Theme.color.danger) .. "-|r" .. Kit.money(-copper)
+end
+
+-- A recipe's quote by route, with what the character holds (bags and bank); nil for one the catalogue
+-- lacks or one that makes no item (an enchant). q.random: its result is random or can fail.
+function Kit.quote(id, route)
+	local recipe = ns.recipeOf(id)
+	if not recipe then
+		return nil
+	end
+	local _, _, class = ns.price.itemInfo(recipe.output)
+	local random = ns.Crafting.randomResult(class, ns.price.market(recipe.output))
+	local q = View.quote(recipe, ns.price, Client.stock, ns.price.cut, route, random)
+	q.recipe, q.random, q.gear = recipe, random, not random and ns.isGear(recipe.output)
+	return q
+end
+
+-- The open profession's recipes as the list shows them: the client's, each with its colour at `skill` and
+-- its quote by route.
+function Kit.recipes(skill, route)
+	local out = {}
+	for _, r in ipairs(Client.recipes()) do
+		local q = Kit.quote(r.id, route)
+		r.colour = View.colour(skill, nil, r.difficulty)
+		r.quote = q
+		-- Gear's price is one for every quality and item level: its profit is not to be trusted, nor sorted on.
+		r.profit = q and not q.gear and q.profit or nil
+		out[#out + 1] = r
+	end
+	return out
+end
+
+-- The levelling path's recipe IDs in order, for the open profession. Phase 2 brings the path to the addon
+-- (design 018, Open): until then there is none, and the list pins nothing.
+function Kit.path()
+	return nil
+end
+
+-- The skill bar: the fill, the rank's cap as a red line, a label on each side, and a tick a craft while a
+-- batch is crafted. bar:Skill(model, left, right) or bar:Batch(model, left, right) (ProfessionsView).
+function Kit.Bar(parent, height)
+	local f = UI.Bar(parent, 1, {}, height or 18)
+	f.cap = UI.solid(f, "OVERLAY", Theme.color.danger)
+	f.cap:SetWidth(2)
+	f.left = UI.Text(f, "", { size = "xs", medium = true, outline = true })
+	f.left:SetPoint("LEFT", 6, 0)
+	f.right = UI.Text(f, "", { size = "xs", outline = true, align = "RIGHT" })
+	f.right:SetPoint("RIGHT", -6, 0)
+	f.ticks = {}
+	local function place(self, model, left, right)
+		self:Set(model.max > 0 and model.max or 1, { { value = model.value, color = Theme.color.accent } })
+		self.left:SetText(left or "")
+		self.right:SetText(right or "")
+	end
+	function f:Skill(model, left, right)
+		self.last = { "Skill", model, left, right }
+		place(self, model, left, right)
+		local width = self:GetWidth() or 0
+		self.cap:SetShown(model.cap ~= nil)
+		if model.cap then
+			self.cap:ClearAllPoints()
+			self.cap:SetPoint("TOPLEFT", width * model.cap / model.max - 1, 0)
+			self.cap:SetPoint("BOTTOMLEFT", width * model.cap / model.max - 1, 0)
+		end
+		for _, t in ipairs(self.ticks) do
+			t:Hide()
+		end
+	end
+	function f:Batch(model, left, right)
+		self.last = { "Batch", model, left, right }
+		place(self, model, left, right)
+		self.cap:Hide()
+		local width = self:GetWidth() or 0
+		for i = 1, math.max(#self.ticks, model.ticks - 1) do
+			local t = self.ticks[i] or UI.solid(self, "OVERLAY", Theme.color.bg, 0.6)
+			self.ticks[i] = t
+			t:SetWidth(1)
+			t:ClearAllPoints()
+			t:SetPoint("TOPLEFT", width * i / math.max(1, model.ticks), 0)
+			t:SetPoint("BOTTOMLEFT", width * i / math.max(1, model.ticks), 0)
+			t:SetShown(i < model.ticks)
+		end
+	end
+	-- The cap and the ticks placed again once the bar has its width.
+	f:HookScript("OnSizeChanged", function(self)
+		local last = self.last
+		if last then
+			self[last[1]](self, last[2], last[3], last[4])
+		end
+	end)
+	return f
+end
+
+-- An amount: - and + around a box to type it in; onChange(n) on each change, never under 1.
+function Kit.Amount(parent, onChange)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetSize(96, 22)
+	local box = CreateFrame("EditBox", nil, f)
+	box:SetSize(40, 22)
+	box:SetPoint("CENTER")
+	box:SetAutoFocus(false)
+	box:SetNumeric(true)
+	box:SetMaxLetters(4)
+	box:SetJustifyH("CENTER")
+	UI.setFont(box, Theme.skin.font, Theme.text.sm, "")
+	box:SetTextColor(Theme.rgb(Theme.color.text))
+	local bg = UI.solid(box, "BACKGROUND", Theme.color.surfaceSunken)
+	bg:SetAllPoints()
+	f.box = box
+	local function set(n)
+		n = math.max(1, math.floor(tonumber(n) or 1))
+		f.value = n
+		box:SetText(tostring(n))
+		onChange(n)
+	end
+	local minus = UI.Button(f, "-", function() set((f.value or 1) - 1) end, { kind = "ghost", width = 24, height = 22 })
+	minus:SetPoint("RIGHT", box, "LEFT", -4, 0)
+	local plus = UI.Button(f, "+", function() set((f.value or 1) + 1) end, { kind = "ghost", width = 24, height = 22 })
+	plus:SetPoint("LEFT", box, "RIGHT", 4, 0)
+	box:SetScript("OnEnterPressed", function(self)
+		set(self:GetText())
+		self:ClearFocus()
+	end)
+	box:SetScript("OnEditFocusLost", function(self)
+		if tonumber(self:GetText()) ~= f.value then
+			set(self:GetText())
+		end
+	end)
+	-- Shows an amount without calling onChange.
+	function f:SetAmount(n)
+		self.value = n
+		box:SetText(tostring(n))
+	end
+	return f
+end

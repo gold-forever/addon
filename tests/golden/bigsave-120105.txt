@@ -23199,6 +23199,7 @@
 + settings.minimap.hidden = false
 + settings.names.help = true
 + settings.prices = {}
++ settings.professions = {}
 + settings.rares.announce = true
 + settings.rares.mark = true
 + settings.scan.auto = true

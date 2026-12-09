@@ -1,0 +1,19 @@
+# Gold Forever's profession window, which the core loads when a profession opens (Kernel/OnDemand.lua).
+# Its interface and version are those of the core's TOC of the same name (tests/toc_test.lua).
+## Interface: 16001
+## Title: Gold Forever Professions
+## Notes: Gold Forever's profession window. Gold Forever loads it when a profession opens.
+## Version: 0.25.2
+## IconTexture: Interface\AddOns\GoldForever\Media\Icon.tga
+## LoadOnDemand: 1
+## Dependencies: GoldForever
+
+Kernel\ProfessionsNamespace.lua
+ReadModels\ProfessionsView.lua
+ReadModels\ProfessionsShopping.lua
+Tools\ProfessionsClient.lua
+Surfaces\ProfessionsKit.lua
+Surfaces\ProfessionWindow.lua
+Surfaces\ProfessionsShoppingList.lua
+Surfaces\ProfessionsOverview.lua
+Surfaces\ProfessionsTakeover.lua

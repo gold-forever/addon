@@ -182,6 +182,28 @@ local function fillGeneral(page, prefs)
 	end
 end
 
+-- Gold Forever: Professions (design 018) is an addon of its own, on unless turned off here: loaded at the first
+-- profession opened while on, never while off. /gf prof opens its overview of every profession.
+local PROFESSIONS = "GoldForever_Professions"
+local function professionsSettings()
+	return ns.settings("professions", {})
+end
+local function professionsOn()
+	return professionsSettings().on ~= false
+end
+ns.loadOnDemandAt("TRADE_SKILL_SHOW", PROFESSIONS, professionsOn)
+local function overview()
+	ns.emit("professionsOverview")
+end
+ns.commands.prof = function()
+	if not professionsOn() then
+		ns.say(L["Gold Forever: Professions is off: turn it on in Settings > Modules."])
+		return
+	end
+	ns.loadOnDemand(PROFESSIONS)
+	ns.afterCombat("professions overview", overview)
+end
+
 local function fillModules(page, prefs)
 	local appraiser, rares = prefs.appraiser, prefs.rares
 	-- Modules: each part of the addon a player sees, on or off at once, no reload. The recorder is not
@@ -190,6 +212,7 @@ local function fillModules(page, prefs)
 	local auction = ns.settings("auction")
 	local prices = ns.settings("prices")
 	local crafting = ns.settings("crafting")
+	local professions = professionsSettings()
 	local mail = ns.settings("mail")
 	local names = ns.settings("names")
 	local arrival = ns.settings("arrival")
@@ -256,6 +279,13 @@ local function fillModules(page, prefs)
 		{ icon = "flask-conical", name = L["Crafting strip"], blurb = L["Beside the profession window: a recipe's cost, sale, profit and what to buy."],
 			on = function() return crafting.strip ~= false end,
 			set = function(on) crafting.strip = on end },
+		-- Off, it is not loaded after a reload; turned off now, the game's window comes back at once.
+		{ icon = "flask-conical", name = L["Gold Forever: Professions"], blurb = L["Our profession window in place of the game's: profit, levelling colours, a shopping list."],
+			on = function() return professions.on ~= false end,
+			set = function(on)
+				professions.on = on
+				ns.emit("professionsSwitched", on)
+			end },
 		{ icon = "skull", name = L["Rare alerts"], blurb = isRetail and L["Off on retail: its cities are full of markers the alert took for rares."] or L["A message and a sound when a rare is near."],
 			on = function() return rares.announce end,
 			set = function(on) rares.announce = on end, disabled = isRetail },

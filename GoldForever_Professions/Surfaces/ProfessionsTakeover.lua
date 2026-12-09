@@ -1,0 +1,118 @@
+-- Gold Forever: Professions in place of the game's profession window (design 018 decision 2). A profession
+-- of the character's own opens ours and puts the game's out of sight (still open, so crafting works); the
+-- "Blizzard window" button switches back to the game's, and a button over the game's window switches to
+-- ours again; the choice is kept. Someone else's profession, a guild's or an NPC's crafting order stays in
+-- the game's window. Turned off in Settings > Modules, nothing of it shows; after a reload it is not loaded.
+
+local _, ns = ...
+local L = ns.L
+local UI = ns.UI
+local Client, Kit, Window = ns.ProfessionsClient, ns.ProfessionsKit, ns.ProfessionWindow
+
+local back -- the button over the game's window that switches to ours
+
+local function backButton()
+	local host = Client.host()
+	if not host then
+		return nil
+	end
+	if not back then
+		back = UI.Button(host, L["Gold Forever window"], function()
+			ns.ProfessionsTakeover.useBlizzard(false)
+		end, { kind = "primary", height = 22 })
+		back:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", 0, 2)
+	end
+	return back
+end
+
+-- The crafting strip beside the game's window says what our details panel says: out of the way while ours shows.
+local function hideStrip()
+	local strip = ns.CraftingStrip and ns.CraftingStrip.frame()
+	if strip then
+		strip:Hide()
+	end
+end
+
+local function ours()
+	return Kit.on() and not Kit.settings().blizzard and Client.own()
+end
+
+-- A profession opened (or the one open changed): ours, or the game's with the button back to ours.
+local function opened()
+	local host = Client.host()
+	if not Kit.on() or not (host and host:IsShown()) then
+		return
+	end
+	if ours() then
+		Client.conceal()
+		Window.show()
+		hideStrip()
+		if back then
+			back:Hide()
+		end
+	else
+		Client.reveal()
+		Window.hide()
+		local b = Client.own() and backButton()
+		if b then
+			b:Show()
+		end
+	end
+end
+
+local function closed()
+	Client.reveal()
+	Window.hide()
+	if back then
+		back:Hide()
+	end
+end
+
+-- After the game's own handlers (the crafting strip's too) have run.
+local function soon()
+	C_Timer.After(0, function()
+		ns.safely("professions", opened)
+	end)
+end
+
+ns.on("TRADE_SKILL_SHOW", "professions", soon)
+ns.on("TRADE_SKILL_DATA_SOURCE_CHANGED", "professions", soon)
+ns.on("TRADE_SKILL_CLOSE", "professions", closed)
+local refresh = ns.throttle("professions", 0.5, function()
+	Window.refresh()
+	ns.ProfessionsShoppingList.refresh()
+end)
+ns.on("TRADE_SKILL_LIST_UPDATE", "professions", refresh)
+ns.on("BAG_UPDATE_DELAYED", "professions", refresh)
+ns.listen("queueChanged", "professions", refresh)
+ns.on("UNIT_SPELLCAST_SUCCEEDED", "professions", function(_, _, spell)
+	Window.crafted(spell)
+end, "player")
+for _, event in ipairs({ "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED" }) do
+	ns.on(event, "professions", function(_, _, spell)
+		Window.stopped(spell)
+	end, "player")
+end
+ns.listen("professionsOverview", "professions", function()
+	ns.ProfessionsOverview.toggle()
+end)
+
+ns.ProfessionsTakeover = {
+	-- The game's window chosen (true) or ours (false), kept.
+	useBlizzard = function(on)
+		Kit.settings().blizzard = on
+		opened()
+	end,
+	-- Turned off or on in Settings > Modules: off, the game's window comes back at once.
+	switched = function(on)
+		if not on then
+			closed()
+		else
+			opened()
+		end
+	end,
+}
+ns.listen("professionsSwitched", "professions", ns.ProfessionsTakeover.switched)
+
+-- Loaded by the profession just opened (Kernel/OnDemand.lua), after its TRADE_SKILL_SHOW: open it now.
+soon()

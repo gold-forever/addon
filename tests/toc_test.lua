@@ -1,7 +1,8 @@
 -- The version and the files, the same everywhere (review A-12): Core.lua's VERSION and every TOC's
 -- "## Version", and each addon's three TOCs' files, the same list in the same order, each one there. The
--- release (addon-release.yml) checks the version against the tag. The auction house panel is an addon of
--- its own, GoldForever_Auctions, which the core loads on demand: its TOCs say so and mirror the core's.
+-- release (addon-release.yml) checks the version against the tag. The auction house panel and the profession
+-- window are addons of their own, GoldForever_Auctions and GoldForever_Professions, which the core loads on
+-- demand: their TOCs say so and mirror the core's.
 
 local version = SOURCES["Core.lua"]:match('\nlocal VERSION = "([^"]+)"')
 eq(type(version), "string", "Core.lua has a VERSION")
@@ -23,7 +24,7 @@ end
 
 local FLAVOURS = { "", "_Mainline", "_Forever" }
 local listed = {}
-for _, addon in ipairs({ "GoldForever", "GoldForever_Auctions" }) do
+for _, addon in ipairs({ "GoldForever", "GoldForever_Auctions", "GoldForever_Professions" }) do
 	local first = files(TOCS[addon .. ".toc"])
 	for _, flavour in ipairs(FLAVOURS) do
 		local name = addon .. flavour .. ".toc"
@@ -41,14 +42,18 @@ for _, addon in ipairs({ "GoldForever", "GoldForever_Auctions" }) do
 	end
 end
 
--- Loaded on demand, after the core, for the same clients.
-for _, flavour in ipairs(FLAVOURS) do
-	local toc = TOCS["GoldForever_Auctions" .. flavour .. ".toc"]
-	eq(field(toc, "LoadOnDemand"), "1", "GoldForever_Auctions" .. flavour .. ".toc loads on demand")
-	eq(field(toc, "Dependencies"), "GoldForever", "GoldForever_Auctions" .. flavour .. ".toc needs the core")
-	eq(field(toc, "Interface"), field(TOCS["GoldForever" .. flavour .. ".toc"], "Interface"), "GoldForever_Auctions" .. flavour .. ".toc's interface is the core's")
+-- Loaded on demand, after the core, for the same clients; the first file links each to the core's namespace.
+local FIRST = { GoldForever_Auctions = "Kernel\\Namespace.lua", GoldForever_Professions = "Kernel\\ProfessionsNamespace.lua" }
+for addon, first in pairs(FIRST) do
+	for _, flavour in ipairs(FLAVOURS) do
+		local name = addon .. flavour .. ".toc"
+		local toc = TOCS[name]
+		eq(field(toc, "LoadOnDemand"), "1", name .. " loads on demand")
+		eq(field(toc, "Dependencies"), "GoldForever", name .. " needs the core")
+		eq(field(toc, "Interface"), field(TOCS["GoldForever" .. flavour .. ".toc"], "Interface"), name .. "'s interface is the core's")
+	end
+	eq(files(TOCS[addon .. ".toc"])[1], first, addon .. "'s first file links it to the core's namespace")
 end
-eq(files(TOCS["GoldForever_Auctions.toc"])[1], "Kernel\\Namespace.lua", "the auction addon's first file links it to the core's namespace")
 
 -- Every addon file is in its addon's TOCs: one left out is never loaded.
 for name in pairs(SOURCES) do

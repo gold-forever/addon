@@ -1,0 +1,228 @@
+-- Gold Forever: Professions' read models (design 018, phase 1): a recipe's colour and its odds of a point,
+-- a craft's profit by route (the auction house after its cut, or a vendor), the recipe list's groups and
+-- order in each mode and tab, the skill bar, and the shopping list's materials across its crafts, minus
+-- what the character holds.
+
+local ns = {}
+assert(load(SOURCES["Crafting.lua"], "@Crafting.lua"))("GoldForever", ns)
+assert(load(SOURCES["ProfessionsView.lua"], "@ProfessionsView.lua"))("GoldForever_Professions", ns)
+assert(load(SOURCES["ProfessionsShopping.lua"], "@ProfessionsShopping.lua"))("GoldForever_Professions", ns)
+local PV, PS = ns.ProfessionsView, ns.ProfessionsShopping
+
+-- Colour -------------------------------------------------------------------------------------------------
+
+-- The client's own difficulty (Enum.TradeskillRelativeDifficulty: optimal, medium, easy, trivial).
+eq(PV.colour(150, nil, 0), "orange", "the client's optimal is orange")
+eq(PV.colour(150, nil, 1), "yellow", "medium is yellow")
+eq(PV.colour(150, nil, 2), "green", "easy is green")
+eq(PV.colour(150, nil, 3), "grey", "trivial is grey")
+eq(PV.colour(150, nil, nil), nil, "no difficulty, no colour")
+-- A recipe's ranks, where known, win over the client's word.
+local ranks = { orange = 140, yellow = 155, green = 175, grey = 195 }
+eq(PV.colour(139, ranks, 3), "none", "under the orange rank: not yet")
+eq(PV.colour(140, ranks, 3), "orange", "from the orange rank")
+eq(PV.colour(155, ranks), "yellow", "from the yellow rank")
+eq(PV.colour(174, ranks), "yellow", "up to the green rank")
+eq(PV.colour(175, ranks), "green", "from the green rank")
+eq(PV.colour(195, ranks), "grey", "from the grey rank")
+
+-- Odds of a point ---------------------------------------------------------------------------------------------
+
+eq(PV.chance("orange", 150), 1, "orange always gives a point")
+eq(PV.chance("grey", 150), 0, "grey never does")
+eq(PV.chance("none", 150), 0, "nor one under its rank")
+eq(PV.chance("yellow", 150), nil, "yellow without ranks: unknown")
+near(PV.chance("yellow", 165, ranks), 0.75, "yellow: (grey - skill) / (grey - yellow)")
+near(PV.chance("green", 185, ranks), 0.25, "green the same")
+eq(PV.chance("green", 200, ranks), 0, "never under nothing")
+eq(PV.chance("yellow", 150, ranks), 1, "never over certain")
+eq(PV.chance(nil, 150, ranks), nil, "no colour, no odds")
+
+eq(PV.odds("orange", 1), "always a point", "orange's odds")
+eq(PV.odds("yellow", 0.75), "75% a point", "known odds in whole percent")
+eq(PV.odds("yellow", nil), "likely a point", "yellow without ranks")
+eq(PV.odds("green", nil), "sometimes a point", "green without ranks")
+eq(PV.odds("grey", 0), "no more points", "grey's")
+eq(PV.odds("none", 0), "skill too low", "under its rank")
+eq(PV.odds(nil, nil), nil, "unknown colour: nothing")
+
+-- Profit by route ----------------------------------------------------------------------------------------------
+
+-- A recipe of 2 herbs (10s at a vendor, 30s at the auction house) and a vial (1s at a vendor), making 2
+-- potions: the auction house values one at 1g, a vendor pays 25s for one.
+local VENDOR_BUY, AH_BUY, MARKET, VENDOR_SELL = { [2] = 100 }, { [1] = 3000 }, { [1] = 3500, [9] = 10000 }, { [9] = 2500 }
+local price = {
+	market = function(id) return MARKET[id] end,
+	buy = function(id) return AH_BUY[id] end,
+	vendorBuy = function(id) return VENDOR_BUY[id] end,
+	vendor = function(id) return VENDOR_SELL[id] end,
+}
+local recipe = { output = 9, yield = 2, reagents = { { id = 1, count = 2 }, { id = 2, count = 1 } } }
+local none = function() return 0 end
+local q = PV.quote(recipe, price, none, 0.05, "auction")
+eq(q.revenue, 19000, "the auction house: 2 at 1g, after its 5% cut")
+eq(q.cost, 6100, "reagents at the cheaper of vendor and auction house")
+eq(q.profit, 12900, "auction profit")
+q = PV.quote(recipe, price, none, 0.05, "vendor")
+eq(q.revenue, 5000, "a vendor: 2 at 25s, no cut")
+eq(q.profit, -1100, "vendor profit")
+VENDOR_SELL[9] = nil
+q = PV.quote(recipe, price, none, 0.05, "vendor")
+eq(q.revenue, nil, "no vendor price: no revenue")
+eq(q.profit, nil, "nor profit")
+VENDOR_SELL[9] = 2500
+q = PV.quote(recipe, price, none, 0.05, "auction", true)
+eq(q.revenue, nil, "a random result has no sale")
+eq(q.profit, nil, "nor profit")
+eq(q.cost, 6100, "but its reagents still cost")
+
+-- The list's groups and order -------------------------------------------------------------------------------
+
+local function r(id, name, colour, profit, learned, category)
+	return { id = id, name = name, colour = colour, profit = profit, learned = learned ~= false, category = category or "Potions" }
+end
+local RECIPES = {
+	r(1, "Minor Healing Potion", "grey", 500),
+	r(2, "Elixir of Lesser Defense", "orange", -200),
+	r(3, "Lesser Healing Potion", "yellow", 900),
+	r(4, "Elixir of Wisdom", "orange", 1500, true, "Elixirs"),
+	r(5, "Swiftness Potion", "green", nil),
+	r(6, "Rage Potion", "yellow", 300),
+	r(7, "Elixir of Fortitude", "orange", 4000, false, "Elixirs"),
+	r(8, "Strange Brew", nil, 100, true, "Other"),
+}
+local function shape(groups)
+	local out = {}
+	for _, g in ipairs(groups) do
+		local ids = {}
+		for _, x in ipairs(g.recipes) do
+			ids[#ids + 1] = x.id
+		end
+		out[#out + 1] = g.key .. ":" .. table.concat(ids, ",")
+	end
+	return table.concat(out, " ")
+end
+
+eq(shape(PV.groups(RECIPES, { mode = "level", tab = "learned" })), "orange:4,2 yellow:3,6 green:5 grey:1 none:8",
+	"levelling: orange to grey, then no colour; each most profitable first, unknown profit last")
+eq(shape(PV.groups(RECIPES, { mode = "level", tab = "learned", path = { 1, 6 } })),
+	"path:1,6 orange:4,2 yellow:3 green:5 none:8", "path recipes pinned on top, out of their colour")
+eq(shape(PV.groups(RECIPES, { mode = "level", tab = "learned", path = { 6, 3 } })),
+	"path:6,3 orange:4,2 green:5 grey:1 none:8", "in the path's order, not by profit")
+eq(shape(PV.groups(RECIPES, { mode = "level", tab = "unlearned", path = { 7 } })), "orange:7",
+	"no path group among the unlearned")
+eq(shape(PV.groups(RECIPES, { mode = "level", tab = "all" })), "orange:7,4,2 yellow:3,6 green:5 grey:1 none:8", "All holds both")
+eq(shape(PV.groups(RECIPES, { mode = "craft", tab = "learned" })), "Elixirs:4 Potions:3,1,6,2,5 Other:8",
+	"crafting: by type, the most profitable type first, each most profitable first")
+eq(shape(PV.groups(RECIPES, { mode = "craft", tab = "learned", query = "ELIXIR" })), "Elixirs:4 Potions:2",
+	"a search keeps the names that hold it, in any case")
+eq(shape(PV.groups(RECIPES, { mode = "craft", tab = "learned", query = "zzz" })), "", "nothing found: no groups")
+eq(shape(PV.groups({ r(1, "B", "orange", 5), r(2, "A", "orange", 5) }, { mode = "level", tab = "all" })), "orange:2,1",
+	"the same profit: by name")
+
+local learned, unlearned = PV.counts(RECIPES)
+eq(learned, 7, "learned recipes counted")
+eq(unlearned, 1, "and unlearned")
+
+-- The mode: levelling until the profession's maximum, then only crafting.
+eq(PV.mode("level", 150, 300), "level", "levelling below the maximum")
+eq(PV.mode("craft", 150, 300), "craft", "crafting when chosen")
+eq(PV.mode(nil, 150, 300), "level", "levelling at first")
+eq(PV.mode("level", 300, 300), "craft", "only crafting at the maximum")
+
+-- The skill bar --------------------------------------------------------------------------------------------------
+
+local bar = PV.bar(150, 150, 300)
+eq(bar.value, 150, "the skill")
+eq(bar.max, 300, "out of the profession's maximum")
+eq(bar.cap, 150, "the rank's cap marked")
+eq(bar.atCap, true, "at the rank's cap")
+eq(bar.maxed, false, "not maxed")
+bar = PV.bar(120, 150, 300)
+eq(bar.atCap, false, "under the cap")
+bar = PV.bar(300, 300, 300)
+eq(bar.cap, nil, "no cap marked at the maximum")
+eq(bar.maxed, true, "maxed")
+eq(bar.atCap, false, "maxed is not at a cap")
+bar = PV.bar(nil, nil, 300)
+eq(bar.value, 0, "an unknown skill is none")
+
+-- While a batch is crafted: one tick a craft.
+local b = PV.batch(8, 24)
+eq(b.value, 8, "crafted so far")
+eq(b.max, 24, "of the batch")
+eq(b.ticks, 24, "a tick a craft")
+eq(PV.batch(3, 200).ticks, 0, "too many crafts for ticks: none")
+eq(PV.batch(30, 24).value, 24, "never past the batch")
+
+-- The best craft today: learned, with a profit, not gear.
+local best = PV.best({ r(1, "A", "orange", 900), r(2, "B", "orange", 4000, false), r(3, "C", "grey", 1200), r(4, "D", "grey", 5000) }, function(x) return x.id == 4 end)
+eq(best and best.id, 3, "the most profitable learned recipe that is not gear")
+eq(PV.best({ r(1, "A", "orange", -5) }), nil, "nothing at a loss")
+
+-- The shopping list ------------------------------------------------------------------------------------------------
+
+local list = {}
+PS.set(list, 3177, 24)
+PS.set(list, 2334, 10)
+eq(#list, 2, "two crafts")
+PS.set(list, 3177, 12)
+eq(list[1].count, 12, "an amount set, not added")
+eq(#list, 2, "the same craft once")
+PS.change(list, 2334, 1)
+eq(list[2].count, 11, "+ adds one")
+PS.change(list, 2334, -20)
+eq(list[2].count, 1, "- never under one")
+PS.set(list, 2334, 0)
+eq(#list, 1, "none removes it")
+eq(list[1].recipe, 3177, "the other stays")
+PS.remove(list, 3177)
+eq(#list, 0, "removed")
+PS.set(list, 5, "7")
+eq(list[1].count, 7, "a typed amount")
+PS.set(list, 5, "x")
+eq(list[1].count, 7, "a typed amount that is no number changes nothing")
+
+-- Materials add up across the crafts, minus what the character holds; each at the cheaper of a vendor and
+-- the auction house.
+local RECIPES_BY_ID = {
+	[10] = { output = 9, yield = 1, reagents = { { id = 1, count = 2 }, { id = 2, count = 1 } } },
+	[11] = { output = 8, yield = 1, reagents = { { id = 1, count = 1 }, { id = 3, count = 4 } } },
+}
+local recipeOf = function(id) return RECIPES_BY_ID[id] end
+local held = { [1] = 5, [3] = 10 }
+local m = PS.materials({ { recipe = 10, count = 3 }, { recipe = 11, count = 2 }, { recipe = 99, count = 4 } }, recipeOf, price,
+	function(id) return held[id] or 0 end, 0.05)
+local function line(id)
+	for _, x in ipairs(m.lines) do
+		if x.id == id then
+			return x
+		end
+	end
+end
+eq(#m.lines, 3, "a line an item; a craft the catalogue lacks adds none")
+eq(line(1).need, 8, "2 x 3 + 1 x 2")
+eq(line(1).held, 5, "held")
+eq(line(1).toBuy, 3, "what is still to buy")
+eq(line(1).from, "auction", "a herb from the auction house")
+eq(line(1).cost, 9000, "3 at 30s")
+eq(line(2).toBuy, 3, "a vial none held")
+eq(line(2).from, "vendor", "from a vendor")
+eq(line(2).cost, 300, "3 at 1s")
+eq(line(3).toBuy, 0, "enough held")
+eq(line(3).cost, 0, "costs nothing")
+eq(line(3).unit, nil, "and has no price")
+eq(m.total, 9300, "the total to buy")
+eq(m.unpriced, 0, "every line to buy priced")
+eq(m.lines[1].id, 1, "to buy first")
+eq(m.lines[3].id, 3, "held last")
+AH_BUY[1] = nil
+m = PS.materials({ { recipe = 10, count = 3 } }, recipeOf, price, function() return 0 end, 0.05)
+eq(m.total, 300, "what has a price")
+eq(m.unpriced, 1, "and how many lines have none")
+AH_BUY[1] = 3000
+-- A slot of choices: the cheapest choice.
+RECIPES_BY_ID[12] = { output = 9, yield = 1, reagents = { { options = { 1, 2 }, count = 2 } } }
+m = PS.materials({ { recipe = 12, count = 1 } }, recipeOf, price, function() return 0 end, 0.05)
+eq(m.lines[1].id, 2, "the cheaper choice")
+return checks()
