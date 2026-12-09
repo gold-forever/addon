@@ -9,22 +9,23 @@ local Theme, UI = ns.Theme, ns.UI
 local Client, Kit, Shopping = ns.ProfessionsClient, ns.ProfessionsKit, ns.ProfessionsShopping
 
 local W, H = 460, 540
-local CRAFTS, MATERIALS = 7, 11
-local LINE = 24
+local CRAFTS, MATERIALS = 7, 10
+local LINE, MATERIAL = 24, 20
+local ICON, SMALL_ICON = 18, 16
 
 local function changed()
 	ns.emit("queueChanged", "added")
 end
 
 local function heading(f, text, y)
-	local h = UI.Text(f, ns.upper(text), { size = "xs", medium = true, tone = "faint" })
+	local h = UI.Text(f, text, { size = "sm", medium = true, tone = "accent" })
 	h:SetPoint("TOPLEFT", 16, y)
 	return h
 end
 
 local function build()
 	local f = UI.Dialog({ window = true, width = W, height = H, name = "GoldForeverProfessionsShoppingList", strata = "HIGH", movable = true,
-		store = Kit.place("shopping"), at = { "CENTER", 460, 40 }, icon = "backpack", title = L["Shopping list"], close = true })
+		store = Kit.place("shopping"), at = { "CENTER", 460, 40 }, icon = "backpack", title = L["Shopping list"], titleTone = "accent", close = true })
 	f:Hide()
 	f.blurb = UI.Text(f, L["Crafts you plan, the materials they need, minus what you hold."], { size = "xs", tone = "faint", wrap = true })
 	f.blurb:SetPoint("TOPLEFT", 16, -40)
@@ -34,9 +35,11 @@ local function build()
 	for i = 1, CRAFTS do
 		local y = -84 - (i - 1) * LINE
 		local line = {}
+		line.icon = Kit.Icon(f, ICON)
+		line.icon:SetPoint("TOPLEFT", 16, y - 1)
 		line.name = UI.Text(f, "", { size = "sm" })
-		line.name:SetPoint("TOPLEFT", 16, y - 4)
-		line.name:SetWidth(W - 190)
+		line.name:SetPoint("TOPLEFT", 16 + ICON + 8, y - 4)
+		line.name:SetWidth(W - 190 - ICON - 8)
 		line.amount = Kit.Amount(f, function(n)
 			if line.recipe then
 				Shopping.set(ns.queueList(), line.recipe, n)
@@ -59,14 +62,16 @@ local function build()
 	heading(f, L["Materials"], top)
 	f.materials = {}
 	for i = 1, MATERIALS do
-		local y = top - 18 - (i - 1) * 18
+		local y = top - 20 - (i - 1) * MATERIAL
+		local icon = Kit.Icon(f, SMALL_ICON)
+		icon:SetPoint("TOPLEFT", 16, y)
 		local name = UI.Text(f, "", { size = "xs" })
-		name:SetPoint("TOPLEFT", 16, y)
-		name:SetWidth(W - 200)
+		name:SetPoint("TOPLEFT", 16 + SMALL_ICON + 8, y - 3)
+		name:SetWidth(W - 200 - SMALL_ICON - 8)
 		local cost = UI.Text(f, "", { size = "xs", align = "RIGHT" })
-		cost:SetPoint("TOPRIGHT", -16, y)
+		cost:SetPoint("TOPRIGHT", -16, y - 3)
 		cost:SetWidth(170)
-		f.materials[i] = { name = name, cost = cost }
+		f.materials[i] = { icon = icon, name = name, cost = cost }
 	end
 	f.total = UI.Text(f, "", { size = "sm", tone = "muted" })
 	f.total:SetPoint("BOTTOMLEFT", 16, 18)
@@ -81,10 +86,15 @@ local lists = UI.perLook(build, function(f)
 	f:Restore()
 end)
 
--- A craft's name: what it makes, as the catalogue names it.
+-- A craft's name, in its quality's colour, and its icon: what it makes, as the catalogue names it.
 local function craftName(recipe)
 	local r = ns.recipeOf(recipe)
-	return r and ns.itemName(r.output) or string.format(L["recipe %d"], recipe)
+	return r and Kit.itemName(r.output) or string.format(L["recipe %d"], recipe)
+end
+
+local function craftIcon(recipe)
+	local r = ns.recipeOf(recipe)
+	return r and Client.itemIcon(r.output)
 end
 
 local function drawCrafts(f, list)
@@ -92,6 +102,7 @@ local function drawCrafts(f, list)
 		local x = list[i]
 		line.recipe = x and x.recipe
 		line.name:SetText(x and craftName(x.recipe) or (i == 1 and Kit.faint(L["Nothing yet: add a recipe from the profession window."]) or ""))
+		line.icon:SetIcon(x and craftIcon(x.recipe) or nil)
 		line.amount:SetShown(x ~= nil)
 		line.remove:SetShown(x ~= nil)
 		if x then
@@ -107,7 +118,8 @@ local function drawMaterials(f, m)
 		local x = i <= shown and m.lines[i]
 		if x then
 			local held = x.held > 0 and Kit.faint(string.format(L[" (%d held)"], x.held)) or ""
-			row.name:SetText(string.format("%dx %s", x.need, ns.itemName(x.id)) .. held)
+			row.icon:SetIcon(Client.itemIcon(x.id))
+			row.name:SetText(string.format("%dx %s", x.need, Kit.itemName(x.id)) .. held)
 			if x.toBuy == 0 then
 				row.cost:SetText(Theme.escape(Theme.color.success) .. L["held"] .. "|r")
 			else
@@ -115,9 +127,11 @@ local function drawMaterials(f, m)
 				row.cost:SetText(string.format(L["buy %d"], x.toBuy) .. "  " .. (x.cost and (Kit.money(x.cost) .. " " .. Kit.faint(source)) or Kit.faint(L["unknown"])))
 			end
 		elseif i == shown + 1 and shown < #m.lines then
+			row.icon:SetIcon(nil)
 			row.name:SetText(Kit.faint(string.format(L["+%d more"], #m.lines - shown)))
 			row.cost:SetText("")
 		else
+			row.icon:SetIcon(nil)
 			row.name:SetText("")
 			row.cost:SetText("")
 		end

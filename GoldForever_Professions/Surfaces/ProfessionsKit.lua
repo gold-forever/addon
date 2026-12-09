@@ -92,6 +92,61 @@ function Kit.path()
 	return nil
 end
 
+-- An item, recipe or profession icon, `size` pixels inside a 1-pixel rim, its edge trimmed as the game's
+-- buttons trim it. icon:SetIcon(texture) shows one; none hides it.
+function Kit.Icon(parent, size)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetSize(size + 2, size + 2)
+	f.rim = UI.solid(f, "BACKGROUND", Theme.color.borderStrong)
+	f.rim:SetAllPoints()
+	f.art = f:CreateTexture(nil, "ARTWORK")
+	f.art:SetPoint("TOPLEFT", 1, -1)
+	f.art:SetPoint("BOTTOMRIGHT", -1, 1)
+	f.art:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	function f:SetIcon(texture)
+		self.art:SetTexture(texture)
+		self:SetShown(texture ~= nil)
+	end
+	return f
+end
+
+-- A window's title mark (UI.Dialog's) as a game icon; without one, the kit's `fallback` in the accent.
+function Kit.mark(f, texture, fallback)
+	local mark = f.mark
+	if texture then
+		mark:SetTexture(texture)
+		mark:SetVertexColor(1, 1, 1)
+		mark:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		mark:SetSize(20, 20)
+	else
+		mark:SetTexture(Theme.icon(fallback))
+		mark:SetTone("accent")
+		mark:SetTexCoord(0, 1, 0, 1)
+		mark:SetSize(16, 16)
+	end
+end
+
+-- A profession's icon by its skill line: the client's, else its own (ProfessionsView).
+function Kit.professionIcon(line)
+	return View.professionIcon(line, Client.professionIcon(line))
+end
+
+-- An item's name in its quality's colour; plain where the quality is unknown.
+function Kit.itemName(id)
+	local name = ns.itemName(id)
+	local hex = Theme.quality[Client.quality(id) or -1]
+	return hex and (Theme.escape(hex) .. name .. "|r") or name
+end
+
+-- A recipe's name in the list and the details: its skill-up colour while levelling, its item's quality
+-- while crafting (ProfessionsView.tint).
+function Kit.recipeName(r, mode)
+	local output = r.quote and r.quote.recipe.output
+	local by, key = View.tint(mode, r.colour, output and Client.quality(output))
+	local hex = by == "quality" and Theme.quality[key] or Kit.colour(key)
+	return Theme.escape(hex or Theme.color.text) .. r.name .. "|r"
+end
+
 -- The skill bar: the fill, the rank's cap as a red line, a label on each side, and a tick a craft while a
 -- batch is crafted. bar:Skill(model, left, right) or bar:Batch(model, left, right) (ProfessionsView).
 function Kit.Bar(parent, height)

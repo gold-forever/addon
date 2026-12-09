@@ -10,9 +10,11 @@ local Theme, UI = ns.Theme, ns.UI
 local View, Client, Kit, Shopping = ns.ProfessionsView, ns.ProfessionsClient, ns.ProfessionsKit, ns.ProfessionsShopping
 
 local W, H = 860, 580
-local LIST_W, ROW, ROWS = 330, 20, 18
-local REAGENTS = 8
+local LIST_W, ROW, ROWS = 330, 22, 16
+local ICON, BIG_ICON = 18, 40
+local REAGENTS, REAGENT_ROW = 8, 22
 local TOP_OF_COLUMNS = 140
+local HEAD_ROW = 16
 
 local state = {
 	recipes = {}, -- the open profession's, as Kit.recipes gives them
@@ -62,16 +64,34 @@ local function rightOf(r)
 	return r.profit and Kit.profit(r.profit) or ""
 end
 
+-- A recipe's icon: the client's, else that of the item it makes; nil without either.
+local function recipeIcon(r)
+	local output = r.quote and r.quote.recipe.output
+	return r.icon or Client.itemIcon(output)
+end
+
 local function listRow(parent, i, onClick)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetHeight(ROW)
 	b:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
 	b:SetPoint("RIGHT", parent, "RIGHT")
-	b.on = UI.solid(b, "BACKGROUND", Theme.color.accentSoft)
+	-- The chosen recipe: tinted, with a bar along its left edge. A group's header: on the surface, ruled above.
+	b.on = UI.solid(b, "BACKGROUND", Theme.color.info, 0.2)
 	b.on:SetAllPoints()
-	b.on:Hide()
+	b.edge = UI.solid(b, "BORDER", Theme.color.info)
+	b.edge:SetPoint("TOPLEFT")
+	b.edge:SetPoint("BOTTOMLEFT")
+	b.edge:SetWidth(2)
+	b.group = UI.solid(b, "BACKGROUND", Theme.color.surface)
+	b.group:SetAllPoints()
+	b.rule = UI.solid(b, "BORDER", Theme.color.border)
+	b.rule:SetPoint("TOPLEFT")
+	b.rule:SetPoint("TOPRIGHT")
+	b.rule:SetHeight(1)
+	b.icon = Kit.Icon(b, ICON)
+	b.icon:SetPoint("LEFT", 6, 0)
 	b.name = UI.Text(b, "", { size = "sm" })
-	b.name:SetPoint("LEFT", 6, 0)
+	b.name:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
 	b.name:SetPoint("RIGHT", b, "RIGHT", -104, 0)
 	b.right = UI.Text(b, "", { size = "xs", align = "RIGHT" })
 	b.right:SetPoint("RIGHT", -6, 0)
@@ -86,7 +106,7 @@ end
 
 local function build()
 	local f = UI.Dialog({ window = true, width = W, height = H, name = "GoldForeverProfessionWindow", strata = "HIGH", movable = true,
-		store = Kit.place("window"), at = { "CENTER", 0, 40 }, icon = "flask-conical", title = "", close = function()
+		store = Kit.place("window"), at = { "CENTER", 0, 40 }, icon = "flask-conical", title = "", titleTone = "accent", close = function()
 			Client.close()
 		end })
 	f:Hide()
@@ -125,22 +145,26 @@ local function build()
 	f.note:SetPoint("TOPLEFT", f.bar, "BOTTOMLEFT", 0, -8)
 	f.note:SetPoint("RIGHT", f, "RIGHT", -14, 0)
 
-	-- The list: tabs, search, the recipes in groups; the wheel scrolls it.
-	f.tabs = UI.TabBar(f, { { key = "learned", label = L["Learned"] }, { key = "unlearned", label = L["Unlearned"] }, { key = "all", label = L["All"] } },
+	-- The list, on a sunken panel: tabs, search, the recipes in groups; the wheel scrolls it.
+	local list = UI.Panel(f, { color = Theme.color.surfaceSunken, borderColor = Theme.color.border })
+	list:SetPoint("TOPLEFT", 14, -TOP_OF_COLUMNS + 26)
+	list:SetPoint("BOTTOMLEFT", 14, 14)
+	list:SetWidth(LIST_W)
+	f.tabs = UI.TabBar(list, { { key = "learned", label = L["Learned"] }, { key = "unlearned", label = L["Unlearned"] }, { key = "all", label = L["All"] } },
 		function(key)
 			settings().tab = key
 			state.offset = 0
 			ns.ProfessionWindow.redraw()
 		end, { variant = "underline" })
-	f.tabs:SetPoint("TOPLEFT", 14, -TOP_OF_COLUMNS + 26)
-	f.search = UI.SearchBox(f, L["Search recipes"], function(text)
+	f.tabs:SetPoint("TOPLEFT", 6, -4)
+	f.search = UI.SearchBox(list, L["Search recipes"], function(text)
 		state.query, state.offset = text, 0
 		ns.ProfessionWindow.redraw()
 	end)
-	f.search:SetPoint("TOPLEFT", 14, -TOP_OF_COLUMNS - 18)
-	f.search:SetWidth(LIST_W)
-	local rows = CreateFrame("Frame", nil, f)
-	rows:SetPoint("TOPLEFT", 14, -TOP_OF_COLUMNS - 50)
+	f.search:SetPoint("TOPLEFT", 6, -42)
+	f.search:SetWidth(LIST_W - 12)
+	local rows = CreateFrame("Frame", nil, list)
+	rows:SetPoint("TOPLEFT", 0, -74)
 	rows:SetSize(LIST_W, ROWS * ROW)
 	rows:EnableMouseWheel(true)
 	rows:SetScript("OnMouseWheel", function(_, delta)
@@ -160,26 +184,29 @@ local function build()
 	d:SetPoint("TOPLEFT", 14 + LIST_W + 16, -TOP_OF_COLUMNS + 26)
 	d:SetPoint("BOTTOMRIGHT", -14, 14)
 	f.detail = d
-	d.name = UI.Text(d, "", { size = "md", medium = true, wrap = true })
-	d.name:SetPoint("TOPLEFT", 14, -12)
+	-- The head: what the recipe makes as a large icon, its name and the chips beside it.
+	d.icon = Kit.Icon(d, BIG_ICON)
+	d.icon:SetPoint("TOPLEFT", 12, -12)
+	d.name = UI.Text(d, "", { size = "lg", medium = true, wrap = true })
+	d.name:SetPoint("TOPLEFT", d.icon, "TOPRIGHT", 10, -2)
 	d.name:SetPoint("RIGHT", d, "RIGHT", -14, 0)
 	d.chips = UI.Text(d, "", { size = "xs", tone = "muted", wrap = true })
 	d.chips:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -6)
 	d.chips:SetPoint("RIGHT", d, "RIGHT", -14, 0)
 	d.howto = UI.Text(d, "", { size = "xs", wrap = true })
-	d.howto:SetPoint("TOPLEFT", d.chips, "BOTTOMLEFT", 0, -8)
+	d.howto:SetPoint("TOPLEFT", d.icon, "BOTTOMLEFT", 2, -10)
 	d.howto:SetPoint("RIGHT", d, "RIGHT", -14, 0)
-	-- The reagents' table: name, held of needed, bags, bank, cost and source.
-	local COLS = { { L["Reagents"], 14, "LEFT" }, { L["Have"], -230, "RIGHT" }, { L["Bags"], -180, "RIGHT" }, { L["Bank"], -130, "RIGHT" }, { L["Cost"], -14, "RIGHT" } }
+	-- The reagents' table: icon, name, held of needed, bags, bank, cost and source.
+	local COLS = { { L["Reagents"], 14 + ICON + 8, "LEFT" }, { L["Have"], -230, "RIGHT" }, { L["Bags"], -180, "RIGHT" }, { L["Bank"], -130, "RIGHT" }, { L["Cost"], -14, "RIGHT" } }
 	d.table = CreateFrame("Frame", nil, d)
 	d.table:SetPoint("TOPLEFT", d.howto, "BOTTOMLEFT", -14, -10)
 	d.table:SetPoint("RIGHT", d, "RIGHT")
-	d.table:SetHeight((REAGENTS + 1) * 18)
+	d.table:SetHeight(HEAD_ROW + REAGENTS * REAGENT_ROW)
 	local function cell(row, y, col, tone)
 		local t = UI.Text(d.table, "", { size = "xs", tone = tone, align = col[3] })
 		if col[3] == "LEFT" then
 			t:SetPoint("TOPLEFT", col[2], y)
-			t:SetWidth(220)
+			t:SetWidth(160)
 		else
 			t:SetPoint("TOPRIGHT", col[2], y)
 			t:SetWidth(col[2] == -14 and 116 or 46)
@@ -189,19 +216,22 @@ local function build()
 	end
 	local head = {}
 	for _, col in ipairs(COLS) do
-		cell(head, 0, col, "faint"):SetText(col[1])
+		cell(head, 0, col, "faint"):SetText(ns.upper(col[1]))
 	end
 	d.reagents = {}
 	for i = 1, REAGENTS do
 		local row = {}
+		local y = -HEAD_ROW - (i - 1) * REAGENT_ROW
+		row.icon = Kit.Icon(d.table, ICON)
+		row.icon:SetPoint("TOPLEFT", 14, y)
 		for _, col in ipairs(COLS) do
-			cell(row, -i * 18, col)
+			cell(row, y - 4, col)
 		end
 		d.reagents[i] = row
 	end
 	d.sums = {}
 	for i = 1, 3 do
-		local k = UI.Text(d, "", { size = "sm", tone = "muted" })
+		local k = UI.Text(d, "", { size = "sm", tone = "accent" })
 		k:SetPoint("TOPLEFT", d.table, "BOTTOMLEFT", 14, -8 - (i - 1) * 20)
 		local v = UI.Text(d, "", { size = "sm", medium = i == 3, align = "RIGHT" })
 		v:SetPoint("TOPRIGHT", d.table, "BOTTOMRIGHT", -14, -8 - (i - 1) * 20)
@@ -260,15 +290,19 @@ local function drawList(f)
 		local line = state.lines[state.offset + i]
 		row.recipe = line and line.recipe
 		row:SetShown(line ~= nil)
-		if line and line.header then
-			row.name:SetText(Kit.faint(ns.upper(line.header)))
+		local header, r = line and line.header, line and line.recipe
+		row.group:SetShown(header ~= nil)
+		row.rule:SetShown(header ~= nil)
+		row.on:SetShown(r ~= nil and r.id == state.chosen)
+		row.edge:SetShown(r ~= nil and r.id == state.chosen)
+		if header then
+			row.icon:SetIcon(nil)
+			row.name:SetText(Theme.escape(Theme.color.accent) .. header .. "|r")
 			row.right:SetText("")
-			row.on:Hide()
-		elseif line then
-			local r = line.recipe
-			row.name:SetText(Theme.escape(Kit.colour(r.colour)) .. r.name .. "|r")
+		elseif r then
+			row.icon:SetIcon(recipeIcon(r))
+			row.name:SetText(Kit.recipeName(r, state.mode))
 			row.right:SetText(rightOf(r))
-			row.on:SetShown(r.id == state.chosen)
 		end
 	end
 end
@@ -281,13 +315,15 @@ local function drawReagents(d, q)
 		if line then
 			local bags, bank = Client.held(line.id)
 			local enough = line.owned >= line.needed
-			row[1]:SetText(ns.itemName(line.id))
+			row.icon:SetIcon(Client.itemIcon(line.id))
+			row[1]:SetText(Kit.itemName(line.id))
 			row[2]:SetText(Theme.escape(enough and Theme.color.success or Theme.color.danger) .. line.owned .. "/" .. line.needed .. "|r")
 			row[3]:SetText(tostring(bags))
 			row[4]:SetText(tostring(bank))
 			local source = line.from == "vendor" and L["vendor"] or L["AH"]
 			row[5]:SetText(line.unit and (Kit.money(line.unit * line.needed) .. " " .. Kit.faint(source)) or Kit.faint(L["unknown"]))
 		else
+			row.icon:SetIcon(nil)
 			for _, t in ipairs(row) do
 				t:SetText("")
 			end
@@ -345,6 +381,7 @@ end
 local function drawDetail(f, prof, route)
 	local d = f.detail
 	local r = state.chosen and find(state.chosen)
+	d.icon:SetIcon(r and recipeIcon(r))
 	if not r then
 		d.name:SetText(Kit.faint(L["Choose a recipe."]))
 		d.chips:SetText("")
@@ -358,7 +395,7 @@ local function drawDetail(f, prof, route)
 	end
 	local q = r.quote
 	local yield = q and not q.random and q.recipe.yield ~= 1 and (q.recipe.yield .. "x ") or ""
-	d.name:SetText(Theme.escape(Kit.colour(r.colour)) .. yield .. r.name .. "|r")
+	d.name:SetText(yield .. Kit.recipeName(r, state.mode))
 	d.chips:SetText(chips(r, prof))
 	d.howto:SetText(howto(r))
 	drawReagents(d, q)
@@ -402,7 +439,9 @@ local function draw(reread)
 	end
 	local s = settings()
 	local mode = View.mode(s.mode, prof.skill, prof.top)
+	state.mode = mode
 	f.heading:SetText(prof.name or "")
+	Kit.mark(f, Kit.professionIcon(prof.line), "flask-conical")
 	f.mode:Select(mode)
 	f.mode.buttons[1]:SetEnabled(prof.skill < prof.top)
 	f.route:Select(s.route)

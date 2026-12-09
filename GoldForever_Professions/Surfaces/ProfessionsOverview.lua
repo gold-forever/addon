@@ -7,28 +7,32 @@ local L = ns.L
 local Theme, UI = ns.Theme, ns.UI
 local View, Client, Kit = ns.ProfessionsView, ns.ProfessionsClient, ns.ProfessionsKit
 
-local W, CARD, CARDS = 520, 64, 6
+local W, CARD, CARDS = 560, 76, 6
+local ICON = 40
 
 local function build()
 	local f = UI.Dialog({ window = true, width = W, height = 60 + CARDS * CARD, name = "GoldForeverProfessionsOverview", strata = "HIGH", movable = true,
-		store = Kit.place("overview"), at = { "CENTER", -300, 40 }, icon = "book-open", title = L["Professions"], close = true })
+		store = Kit.place("overview"), at = { "CENTER", -300, 40 }, icon = "book-open", title = L["Professions"], titleTone = "accent", close = true })
 	f:Hide()
 	f.cards = {}
 	for i = 1, CARDS do
-		local c = CreateFrame("Frame", nil, f)
+		-- A card on a raised panel: the profession's icon, its name and rank, its bar and its line.
+		local c = UI.Panel(f, { color = Theme.color.surfaceRaised, borderColor = Theme.color.border })
 		c:SetPoint("TOPLEFT", 16, -44 - (i - 1) * CARD)
 		c:SetPoint("RIGHT", f, "RIGHT", -16, 0)
 		c:SetHeight(CARD - 8)
-		c.name = UI.Text(c, "", { size = "md", medium = true })
-		c.name:SetPoint("TOPLEFT", 0, 0)
+		c.icon = Kit.Icon(c, ICON)
+		c.icon:SetPoint("LEFT", 10, 0)
+		c.name = UI.Text(c, "", { size = "md", medium = true, tone = "accent" })
+		c.name:SetPoint("TOPLEFT", ICON + 22, -8)
 		c.rank = UI.Text(c, "", { size = "xs", tone = "muted", align = "RIGHT" })
-		c.rank:SetPoint("TOPRIGHT", 0, 0)
+		c.rank:SetPoint("TOPRIGHT", -10, -8)
 		c.bar = Kit.Bar(c, 14)
-		c.bar:SetPoint("TOPLEFT", 0, -20)
-		c.bar:SetPoint("TOPRIGHT", 0, -20)
+		c.bar:SetPoint("TOPLEFT", ICON + 22, -28)
+		c.bar:SetPoint("TOPRIGHT", -10, -28)
 		c.line = UI.Text(c, "", { size = "xs", wrap = true })
 		c.line:SetPoint("TOPLEFT", c.bar, "BOTTOMLEFT", 0, -6)
-		c.line:SetPoint("RIGHT", c, "RIGHT")
+		c.line:SetPoint("RIGHT", c, "RIGHT", -10, 0)
 		f.cards[i] = c
 	end
 	f.empty = UI.Text(f, L["No profession read yet: open each of yours once with Gold Forever on."], { size = "sm", tone = "faint", wrap = true })
@@ -104,6 +108,7 @@ local function refresh()
 		c:SetShown(prof ~= nil)
 		if prof then
 			local model = View.bar(prof.skill, prof.cap, Client.top(prof.cap))
+			c.icon:SetIcon(Kit.professionIcon(prof.line))
 			c.name:SetText(prof.name)
 			c.rank:SetText(model.maxed and L["maxed"] or model.cap and string.format(L["rank's cap %d"], model.cap) or "")
 			c.bar:Skill(model, string.format("%d / %d", model.value, model.max))

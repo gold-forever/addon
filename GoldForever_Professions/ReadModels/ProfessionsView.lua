@@ -221,6 +221,42 @@ function View.bar(skill, cap, top)
 	return { value = skill, max = top, cap = marked, maxed = maxed, atCap = marked ~= nil and skill >= marked }
 end
 
+-- How a recipe's name is coloured: ("skill", its skill-up colour) while levelling, ("quality", its item's
+-- quality) while crafting, the colour where the quality is unknown.
+function View.tint(mode, colour, quality)
+	if mode == "craft" and quality then
+		return "quality", quality
+	end
+	return "skill", colour
+end
+
+local ICONS = "Interface\\Icons\\"
+-- Each profession's own icon by its skill line, for a client that gives none.
+View.PROFESSION_ICON = {
+	[129] = ICONS .. "Spell_Holy_SealOfSacrifice", -- First Aid
+	[164] = ICONS .. "Trade_BlackSmithing",
+	[165] = ICONS .. "Trade_LeatherWorking",
+	[171] = ICONS .. "Trade_Alchemy",
+	[182] = ICONS .. "Spell_Nature_NatureTouchGrow", -- Herbalism
+	[185] = ICONS .. "INV_Misc_Food_15", -- Cooking
+	[186] = ICONS .. "Trade_Mining",
+	[197] = ICONS .. "Trade_Tailoring",
+	[202] = ICONS .. "Trade_Engineering",
+	[333] = ICONS .. "Trade_Engraving", -- Enchanting
+	[356] = ICONS .. "Trade_Fishing",
+	[393] = ICONS .. "INV_Misc_Pelt_Wolf_01", -- Skinning
+	[755] = ICONS .. "INV_Misc_Gem_01", -- Jewelcrafting
+	[773] = ICONS .. "INV_Inscription_Tradeskill01",
+}
+
+-- A profession's icon: the client's (a file ID or path; 0 is none), else its own by its line; nil without.
+function View.professionIcon(line, fromClient)
+	if fromClient and fromClient ~= 0 and fromClient ~= "" then
+		return fromClient
+	end
+	return View.PROFESSION_ICON[line]
+end
+
 -- Ticks are drawn up to this many crafts; a bigger batch is a bar alone.
 local MAX_TICKS = 100
 

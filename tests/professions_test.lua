@@ -130,6 +130,21 @@ eq(PV.mode("craft", 150, 300), "craft", "crafting when chosen")
 eq(PV.mode(nil, 150, 300), "level", "levelling at first")
 eq(PV.mode("level", 300, 300), "craft", "only crafting at the maximum")
 
+-- A recipe's name: its skill-up colour while levelling, its item's quality while crafting (the colour
+-- when the quality is unknown).
+eq(select(1, PV.tint("level", "orange", 3)), "skill", "levelling: the skill-up colour")
+eq(select(2, PV.tint("level", "orange", 3)), "orange", "the recipe's colour")
+eq(select(1, PV.tint("craft", "orange", 3)), "quality", "crafting: the item's quality")
+eq(select(2, PV.tint("craft", "orange", 3)), 3, "a rare")
+eq(select(2, PV.tint("craft", "orange", 0)), 0, "poor is a quality too")
+eq(select(1, PV.tint("craft", "grey", nil)), "skill", "quality unknown: the colour")
+
+-- A profession's icon: the client's where it gives one, else the profession's own by its line.
+eq(PV.professionIcon(171, 136240), 136240, "the client's icon")
+eq(PV.professionIcon(171, nil), "Interface\\Icons\\Trade_Alchemy", "Alchemy's own")
+eq(PV.professionIcon(129, 0), "Interface\\Icons\\Spell_Holy_SealOfSacrifice", "no icon from the client (0): First Aid's own")
+eq(PV.professionIcon(99999, nil), nil, "an unknown profession: none")
+
 -- The skill bar --------------------------------------------------------------------------------------------------
 
 local bar = PV.bar(150, 150, 300)

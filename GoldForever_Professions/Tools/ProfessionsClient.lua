@@ -117,6 +117,38 @@ function Client.stock(id)
 	return bags + bank
 end
 
+-- An item's icon as the client has it, nil where it has none (an item not yet seen, or no such call).
+function Client.itemIcon(id)
+	local byId = C_Item and C_Item.GetItemIconByID or GetItemIcon
+	return id and byId and byId(id) or nil
+end
+
+-- An item's quality (0 poor … 5 legendary): the client's, else the catalogue's; nil where neither knows.
+function Client.quality(id)
+	if not id then
+		return nil
+	end
+	local q = C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id)
+	if q then
+		return q
+	end
+	return (ns.price.itemInfo(id))
+end
+
+-- A profession's icon as the client's spellbook lists it (GetProfessions), by its skill line; nil where it
+-- does not list it.
+function Client.professionIcon(line)
+	if not (GetProfessions and GetProfessionInfo) then
+		return nil
+	end
+	for _, index in pairs({ GetProfessions() }) do
+		local _, icon, _, _, _, _, skillLine = GetProfessionInfo(index)
+		if skillLine == line then
+			return icon
+		end
+	end
+end
+
 -- Crafts `n` of a recipe; false when the client cannot.
 function Client.craft(id, n)
 	local craft = has("CraftRecipe")

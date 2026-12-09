@@ -1715,13 +1715,20 @@ do
     -- A recipe added to the shopping list with its amount: its materials there.
     PW.choose(2963)
     local d = PW.frame().detail
+    -- Icons from the client: none, and no error, where it has no icon call; a reagent's when it has.
+    assert(not d.reagents[1].icon:IsShown(), "no icon call, no reagent icon")
+    C_Item.GetItemIconByID = function() return 132889 end
+    PW.redraw()
+    assert(d.reagents[1].icon:IsShown() and d.icon:IsShown(), "the reagent's icon and the craft's from the client")
+    C_Item.GetItemIconByID = nil
+    PW.redraw()
     d.amount.box:SetText("3")
     d.amount.box:GetScript("OnEnterPressed")(d.amount.box)
     d.add:GetScript("OnClick")(d.add)
     local queued = ns.queueList()[1]
     assert(queued and queued.recipe == 2963 and queued.count == 3, "the craft listed with its amount: " .. tostring(queued and queued.count))
     ns.ProfessionsShoppingList.toggle()
-    local material = ns.ProfessionsShoppingList.material(1)
+    local material = ns.ProfessionsShoppingList.material(1):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     assert(material:find("6x " .. ns.itemName(2589), 1, true), "its materials, 3 crafts of 2: " .. material)
     ns.queueClear()
     ns.ProfessionsShoppingList.toggle()
