@@ -9,10 +9,16 @@
 ## Dependencies: GoldForever
 
 Kernel\ProfessionsNamespace.lua
+ReadModels\ProfessionsData.lua
 ReadModels\ProfessionsView.lua
 ReadModels\ProfessionsShopping.lua
 ReadModels\ProfessionsPath.lua
+ReadModels\ProfessionsPlanPricing.lua
+ReadModels\ProfessionsPlanner.lua
+ReadModels\ProfessionsGuidePlan.lua
+ReadModels\ProfessionsOwnPlan.lua
 Tools\ProfessionsClient.lua
+Tools\ProfessionsPlanning.lua
 Surfaces\ProfessionsKit.lua
 Surfaces\ProfessionWindow.lua
 Surfaces\ProfessionsShoppingList.lua

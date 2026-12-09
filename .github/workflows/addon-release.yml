@@ -65,6 +65,11 @@ jobs:
           else
             echo "Wago: SKIPPED (project id in the TOC: ${wago_id:-none}, WAGO_API_TOKEN set: $HAS_WAGO_TOKEN)"
           fi
+      # The planner's essentials the addon ships (design 018, decision 13), read again from the site's public API
+      # so the release carries today's catalogue (the runner's Node); the committed file stays when the site cannot
+      # be reached.
+      - name: Refresh the professions' shipped data
+        run: node tools/professions-data.mjs || echo "::warning::the site's API could not be read: the release ships the committed GoldForever_Professions/ReadModels/ProfessionsData.lua"
       # A build without uploading, so a zip that lacks an addon folder stops the release before anything is
       # published. The packager uploads only a zip it built in the same run, so the next step builds it again
       # from the same tree and .pkgmeta.

@@ -1038,6 +1038,38 @@ if SAVE then
       f and f.text and #f.text or 0, ok and (worst > budget and "  FAILED: a frame over the budget" or "") or "  FAILED: no export, or it does not inflate to what it holds")
     if f then f:Hide() end
   end
+  -- The levelling path the addon works out without the companion (gf#436), on Forever: each shipped profession
+  -- from skill 1 on the save's own scan, over frames as in game; its total, its frames and the longest frame.
+  if FLAVOUR ~= "retail" then
+    ns.loadOnDemand("GoldForever_Professions")
+    local Planning = ns.ProfessionsPlanning
+    local names = { [171] = "Alchemy", [164] = "Blacksmithing", [185] = "Cooking", [333] = "Enchanting", [202] = "Engineering", [129] = "First Aid", [165] = "Leatherworking", [197] = "Tailoring" }
+    local budget = tonumber(os.getenv("GF_SMOKE_FRAME_MS")) or 100
+    for _, line in ipairs({ 171, 164, 185, 333, 202, 129, 165, 197 }) do
+      local steps, worst, total = 0, 0, 0
+      local after = C_Timer.After
+      local function measured(fn)
+        local t = os.clock()
+        fn()
+        local ms = (os.clock() - t) * 1000
+        steps, worst, total = steps + 1, math.max(worst, ms), total + ms
+      end
+      C_Timer.After = function(sec, fn) after(sec, function() measured(fn) end) end
+      local prof = { line = line, name = names[line], skill = 1, cap = 75 }
+      local route, why
+      measured(function() route, why = Planning.route(prof, "auction", {}) end)
+      for _ = 1, 600 do
+        if why ~= "working" then break end
+        wait(1 / 60)
+        route, why = Planning.route(prof, "auction", {})
+      end
+      C_Timer.After = after
+      local ok = route ~= nil and worst <= budget
+      if not ok then failedSteps = (failedSteps or 0) + 1 end
+      rows[#rows + 1] = string.format("%-34s %8.1f ms  %d frames, the longest %.1f ms, %d steps%s", "profession path: " .. names[line], total, steps, worst,
+        route and #route.steps or 0, ok and "" or ("  FAILED: " .. (route and "a frame over the budget" or ("no path: " .. tostring(why)))))
+    end
+  end
   -- Each item tooltip hook on its own, over every catalogued item, so its share shows.
   -- Twice: a first look at every item, then a working set shown again and again, as play does.
   for pass = 1, 2 do
@@ -1760,11 +1792,36 @@ do
     assert(dragged and dragged[4] == 10 and not anchor(ns.ProfessionsShoppingList.frame(), "TOPLEFT"), "dragged: where it was left")
     ns.ProfessionsShoppingList.toggle()
     ns.settings("professions").places.shopping.point = nil
-    -- No path in the data file: the strip says how to get one, and there is no Path tab.
     local f = PW.frame()
     local function plainText(t) return (t:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
-    assert(f.strip:IsShown() and plainText(f.strip.text):find("companion", 1, true), "no path: how to get one: " .. plainText(f.strip.text))
-    assert(not f.tabs.buttons[4]:IsShown(), "no path: no Path tab")
+    if FLAVOUR == "retail" then
+      -- No path in the data file: the strip says how to get one, and there is no Path tab.
+      assert(f.strip:IsShown() and plainText(f.strip.text):find(T("No path yet: the Gold Forever companion brings your character's own."), 1, true),
+        "no path: how to get one: " .. plainText(f.strip.text))
+      assert(not f.tabs.buttons[4]:IsShown(), "no path: no Path tab")
+    else
+      -- On Forever, with no path in the data file, the addon works one out over frames (gf#436) on the
+      -- session's own scan: the strip shows it, the title line says the companion's is better, the Path tab
+      -- opens with that note.
+      wait(2)
+      assert(plainText(f.strip.text):find(T("Next:"), 1, true), "no companion path: the addon's own: " .. plainText(f.strip.text))
+      assert(plainText(f.sub):find("gold-forever.app/companion", 1, true), "and the companion's is better: " .. plainText(f.sub))
+      assert(f.tabs.buttons[4]:IsShown(), "its Path tab")
+      ns.settings("professions").tab = "path"
+      PW.redraw()
+      assert(PW.lines()[1].header == T("Rough path: the companion's is better"), "the Path tab's note: " .. tostring(PW.lines()[1].header))
+      ns.settings("professions").tab = "learned"
+      -- No scan of the character's market and no companion prices: the strip asks for a scan.
+      local scans = GoldForeverDB.scans
+      GoldForeverDB.scans = {}
+      ns.scanVersion = (ns.scanVersion or 0) + 1
+      PW.refresh()
+      assert(plainText(f.strip.text):find(T("Scan the auction house first: the path is worked out from its prices."), 1, true),
+        "no scan: scan first: " .. plainText(f.strip.text))
+      assert(not f.tabs.buttons[4]:IsShown(), "no scan: no Path tab")
+      GoldForeverDB.scans = scans
+      ns.scanVersion = ns.scanVersion + 1
+    end
     -- The levelling path (gf#435): this character's own from the companion's file, placed at 75, between
     -- its plan's 70 and 110; the recipe item and the tool first, then what is left of the step.
     local realm = ns.retail and GetRealmName() or ""

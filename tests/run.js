@@ -34,7 +34,9 @@ for (const addon of addons) {
 const addonFiles = Object.keys(addonPaths)
 const source = (name) => fs.readFileSync(path.join(repo, addonOf[name], ...addonPaths[name].split('\\')), 'utf8')
 const tocs = addons.flatMap((addon) => fs.readdirSync(path.join(repo, addon)).filter((f) => f.endsWith('.toc')).map((toc) => ({ addon, toc })))
-const tests = fs.readdirSync(__dirname).filter((f) => f.endsWith('_test.lua'))
+// `node run.js planner path` runs only the tests whose names hold one of the words, and no smoke run.
+const only = process.argv.slice(2).filter((a) => !a.startsWith('--'))
+const tests = fs.readdirSync(__dirname).filter((f) => f.endsWith('_test.lua') && (only.length === 0 || only.some((w) => f.includes(w))))
 // The glossary: GF_GLOSSARY, else gold-forever checked out beside this repository (beside its main checkout,
 // from a worktree). Without it glossary_test.lua fails, but on CI, which checks out this repository alone.
 const mainCheckout = path.dirname(path.resolve(repo, String(require('child_process').spawnSync('git', ['rev-parse', '--git-common-dir'], { cwd: repo }).stdout).trim() || '.git'))
@@ -117,6 +119,28 @@ function state() {
   return L
 }
 
+// The JSON fixtures in fixtures/ (the site's planner's, gf#436) as Lua chunks, FIXTURES[name] = "return { … }", for a
+// test that names FIXTURES: an object's keys as strings, null as nil.
+function luaValue(v) {
+  if (v === null || v === undefined) return 'nil'
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v)
+  if (typeof v === 'string') return JSON.stringify(v)
+  if (Array.isArray(v)) return `{${v.map(luaValue).join(',')}}`
+  return `{${Object.entries(v).map(([k, x]) => `[${JSON.stringify(k)}]=${luaValue(x)}`).join(',')}}`
+}
+const fixturesDir = path.join(__dirname, 'fixtures')
+let fixtureChunks
+function setFixtures(L) {
+  fixtureChunks ??= fs.readdirSync(fixturesDir).filter((f) => f.endsWith('.json'))
+    .map((f) => [f.replace(/\.json$/, ''), `return ${luaValue(JSON.parse(fs.readFileSync(path.join(fixturesDir, f), 'utf8')))}`])
+  lua.lua_newtable(L)
+  for (const [name, chunk] of fixtureChunks) {
+    lua.lua_pushstring(L, to_luastring(chunk))
+    lua.lua_setfield(L, -2, to_luastring(name))
+  }
+  lua.lua_setglobal(L, to_luastring('FIXTURES'))
+}
+
 let failed = 0
 for (const name of addonFiles) {
   const L = state()
@@ -193,6 +217,7 @@ for (const name of tests) {
   }
   const L = state()
   const source = fs.readFileSync(path.join(__dirname, name), 'utf8')
+  if (source.includes('FIXTURES')) setFixtures(L)
   const ok =
     lauxlib.luaL_loadbuffer(L, to_luastring(source), null, to_luastring('@' + name)) === lua.LUA_OK &&
     lua.lua_pcall(L, 0, 1, 0) === lua.LUA_OK
@@ -264,7 +289,9 @@ function smoke(label, name, env, as) {
   }
   return out
 }
-if (spawnSync('luajit', ['-v']).status === 0) {
+if (only.length > 0) {
+  console.log('- smoke runs skipped: only some tests asked for')
+} else if (spawnSync('luajit', ['-v']).status === 0) {
   for (const interfaceNumber of ['16001', '120105']) {
     for (const faction of ['Alliance', 'Horde']) {
       const out = smoke(`session on ${interfaceNumber} as ${faction}`, `session-${interfaceNumber}-${faction.toLowerCase()}`, { GF_SMOKE_INTERFACE: interfaceNumber, GF_SMOKE_FACTION: faction })

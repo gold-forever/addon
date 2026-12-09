@@ -86,20 +86,26 @@ function Kit.recipes(skill, route)
 	return out
 end
 
--- This character's levelling path for the open profession on `route` (ProfessionsPath), from the
--- companion's data file: a Forever character's realm is "", a retail one's its own. Nil and why without one:
--- "absent" (no plans in the file), "none" (none for this profession or route).
-function Kit.route(prof, route)
+-- This character's levelling path for the open profession on `route` (ProfessionsPath): the companion's, from
+-- its data file (a Forever character's realm is "", a retail one's its own), else the one the addon works out
+-- (ProfessionsPlanning), and then own is true. Nil and why without one: "absent" (no plans in the file), "none"
+-- (none for this profession or route), "noScan" (no prices to work one out on), "working" (being worked out).
+-- recipes: the client's, as Kit.recipes gives them.
+function Kit.route(prof, route, recipes)
 	local me = ns.me()
 	if not (me and prof) then
 		return nil, "absent"
 	end
 	local plan, why = Path.find(_G[ns.DataFormat.GLOBAL], ns.retail and me.realm or "", me.name, prof.line)
 	local r = plan and Path.route(plan, route)
-	if not r then
-		return nil, why or "none"
+	if r then
+		return r, nil, false
 	end
-	return r
+	local own, ownWhy = ns.ProfessionsPlanning.route(prof, route, recipes)
+	if own then
+		return own, nil, true
+	end
+	return nil, ownWhy or why or "none"
 end
 
 -- A path step's name: the recipe's as the client lists it, else what it makes, else the client's recipe name.

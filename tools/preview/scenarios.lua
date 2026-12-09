@@ -213,6 +213,41 @@ S.shopping = { title = "Shopping list, several crafts queued", play = shopping(t
 -- The shopping list where it first opens: beside the profession window.
 S.overlap = { title = "Shopping list where it first opens", play = shopping(false) }
 
-S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "crafting", "unlearned", "shopping", "overlap" }
+-- No companion: no data file. With a full scan of the character's own auction house (the fixture's prices as its
+-- listings: half the units at the market value, half a fifth over), the addon works out the path itself
+-- (ProfessionsPlanning) and says the companion's is better; without one, the strip asks for a scan.
+local function ownScan(G, ns)
+	local rows = {}
+	for id, p in pairs(G.data.prices) do
+		local units = math.max(2, math.floor(p.soldPerDay / 10))
+		rows[#rows + 1] = string.format("%d,%d,%d,1;%d,%d,%d,1", id, p.market, math.ceil(units / 2), id, math.floor(p.market * 1.2), math.floor(units / 2))
+	end
+	table.insert(ns.db().scans, { t = GetServerTime() - 1800, kind = "full", market = ns.market(string.lower(ns.me().faction or "?")), rows = { table.concat(rows, ";") } })
+	ns.scanVersion = (ns.scanVersion or 0) + 1
+	ns.emit("scanSaved")
+end
+
+local function ownPath(tab, withScan)
+	return function(G, ns)
+		GoldForever_Prices = nil
+		stock(G)
+		if withScan then
+			ownScan(G, ns)
+		end
+		local alch = alchemy(77, nil, { [2334] = 4, [1251736] = 2, [3230] = 2 })
+		professions(G, { alch })
+		ns.settings("professions", {}).mode = "level"
+		ns.settings("professions", {}).route = "auction"
+		ns.settings("professions", {}).tab = tab or "learned"
+		G.openProfession(alch)
+		G.wait(5) -- worked out over frames
+	end
+end
+
+S.ownPath = { title = "Alchemy at 77, no companion, a scan: the path worked out in the game", play = ownPath("learned", true) }
+S.ownPathTab = { title = "Alchemy at 77, no companion, a scan: the Path tab", play = ownPath("path", true) }
+S.noScan = { title = "Alchemy at 77, no companion and no scan", play = ownPath("learned", false) }
+
+S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap" }
 
 return S

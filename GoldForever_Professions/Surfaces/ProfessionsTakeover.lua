@@ -85,6 +85,8 @@ end)
 ns.on("TRADE_SKILL_LIST_UPDATE", "professions", refresh)
 ns.on("BAG_UPDATE_DELAYED", "professions", refresh)
 ns.listen("queueChanged", "professions", refresh)
+-- A path the addon worked out (ProfessionsPlanning) is ready.
+ns.listen("professionsPlanned", "professions", refresh)
 ns.on("UNIT_SPELLCAST_SUCCEEDED", "professions", function(_, _, spell)
 	Window.crafted(spell)
 end, "player")

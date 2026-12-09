@@ -27,12 +27,15 @@ automating the game is against Blizzard's terms.
 | Name | What it shows |
 | --- | --- |
 | `overview` | `/gf prof` with Alchemy (300, maxed), Tailoring (150, at its rank's cap) and Enchanting (112), each opened once first |
-| `levelling` | Alchemy at 77 in Levelling with no data file plans: orange, yellow, green and grey recipes, Elixir of Minor Fortitude chosen, the strip saying the companion brings the path |
+| `levelling` | Alchemy at 77 in Levelling with no data file plans: orange, yellow, green and grey recipes, Elixir of Minor Fortitude chosen, the path the addon worked out on the companion's prices |
 | `path` | Alchemy at 77 with its own plan (worked out at 65), AH route: the path strip, the bar's stops, the current step pinned |
 | `pathVendor` | the same on the vendor route |
 | `pathTab` | Alchemy at 112 on the Path tab: the steps below the skill dimmed, the current one gold, the ranks between |
 | `pathTrain` | Alchemy at its cap 150: train Expert first, then the step whose recipe is not yet learned |
-| `noPlan` | Alchemy at 77, plans in the file but none for this character |
+| `noPlan` | Alchemy at 77, plans in the file but none for this character: the path the addon worked out |
+| `ownPath` | Alchemy at 77 with no companion and a scan of its own: the path the addon worked out, the title line saying the companion's is better |
+| `ownPathTab` | the same on the Path tab, the note on top |
+| `noScan` | Alchemy at 77 with no companion and no scan: the strip says to scan the auction house first |
 | `crafting` | Alchemy at 300 in Crafting, by profit, Elixir of the Mongoose chosen |
 | `unlearned` | Alchemy at 150 on the Unlearned tab, with how a recipe is learned |
 | `shopping` | five crafts queued (6, 4, 3, 10, 2) and the shopping list, dragged beside the window |

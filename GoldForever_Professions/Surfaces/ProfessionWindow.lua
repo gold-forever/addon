@@ -26,8 +26,9 @@ local state = {
 	offset = 0, -- the first line the list shows
 	query = "",
 	amount = 1,
-	-- route: the path on the chosen route while levelling, nil without one (why: "absent" or "none");
-	-- placed: it at the character's skill (ProfessionsPath.place)
+	-- route: the path on the chosen route while levelling, nil without one (why: "absent", "none", "noScan" or
+	-- "working"); own: it is the addon's own (ProfessionsPlanning), not the companion's; placed: it at the
+	-- character's skill (ProfessionsPath.place)
 }
 
 local GROUP = {
@@ -313,9 +314,12 @@ local function find(id)
 	end
 end
 
--- The Path tab's lines (ProfessionsPath.lines).
+-- The Path tab's lines (ProfessionsPath.lines), after a note when the path is the addon's own.
 local function pathLines(prof)
 	local out = {}
+	if state.own then
+		out[1] = { header = L["Rough path: the companion's is better"] }
+	end
 	for _, line in ipairs(Path.lines(state.route, state.placed, prof.cap)) do
 		out[#out + 1] = { path = line }
 	end
@@ -558,9 +562,11 @@ end
 local function stripText(prof)
 	local placed = state.placed
 	if not state.route then
-		local how = state.why == "none" and L["No path for this profession yet: the companion brings it at its next refresh."]
+		local how = state.why == "noScan" and L["Scan the auction house first: the path is worked out from its prices."]
+			or state.why == "working" and L["Working out your path..."]
+			or state.why == "none" and L["No path for this profession yet: the companion brings it at its next refresh."]
 			or L["No path yet: the Gold Forever companion brings your character's own."]
-		return Kit.faint(how)
+		return state.why == "noScan" and warn(how) or Kit.faint(how)
 	end
 	local step = placed.step
 	if not step then
@@ -622,14 +628,17 @@ local function draw(reread)
 	local s = settings()
 	local mode = View.mode(s.mode, prof.skill, prof.top)
 	state.mode = mode
-	state.route, state.why = nil, nil
+	state.route, state.why, state.own = nil, nil, false
 	if mode == "level" then
-		state.route, state.why = Kit.route(prof, s.route)
+		state.route, state.why, state.own = Kit.route(prof, s.route, state.recipes)
 	end
 	state.placed = state.route and Path.place(state.route, prof.skill) or nil
 	-- The Path tab only with a path; chosen without one, the Learned tab.
 	local tab = (s.tab == "path" and not state.route) and "learned" or s.tab
 	f.heading:SetText(prof.name or "")
+	-- A path the addon worked out: says the companion's is better, and where to get it.
+	f.sub:SetText(state.own and (Theme.escape(Theme.color.warning) .. L["A rough path worked out in the game: the companion's is better. gold-forever.app/companion"] .. "|r")
+		or L["Gold Forever: Professions"])
 	Kit.mark(f, Kit.professionIcon(prof.line), "flask-conical")
 	f.mode:Select(mode)
 	f.mode.buttons[1]:SetEnabled(prof.skill < prof.top)
