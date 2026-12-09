@@ -240,4 +240,10 @@ AH_BUY[1] = 3000
 RECIPES_BY_ID[12] = { output = 9, yield = 1, reagents = { { options = { 1, 2 }, count = 2 } } }
 m = PS.materials({ { recipe = 12, count = 1 } }, recipeOf, price, function() return 0 end, 0.05)
 eq(m.lines[1].id, 2, "the cheaper choice")
+-- The bar's path marks stay clear of its labels.
+eq(PV.markClear(200, 800, 80, 120), true, "a mark between the labels is drawn")
+eq(PV.markClear(60, 800, 80, 120), false, "a mark under the left label is not")
+eq(PV.markClear(700, 800, 80, 120), false, "a mark under the right label is not")
+eq(PV.markClear(669, 800, 80, 120), true, "a mark just left of the right label is drawn")
+eq(PV.markClear(20, 800, 0, 0), true, "no labels: every mark is drawn")
 return checks()

@@ -18,6 +18,16 @@ local DIFFICULTY = { [0] = "orange", [1] = "yellow", [2] = "green", [3] = "grey"
 
 -- A recipe's colour at `skill`: from its ranks ({ orange, yellow, green, grey }) where known, else from the
 -- client's difficulty; nil without either.
+-- Whether a path mark at `x` on a bar `width` wide stays clear of the bar's labels: the left one `left` wide
+-- and the right one `right` wide, each 6 from its edge, with `pad` either side. A mark under a label is not
+-- drawn, so the label stays readable.
+function View.markClear(x, width, left, right, pad)
+	pad = pad or 4
+	if left and left > 0 and x <= 6 + left + pad then return false end
+	if right and right > 0 and x >= width - 6 - right - pad then return false end
+	return true
+end
+
 function View.colour(skill, ranks, difficulty)
 	if ranks and ranks.orange and ranks.yellow and ranks.green and ranks.grey and skill then
 		if skill < ranks.orange then

@@ -213,7 +213,8 @@ function Kit.Bar(parent, height)
 			local t = self.stops[i] or UI.solid(self, "OVERLAY", Theme.color.gold)
 			self.stops[i] = t
 			local at = stops[i]
-			t:SetShown(at ~= nil and at > model.value and at < model.max)
+			t:SetShown(at ~= nil and at > model.value and at < model.max
+				and View.markClear(x(at), width, self.left:GetStringWidth(), self.right:GetStringWidth()))
 			if at then
 				t:SetWidth(2)
 				t:ClearAllPoints()
