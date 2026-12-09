@@ -414,6 +414,105 @@ S.enchant = {
 	end,
 }
 
-S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "batchBar", "batchOne", "batchForty", "enchant" }
+-- Gold Forever: Auction House (a concept) -------------------------------------------------------------------
+-- The auction house window turned on (/gf ahwindow), opened at the auction house in place of the game's. The
+-- character's own scans of this market: today's 12 minutes ago (the fixture's prices as listings, half the
+-- units at the market value and half a fifth over, and a few deals below), and two older ones a day apart for
+-- the price line. Live books answer each search a moment later; the bags, books and auctions are made up.
+
+local AH_DEALS = { [3820] = 80, [13466] = 240, [14342] = 280000, [7080] = 30000, [14344] = 14000, [8846] = 3000 }
+
+local function ahScan(G, ns, ago, factor, deals)
+	local rows = {}
+	for id, p in pairs(G.data.prices) do
+		local units = math.max(2, math.floor(p.soldPerDay / 10))
+		-- Each item's price spread around its market value (0.8 to 1.22 of it), so the verdicts differ.
+		local m = math.floor(p.market * factor * (0.8 + (id % 7) * 0.07))
+		rows[#rows + 1] = string.format("%d,%d,%d,1;%d,%d,%d,1", id, m, math.ceil(units / 2), id, math.floor(m * 1.2), math.floor(units / 2))
+		if deals and deals[id] then
+			rows[#rows + 1] = string.format("%d,%d,%d,1", id, deals[id], 4)
+		end
+	end
+	table.insert(ns.db().scans, { t = GetServerTime() - ago, kind = "full", market = ns.market(string.lower(ns.me().faction or "?")), rows = { table.concat(rows, ";") } })
+end
+
+-- A live book an item, around its market value; the character's own auctions in it at their price.
+local function books(G, owned)
+	for id, p in pairs(G.data.prices) do
+		local m = p.market
+		G.books[id] = { { math.floor(m * 0.93), 12 }, { math.floor(m * 0.97), 20 }, { m, 40 }, { math.floor(m * 1.08), 15 }, { math.floor(m * 1.25), 30 } }
+	end
+	for _, a in ipairs(owned or {}) do
+		local b = G.books[a[1]]
+		b[#b + 1] = { a[3], a[2], a[2] }
+		table.sort(b, function(x, y) return x[1] < y[1] end)
+	end
+end
+
+local AH_BAGS = { { 13452, 5 }, { 13468, 1 }, { 12360, 2 }, { 13465, 20 }, { 14256, 8 }, { 14136, 1 }, { 20520, 3 }, { 8949, 10 }, { 3820, 14 }, { 6370, 6 } }
+local AH_OWNED = { { 13510, 2, 389000 }, { 12360, 5, 300000 }, { 14342, 3, 520000 }, { 13468, 1, 140000 }, { 7080, 4, 59000 } }
+
+local function auctionHouse(tab, before)
+	return function(G, ns)
+		ns.settings("scan").auto = false
+		ns.settings("auctionHouse", {}).on = true
+		ns.settings("auctionHouse", {}).tab = tab
+		ahScan(G, ns, 2 * 86400, 1.06)
+		ahScan(G, ns, 86400, 0.95)
+		ahScan(G, ns, 720, 1, AH_DEALS)
+		ns.scanVersion = (ns.scanVersion or 0) + 1
+		ns.emit("scanSaved")
+		G.wait(2)
+		G.setSlots(AH_BAGS)
+		G.owned = AH_OWNED
+		books(G, AH_OWNED)
+		if before then
+			before(G, ns)
+		end
+		G.openAuctionHouse()
+		ns.AuctionHouseWindow.open(tab)
+		G.wait(6) -- the searches answer, one auction checked each 0.7 s
+	end
+end
+
+S.ahBrowse = { title = "Auction House: Browse, Black Lotus chosen, its live listings", play = function(G, ns)
+	auctionHouse("browse")(G, ns)
+	ns.AuctionHouseWindow.choose(13468)
+	ns.AuctionBooks.searchEntry({ itemId = 13468 })
+	G.wait(1)
+end }
+S.ahSell = { title = "Auction House: Sell, the bags priced by the selling rules", play = auctionHouse("sell") }
+S.ahAuctions = { title = "Auction House: My auctions, checked, three undercut", play = auctionHouse("auctions") }
+S.ahShopping = { title = "Auction House: Shopping, the Professions shopping list's materials", play = auctionHouse("shopping", function(G, ns)
+	local alch = alchemy(120)
+	professions(G, { alch })
+	G.openProfession(alch)
+	for _, q in ipairs({ { 2334, 6 }, { 1251736, 4 }, { 3230, 3 }, { 8240, 2 } }) do
+		ns.ProfessionsShopping.set(ns.queueList(), q[1], q[2])
+		ns.emit("queueChanged", "added")
+	end
+	G.closeProfession()
+	-- The core's craft queue opened with the first craft added; closed before the walk to the auction house.
+	local queue = ns.CraftQueue.window()
+	if queue then
+		queue:Hide()
+	end
+end) }
+S.ahDeals = { title = "Auction House: Deals of the latest scan", play = auctionHouse("deals") }
+S.ahScanning = { title = "Auction House: a full scan being read", play = function(G, ns)
+	auctionHouse("browse")(G, ns)
+	ns.db().lastReplicate = nil
+	G.replicate = {}
+	for id, p in pairs(G.data.prices) do
+		G.replicate[#G.replicate + 1] = { id, 5, p.market * 5 }
+	end
+	G.replicateN = 2000000
+	ns.startScan()
+	G.fire("REPLICATE_ITEM_LIST_UPDATE")
+	G.wait(1.3)
+end }
+
+S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "batchBar", "batchOne", "batchForty", "enchant",
+	"ahBrowse", "ahSell", "ahAuctions", "ahShopping", "ahDeals", "ahScanning" }
 
 return S

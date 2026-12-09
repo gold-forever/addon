@@ -29,9 +29,29 @@ end
 ns.listen("queueChanged", "auction panel", ns.auctionRefresh)
 
 local AUCTIONS = "GoldForever_Auctions"
+-- A concept on its own branch: GoldForever_AuctionHouse, a window of its own in place of the game's, driving
+-- the panel's tools, so loaded after them; off unless /gf ahwindow turns it on (read, not created, here).
+local AUCTION_HOUSE = "GoldForever_AuctionHouse"
+local function auctionHouseOn()
+	local s = ns.db() and ns.db().settings.auctionHouse
+	return s ~= nil and s.on == true
+end
 ns.on("AUCTION_HOUSE_SHOW", "auction tools", function()
 	ns.loadOnDemand(AUCTIONS)
+	if auctionHouseOn() then
+		ns.loadOnDemand(AUCTION_HOUSE)
+	end
 end)
+-- English only while it is a concept.
+ns.commands.ahwindow = function()
+	local s = ns.settings("auctionHouse", { on = false })
+	s.on = not s.on
+	ns.say(s.on and "the Auction House window (concept) opens at the auction house." or "the Auction House window (concept) is off.")
+	if s.on and AuctionHouseFrame and AuctionHouseFrame:IsShown() then
+		ns.loadOnDemand(AUCTION_HOUSE)
+	end
+	ns.emit("auctionHouseSwitched", s.on)
+end
 
 -- Until the panel is loaded, /gf ah loads it to answer.
 local function loadThenAh(...)

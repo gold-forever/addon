@@ -415,6 +415,124 @@ function G.closeProfession()
 	G.wait(1)
 end
 
+-- The auction house: the scenario's bags, books and auctions, through retail's C_AuctionHouse --------------
+
+-- The bags slot by slot (backpack, bag 0): { { id, count } }; G.bags (counts by item) is filled from them.
+G.slots = {}
+-- An item's live book: G.books[id] = { { unit, qty, own } }, cheapest first; a search answers with it.
+G.books = {}
+-- The character's auctions: { { id, qty, unit } }.
+G.owned = {}
+-- A full scan's listings, as GetReplicateItemInfo gives them: { { id, count, buyout } }, repeated up to G.replicateN.
+G.replicate, G.replicateN = {}, 0
+
+function G.setSlots(slots)
+	G.slots = slots
+	G.bags = {}
+	for _, s in ipairs(slots) do
+		G.bags[s[1]] = (G.bags[s[1]] or 0) + s[2]
+	end
+end
+
+-- Gear is an item; the rest is a commodity, one book an item.
+local function commodity(id)
+	local i = item(id)
+	return not (i and (i.class == 2 or i.class == 4))
+end
+G.commodity = commodity
+
+local function link(id)
+	local i = item(id)
+	return string.format("|cffffffff|Hitem:%d::::::::40|h[%s]|h|r", id, i and i.name or ("item " .. id))
+end
+
+C_Container.GetContainerNumSlots = function(bag) return bag == 0 and #G.slots or 0 end
+C_Container.GetContainerItemInfo = function(bag, slot)
+	local s = bag == 0 and G.slots[slot]
+	if not s then return nil end
+	local i = item(s[1])
+	return { itemID = s[1], stackCount = s[2], hyperlink = link(s[1]), iconFileID = i and (ICONS .. i.icon), quality = i and i.quality or 1, isBound = false }
+end
+C_Container.GetContainerItemID = function(bag, slot) local s = bag == 0 and G.slots[slot] return s and s[1] end
+C_Container.GetContainerItemLink = function(bag, slot) local s = bag == 0 and G.slots[slot] return s and link(s[1]) end
+ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot)
+	return { bag = bag, slot = slot, GetBagAndSlot = function(self) return self.bag, self.slot end, IsBagAndSlot = function() return true end }
+end }
+C_Item.DoesItemExist = function(loc) return loc and loc.bag == 0 and G.slots[loc.slot] ~= nil end
+C_Item.GetItemID = function(loc) local s = loc and G.slots[loc.slot] return s and s[1] end
+C_Item.GetItemClassInfo = function(class)
+	return ({ [0] = "Consumable", [1] = "Container", [2] = "Weapon", [4] = "Armor", [5] = "Reagent", [7] = "Trade Goods", [9] = "Recipe", [12] = "Quest", [15] = "Miscellaneous" })[class]
+end
+
+local function key(id) return { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 } end
+local function slotItem(loc) local s = loc and G.slots[loc.slot] return s and s[1] end
+local function answer(itemKey)
+	C_Timer.After(0.2, function()
+		if commodity(itemKey.itemID) then
+			W.fire("COMMODITY_SEARCH_RESULTS_UPDATED", itemKey.itemID)
+		else
+			W.fire("ITEM_SEARCH_RESULTS_UPDATED", itemKey)
+		end
+	end)
+end
+local function deposit(id, duration, quantity)
+	local i = item(id)
+	return math.max(100, math.floor((i and i.sell or 100) * 0.15) * (quantity or 1)) * (duration or 2)
+end
+
+C_AuctionHouse = {
+	IsSellItemValid = function(loc) return slotItem(loc) ~= nil end,
+	GetItemCommodityStatus = function(loc) return commodity(slotItem(loc)) and 2 or 1 end,
+	GetItemKeyFromItem = function(loc) local id = slotItem(loc) return id and key(id) end,
+	MakeItemKey = function(id) return key(id) end,
+	GetItemKeyInfo = function(itemKey)
+		local i = item(itemKey.itemID)
+		return i and { itemID = itemKey.itemID, itemName = i.name, quality = i.quality, isCommodity = commodity(itemKey.itemID), iconFileID = ICONS .. i.icon }
+	end,
+	SendSearchQuery = function(itemKey) answer(itemKey) end,
+	GetNumCommoditySearchResults = function(id) return #(G.books[id] or {}) end,
+	GetCommoditySearchResultInfo = function(id, i)
+		local l = (G.books[id] or {})[i]
+		return l and { itemID = id, unitPrice = l[1], quantity = l[2], numOwnerItems = l[3] or 0, auctionID = id * 100 + i }
+	end,
+	GetNumItemSearchResults = function(itemKey) return #(G.books[itemKey.itemID] or {}) end,
+	GetItemSearchResultInfo = function(itemKey, i)
+		local l = (G.books[itemKey.itemID] or {})[i]
+		return l and { itemKey = itemKey, buyoutAmount = l[1], quantity = l[2], containsOwnerItem = (l[3] or 0) > 0, auctionID = itemKey.itemID * 100 + i }
+	end,
+	CalculateCommodityDeposit = function(id, duration, quantity) return deposit(id, duration, quantity) end,
+	CalculateItemDeposit = function(loc, duration, quantity) return deposit(slotItem(loc), duration, quantity) end,
+	QueryOwnedAuctions = function() C_Timer.After(0.1, function() W.fire("OWNED_AUCTIONS_UPDATED") end) end,
+	GetNumOwnedAuctions = function() return #G.owned end,
+	GetOwnedAuctionInfo = function(i)
+		local a = G.owned[i]
+		return a and { auctionID = 9000 + i, itemKey = key(a[1]), status = 0, quantity = a[2], buyoutAmount = a[3] * (commodity(a[1]) and 1 or 1), timeLeftSeconds = 36000 }
+	end,
+	ReplicateItems = function() end,
+	GetNumReplicateItems = function() return G.replicateN end,
+	GetReplicateItemInfo = function(index)
+		local r = G.replicate[index % math.max(1, #G.replicate) + 1]
+		if not r then return nil end
+		local i = item(r[1])
+		return i and i.name, ICONS .. (i and i.icon or ""), r[2], i and i.quality or 1, true, 1, 0, 0, 0, r[3], 0, false, nil, "Someone", nil, 0, r[1], true
+	end,
+	GetReplicateItemLink = function(index) local r = G.replicate[index % math.max(1, #G.replicate) + 1] return r and link(r[1]) end,
+	GetReplicateItemTimeLeft = function() return 2 end,
+	CloseAuctionHouse = function() end,
+}
+
+-- The game's own auction house window, which the addon puts out of sight while its own shows.
+function G.openAuctionHouse()
+	if not AuctionHouseFrame then
+		AuctionHouseFrame = W.CreateFrame("Frame", "AuctionHouseFrame", UIParent)
+		AuctionHouseFrame:SetSize(800, 538)
+		AuctionHouseFrame:SetPoint("TOPLEFT", 16, -116)
+	end
+	AuctionHouseFrame:Show()
+	G.fire("AUCTION_HOUSE_SHOW")
+	G.wait(3)
+end
+
 -- Loading the addon -----------------------------------------------------------------------------------
 
 local function tocFiles(addon)
@@ -437,7 +555,7 @@ local function loadAddon(addon, ns)
 end
 function LoadAddOn(addon)
 	if loaded[addon] then return true end
-	if addon ~= "GoldForever_Professions" and addon ~= "GoldForever_Auctions" then return false, "MISSING" end
+	if addon ~= "GoldForever_Professions" and addon ~= "GoldForever_Auctions" and addon ~= "GoldForever_AuctionHouse" then return false, "MISSING" end
 	loadAddon(addon)
 	G.fire("ADDON_LOADED", addon)
 	return true

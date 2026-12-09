@@ -9,8 +9,8 @@ const path = require('path')
 const { lua, lauxlib, lualib, to_luastring } = require('fengari')
 
 const repo = path.join(__dirname, '..')
-// The addons: the core, and the auction house panel and the profession window it loads on demand.
-const addons = ['GoldForever', 'GoldForever_Auctions', 'GoldForever_Professions']
+// The addons: the core, and the auction house panel, the profession window and the auction house window it loads on demand.
+const addons = ['GoldForever', 'GoldForever_Auctions', 'GoldForever_Professions', 'GoldForever_AuctionHouse']
 // The addons' own files, in their layer folders (not Libs/): keyed by file name, with the TOC's path and
 // the addon beside it.
 const addonPaths = {}

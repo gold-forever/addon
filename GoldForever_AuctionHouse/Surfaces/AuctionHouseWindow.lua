@@ -1,0 +1,747 @@
+-- Gold Forever: Auction House (a concept), the window in place of the game's auction house, in Gold Forever:
+-- Professions' look (design 018): a header with the market, the gold on hand and the scan's freshness, the
+-- scan's bar along its top (its progress while a scan runs), a column of pages on the left (Browse, Sell, My
+-- auctions, Shopping, Deals) and the page on the right. Browse and Deals read the player's own latest scan;
+-- the listings, posts, purchases and cancels are the auction panel's own (GoldForever_Auctions), driven
+-- through AuctionHouseKit. English only while a concept.
+
+local _, ns = ...
+local Theme, UI = ns.Theme, ns.UI
+local View, Client, Kit = ns.AuctionHouseView, ns.AuctionHouseClient, ns.AuctionHouseKit
+local Post = ns.Post
+
+local W, H = 980, 640
+local NAV, NAV_ROW = 156, 34
+local TOP = 116 -- the pages' top, under the bar
+local PAD = 14
+local ROW = 24
+
+local PAGES = {
+	{ key = "browse", label = "Browse", icon = "search" },
+	{ key = "sell", label = "Sell", icon = "tag" },
+	{ key = "auctions", label = "My auctions", icon = "gavel" },
+	{ key = "shopping", label = "Shopping", icon = "package" },
+	{ key = "deals", label = "Deals", icon = "trending-up" },
+}
+
+local state = {
+	offset = 0, -- Browse's first line in view
+	query = "",
+	-- chosen: Browse's item ID; scanAt: the scan `items` was read from
+}
+
+local function settings()
+	return Kit.settings()
+end
+
+local function money(copper)
+	return copper and Kit.money(copper) or Kit.faint("-")
+end
+
+local function market(id)
+	return (ns.Prices.value(id))
+end
+
+-- The player's latest full scan of this market, read once a scan.
+local function scanItems()
+	local scan = ns.price.latestScan()
+	if scan and state.scanAt ~= scan.t then
+		state.scanAt, state.scan, state.items = scan.t, scan, View.items(scan)
+	elseif not scan then
+		state.scanAt, state.scan, state.items = nil, nil, nil
+	end
+	return state.items, state.scan
+end
+
+-- The header ------------------------------------------------------------------------------------------
+
+local function navButton(parent, i, page, onClick)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetHeight(NAV_ROW)
+	b:SetPoint("TOPLEFT", 0, -(i - 1) * (NAV_ROW + 4))
+	b:SetPoint("RIGHT", parent, "RIGHT")
+	b.on = UI.solid(b, "BACKGROUND", Theme.color.accentSoft)
+	b.on:SetAllPoints()
+	b.edge = UI.solid(b, "BORDER", Theme.color.accent)
+	b.edge:SetPoint("TOPLEFT")
+	b.edge:SetPoint("BOTTOMLEFT")
+	b.edge:SetWidth(3)
+	b.icon = UI.Icon(b, page.icon, 16, "muted")
+	b.icon:SetPoint("LEFT", 12, 0)
+	b.label = UI.Text(b, page.label, { size = "sm", medium = true })
+	b.label:SetPoint("LEFT", b.icon, "RIGHT", 10, 0)
+	b.count = UI.Text(b, "", { size = "xs", tone = "faint", align = "RIGHT" })
+	b.count:SetPoint("RIGHT", -10, 0)
+	b:SetScript("OnClick", function()
+		onClick(page.key)
+	end)
+	b.key = page.key
+	return b
+end
+
+local function buildHeader(f)
+	f.sub = UI.Text(f, "Gold Forever: Auction House", { size = "xs", tone = "faint" })
+	f.sub:SetPoint("LEFT", f.heading, "RIGHT", 10, 0)
+	f.blizzard = UI.Button(f, "Blizzard window", function()
+		ns.AuctionHouseTakeover.useBlizzard(true)
+	end, { kind = "ghost", height = 24 })
+	f.blizzard:SetPoint("TOPRIGHT", -PAD, -44)
+	f.scan = UI.Button(f, "Scan", function()
+		ns.startScan()
+		ns.AuctionHouseWindow.refresh()
+	end, { kind = "primary", width = 80, height = 24 })
+	f.scan:SetPoint("RIGHT", f.blizzard, "LEFT", -8, 0)
+	f.fresh = UI.Text(f, "", { size = "xs", tone = "muted", align = "RIGHT" })
+	f.fresh:SetPoint("RIGHT", f.scan, "LEFT", -12, 0)
+	f.gold = UI.Text(f, "", { size = "md", medium = true })
+	f.gold:SetPoint("TOPLEFT", PAD, -48)
+	f.market = UI.Text(f, "", { size = "xs", tone = "muted" })
+	f.market:SetPoint("LEFT", f.gold, "RIGHT", 12, 0)
+	-- The scan's bar: its progress while a scan runs, else the last scan's age and size.
+	f.bar = UI.Bar(f, 1, {}, 18)
+	f.bar:SetPoint("TOPLEFT", PAD, -82)
+	f.bar:SetPoint("TOPRIGHT", -PAD, -82)
+	f.bar.left = UI.Text(f.bar, "", { size = "xs", medium = true, outline = true })
+	f.bar.left:SetPoint("LEFT", 6, 0)
+	f.bar.right = UI.Text(f.bar, "", { size = "xs", outline = true, align = "RIGHT" })
+	f.bar.right:SetPoint("RIGHT", -6, 0)
+	-- The pages' column.
+	local nav = CreateFrame("Frame", nil, f)
+	nav:SetPoint("TOPLEFT", PAD, -TOP)
+	nav:SetSize(NAV, #PAGES * (NAV_ROW + 4))
+	f.nav = {}
+	for i, page in ipairs(PAGES) do
+		f.nav[i] = navButton(nav, i, page, function(key)
+			ns.AuctionHouseWindow.open(key)
+		end)
+	end
+	f.navHint = UI.Text(f, "", { size = "xs", tone = "faint", wrap = true })
+	f.navHint:SetPoint("BOTTOMLEFT", PAD, PAD + 4)
+	f.navHint:SetWidth(NAV)
+end
+
+local function minutes(seconds)
+	return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+end
+
+local function lastScanAt()
+	local last = ns.lastScan
+	if last and last.t then
+		return last.t
+	end
+	local scan = ns.price.latestScan()
+	return scan and scan.t
+end
+
+local function drawHeader(f)
+	f.gold:SetText(Kit.money(Client.money()))
+	local realm = GetRealmName and GetRealmName() or ""
+	local side = UnitFactionGroup and UnitFactionGroup("player") or ""
+	f.market:SetText(realm .. "  ·  " .. side .. " auction house")
+	local st = ns.scanState() or { phase = "idle", wait = 0 }
+	local at = lastScanAt()
+	local items = scanItems()
+	local count = 0
+	for _ in pairs(items or {}) do
+		count = count + 1
+	end
+	if st.phase == "reading" then
+		local total = math.max(1, st.total or 0)
+		f.bar:Set(total, { { value = st.done or 0, color = Theme.color.accent } })
+		f.bar.left:SetText("Scanning the auction house")
+		f.bar.right:SetText(string.format("%d / %d listings", st.done or 0, total))
+		f.fresh:SetText(Kit.tint(Theme.color.accent, string.format("Scanning · %d%%", math.floor(100 * (st.done or 0) / total))))
+	elseif st.phase == "asking" then
+		f.bar:Set(1, { { value = 1, color = Theme.color.accentSoft } })
+		f.bar.left:SetText("Asking the server for every listing...")
+		f.bar.right:SetText("")
+		f.fresh:SetText(Kit.tint(Theme.color.accent, "Scanning..."))
+	else
+		f.bar:Set(1, { { value = at and 1 or 0, color = Theme.color.chartMuted } })
+		f.bar.left:SetText(at and string.format("Last scan %s  ·  %d items", ns.Views.ago(at, ns.now()), count) or "No scan yet: Scan reads every listing")
+		f.bar.right:SetText((st.wait or 0) > 0 and ("next scan in " .. minutes(st.wait)) or "a scan may start now")
+		f.fresh:SetText(at and ("Scanned " .. ns.Views.ago(at, ns.now())) or Kit.tint(Theme.color.warning, "No scan yet"))
+	end
+end
+
+-- Browse ----------------------------------------------------------------------------------------------
+
+local LIST_W, BROWSE_ROWS = 420, 18
+local LISTINGS = 6
+
+local function buildBrowse(page)
+	local list = UI.Panel(page, { color = Theme.color.surfaceSunken, borderColor = Theme.color.border })
+	list:SetPoint("TOPLEFT")
+	list:SetPoint("BOTTOMLEFT")
+	list:SetWidth(LIST_W)
+	page.search = UI.SearchBox(list, "Search the items of your scan", function(text)
+		state.query, state.offset = text, 0
+		ns.AuctionHouseWindow.redraw()
+	end)
+	page.search:SetPoint("TOPLEFT", 6, -6)
+	page.search:SetWidth(LIST_W - 12)
+	page.table = Kit.Table(list, { { title = "Item" }, { title = "Lowest", width = 92, align = "RIGHT" }, { title = "Market", width = 92, align = "RIGHT" },
+		{ title = "", width = 50, align = "RIGHT", size = "xs" } }, BROWSE_ROWS, ROW)
+	page.table:SetPoint("TOPLEFT", 0, -42)
+	page.table:SetPoint("RIGHT", list, "RIGHT")
+	page.table:EnableMouseWheel(true)
+	page.table:SetScript("OnMouseWheel", function(_, delta)
+		state.offset = math.max(0, math.min(#(state.lines or {}) - BROWSE_ROWS, state.offset - delta * 3))
+		ns.AuctionHouseWindow.redraw()
+	end)
+	-- The chosen item.
+	local d = UI.Panel(page, { color = Theme.color.surfaceRaised, borderColor = Theme.color.border })
+	d:SetPoint("TOPLEFT", LIST_W + 12, 0)
+	d:SetPoint("BOTTOMRIGHT")
+	page.detail = d
+	d.icon = Kit.Icon(d, 40)
+	d.icon:SetPoint("TOPLEFT", 12, -12)
+	d.name = UI.Text(d, "", { size = "lg", medium = true })
+	d.name:SetPoint("TOPLEFT", d.icon, "TOPRIGHT", 10, -2)
+	d.name:SetPoint("RIGHT", d, "RIGHT", -14, 0)
+	d.chips = UI.Text(d, "", { size = "xs", tone = "muted" })
+	d.chips:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -6)
+	d.chips:SetPoint("RIGHT", d, "RIGHT", -14, 0)
+	d.source = UI.Text(d, "", { size = "xs", tone = "faint" })
+	d.source:SetPoint("TOPLEFT", 14, -70)
+	d.listings = Kit.Table(d, { { title = "Units", width = 70, align = "RIGHT" }, { title = "Unit price", align = "RIGHT" }, { title = "vs market", width = 70, align = "RIGHT", size = "xs" },
+		{ button = "Buy", width = 110 } }, LISTINGS, ROW, { icon = false })
+	d.listings:SetPoint("TOPLEFT", 0, -86)
+	d.listings:SetPoint("RIGHT", d, "RIGHT", -6, 0)
+	d.facts = {}
+	for i = 1, 3 do
+		local k = UI.Text(d, "", { size = "sm", tone = "accent" })
+		k:SetPoint("TOPLEFT", d.listings, "BOTTOMLEFT", 14, -10 - (i - 1) * 20)
+		local v = UI.Text(d, "", { size = "sm", align = "RIGHT" })
+		v:SetPoint("TOPRIGHT", d.listings, "BOTTOMRIGHT", -8, -10 - (i - 1) * 20)
+		v:SetWidth(240)
+		d.facts[i] = { k, v }
+	end
+	d.lineTitle = UI.Text(d, "Your scans", { size = "xs", tone = "faint" })
+	d.lineTitle:SetPoint("TOPLEFT", d.listings, "BOTTOMLEFT", 14, -78)
+	d.lineRange = UI.Text(d, "", { size = "xs", tone = "muted", align = "RIGHT" })
+	d.lineRange:SetPoint("TOPRIGHT", d.listings, "BOTTOMRIGHT", -8, -78)
+	d.lineBack = UI.solid(d, "BACKGROUND", Theme.color.surfaceSunken)
+	d.lineBack:SetPoint("TOPLEFT", d.listings, "BOTTOMLEFT", 14, -96)
+	d.lineBack:SetPoint("TOPRIGHT", d.listings, "BOTTOMRIGHT", -8, -96)
+	d.lineBack:SetHeight(64)
+	d.line = UI.Sparkline(d, {}, Theme.color.gold)
+	d.line:SetPoint("TOPLEFT", d.lineBack, "TOPLEFT", 6, -6)
+	d.line:SetPoint("BOTTOMRIGHT", d.lineBack, "BOTTOMRIGHT", -6, 6)
+	d.note = UI.Text(d, "", { size = "xs", wrap = true })
+	d.note:SetPoint("BOTTOMLEFT", 14, 12)
+	d.note:SetPoint("RIGHT", d, "RIGHT", -14, 0)
+end
+
+local function browseLines(items)
+	local out = {}
+	local groups = View.groups(items, { query = state.query, name = ns.itemName, class = Client.class, className = Client.className })
+	for _, g in ipairs(groups) do
+		out[#out + 1] = { header = string.format("%s (%d)", g.name or "Other", #g.items) }
+		for _, x in ipairs(g.items) do
+			out[#out + 1] = { id = x.id, item = x.item }
+		end
+	end
+	return out
+end
+
+-- The chosen item's listings: the live book the last search brought (the panel's), else the scan's.
+local function listingsOf(id)
+	local live = ns.ah.live[tostring(id)] or ns.ah.live[ns.AuctionBooks and ns.AuctionBooks.bookKey(id, false, 0) or ""]
+	if live and live.levels then
+		local out = {}
+		for _, l in ipairs(live.levels) do
+			out[#out + 1] = { unit = l.unitPrice, units = l.quantity or 0, own = (l.own or 0) > 0 }
+		end
+		return out, true
+	end
+	return View.listings(state.scan, id), false
+end
+
+local function drawListings(d, id)
+	local list, live = listingsOf(id)
+	local m = market(id)
+	local lines = {}
+	for i = 1, math.min(LISTINGS, #list) do
+		local l = list[i]
+		-- The player's own: no verdict, nothing to buy.
+		lines[i] = { cells = { tostring(l.units), money(l.unit), l.own and Kit.tint(Theme.color.info, "yours") or Kit.verdict(View.verdict(l.unit, m)) },
+			buttons = { [4] = not l.own and { label = i == 1 and "Buy cheapest" or "Buy to here", onClick = function()
+				Kit.buy({ itemId = id, maxUnit = l.unit })
+				ns.AuctionHouseWindow.redraw()
+			end } or nil } }
+	end
+	d.listings:Draw(lines)
+	d.source:SetText(live and Kit.tint(Theme.color.success, "Live listings") or
+		(#list > 0 and "From your last scan  ·  Buy searches the live listings first" or "Not listed in your last scan"))
+	return list
+end
+
+local function drawBrowse(page)
+	local items = scanItems()
+	state.lines = browseLines(items)
+	state.offset = math.max(0, math.min(state.offset, #state.lines - BROWSE_ROWS))
+	if not state.chosen and state.lines[2] then
+		state.chosen = state.lines[2].id
+	end
+	local lines = {}
+	for i = 1, BROWSE_ROWS do
+		local line = state.lines[state.offset + i]
+		if line and line.header then
+			lines[i] = { header = line.header }
+		elseif line then
+			local id, it = line.id, line.item
+			local m = market(id) or it.market
+			lines[i] = { icon = Client.itemIcon(id), chosen = id == state.chosen,
+				cells = { Kit.itemName(id), money(it.cheapest), money(m), Kit.verdict(View.verdict(it.cheapest, m)) },
+				onClick = function()
+					state.chosen = id
+					ns.AuctionHouseWindow.redraw()
+				end }
+		end
+	end
+	page.table:Draw(lines)
+	local d, id = page.detail, state.chosen
+	d.icon:SetIcon(Client.itemIcon(id))
+	if not id then
+		d.name:SetText(Kit.faint(items and "Choose an item." or "Scan the auction house: Browse lists what your scan found."))
+		d.chips:SetText("")
+		d.source:SetText("")
+		d.listings:Draw({})
+		for _, pair in ipairs(d.facts) do
+			pair[1]:SetText("")
+			pair[2]:SetText("")
+		end
+		d.line:Set({})
+		d.lineRange:SetText("")
+		return
+	end
+	d.name:SetText(Kit.itemName(id))
+	local it = items and items[id]
+	local sold = ns.Prices.supply(id)
+	local chips = {}
+	chips[#chips + 1] = it and string.format("%d listed in %d auctions", it.units, it.auctions) or nil
+	chips[#chips + 1] = sold and sold > 0 and string.format("~%s sold a day", ns.Prices.perDay(sold)) or nil
+	d.chips:SetText(table.concat(chips, "   "))
+	drawListings(d, id)
+	local m, vendor = market(id), ns.price.vendor(id)
+	local facts = {
+		{ "Market value", money(m) },
+		{ "Lowest buyout", money(it and it.cheapest) .. (it and m and ("  " .. Kit.verdict(View.verdict(it.cheapest, m))) or "") },
+		{ "Vendor pays", money(vendor) },
+	}
+	for i, pair in ipairs(d.facts) do
+		pair[1]:SetText(facts[i][1])
+		pair[2]:SetText(facts[i][2])
+	end
+	local line = View.priceLine(Client.scans(), function(s)
+		return state.scan ~= nil and s.market == state.scan.market
+	end, id)
+	d.line:Set(line)
+	if #line >= 2 then
+		local lo, hi = math.huge, 0
+		for _, v in ipairs(line) do
+			lo, hi = math.min(lo, v), math.max(hi, v)
+		end
+		d.lineRange:SetText(string.format("%d scans  ·  low %s  ·  high %s", #line, Kit.money(lo), Kit.money(hi)))
+	else
+		d.lineRange:SetText(Kit.faint("a line after two scans"))
+	end
+	d.note:SetText(Kit.note("shop"))
+end
+
+-- Sell ------------------------------------------------------------------------------------------------
+
+local SELL_ROWS = 16
+
+local function buildSell(page)
+	page.intro = UI.Text(page, "Your bags' items worth posting, priced by your selling rules. Space posts the chosen one, then the next.", { size = "xs", tone = "muted" })
+	page.intro:SetPoint("TOPLEFT", 4, -4)
+	page.table = Kit.Table(page, { { title = "Item" }, { title = "Post at", width = 104, align = "RIGHT" }, { title = "Why", width = 190, size = "xs" },
+		{ title = "Deposit", width = 84, align = "RIGHT" }, { button = "Post", width = 80, kind = "primary" } }, SELL_ROWS, 26)
+	page.table:SetPoint("TOPLEFT", 0, -24)
+	page.table:SetPoint("RIGHT", page, "RIGHT")
+	page.note = UI.Text(page, "", { size = "sm", wrap = true })
+	page.note:SetPoint("BOTTOMLEFT", 4, 4)
+	page.note:SetPoint("RIGHT", page, "RIGHT", -4, 0)
+end
+
+local function why(r)
+	local s = r.suggestion
+	if not s then
+		return Kit.faint("pricing...")
+	end
+	local text = s.label or Post.REASONS[s.reason] or ""
+	return s.unit and text or Kit.tint(Theme.color.warning, text)
+end
+
+local function drawSell(page, reread)
+	if not Kit.panel() then
+		page.table:Draw({})
+		page.note:SetText(Kit.tint(Theme.color.warning, "Sell posts through Gold Forever's auction panel, turned off here: /gf ah turns it on."))
+		return
+	end
+	local rows = Kit.sellRows(reread)
+	local _, chosen = ns.AuctionPanel.state()
+	local s = ns.auctionSettings()
+	local lines = {}
+	for i = 1, math.min(SELL_ROWS, #rows) do
+		local r = rows[i]
+		local unit = r.suggestion and r.suggestion.unit
+		local quantity = r.commodity and r.count or 1
+		local deposit = Client.deposit(r, (s.durations and s.durations[r.key]) or s.duration or 2, quantity)
+		lines[i] = { icon = r.icon or Client.itemIcon(r.id), chosen = chosen ~= nil and chosen.key == r.key,
+			cells = { Kit.itemName(r.id) .. Kit.faint("  x" .. r.count), money(unit), why(r), money(deposit) },
+			-- A held row has nothing to post.
+			buttons = { [5] = unit and { label = "Post", onClick = function()
+				Kit.post(r)
+				ns.AuctionHouseWindow.redraw()
+			end } or nil },
+			onClick = function()
+				ns.ah.chosen, ns.ah.armed, ns.ah.confirm = r, nil, nil
+				ns.AuctionHouseWindow.redraw()
+			end }
+	end
+	page.table:Draw(lines)
+	local note = Kit.note("post")
+	page.note:SetText(note ~= "" and note or (#rows == 0 and Kit.faint("Nothing in your bags the auction house takes.") or ""))
+end
+
+-- My auctions -----------------------------------------------------------------------------------------
+
+local OWN_ROWS = 15
+
+local function buildAuctions(page)
+	page.check = UI.Button(page, "Check for undercuts", function()
+		Kit.checkOwned()
+		ns.AuctionHouseWindow.redraw()
+	end, { height = 24 })
+	page.check:SetPoint("TOPLEFT", 0, 0)
+	page.cancel = UI.Button(page, "Cancel undercut", function()
+		Kit.cancelNext()
+		ns.AuctionHouseWindow.redraw()
+	end, { kind = "primary", height = 24 })
+	page.cancel:SetPoint("LEFT", page.check, "RIGHT", 8, 0)
+	page.status = UI.Text(page, "", { size = "xs", tone = "muted" })
+	page.status:SetPoint("LEFT", page.cancel, "RIGHT", 12, 0)
+	page.table = Kit.Table(page, { { title = "Item" }, { title = "Units", width = 60, align = "RIGHT" }, { title = "Your price", width = 104, align = "RIGHT" },
+		{ title = "Cheapest other", width = 116, align = "RIGHT" }, { title = "", width = 150, align = "RIGHT" } }, OWN_ROWS, 26)
+	page.table:SetPoint("TOPLEFT", 0, -34)
+	page.table:SetPoint("RIGHT", page, "RIGHT")
+	page.note = UI.Text(page, "", { size = "sm", wrap = true })
+	page.note:SetPoint("BOTTOMLEFT", 4, 4)
+	page.note:SetPoint("RIGHT", page, "RIGHT", -4, 0)
+end
+
+local function ownStatus(a, tolerance)
+	if a.cheapest == nil then
+		return a.searched and Kit.tint(Theme.color.success, "only one listed") or Kit.faint("not checked")
+	end
+	local pct = Post.undercutPct(a.unit, a.cheapest)
+	if pct > tolerance then
+		return Kit.tint(Theme.color.danger, string.format("undercut by %d%%", math.floor(pct + 0.5)))
+	end
+	return Kit.tint(Theme.color.success, "lowest")
+end
+
+local function drawAuctions(page)
+	if not Kit.panel() then
+		page.table:Draw({})
+		page.note:SetText(Kit.tint(Theme.color.warning, "My auctions checks through Gold Forever's auction panel, turned off here: /gf ah turns it on."))
+		return
+	end
+	local owned, checking = Kit.owned()
+	local tolerance = ns.auctionSettings().tolerance or 5
+	local under = Post.undercutList(owned, tolerance)
+	local lines = {}
+	for i = 1, math.min(OWN_ROWS, #owned) do
+		local a = owned[i]
+		lines[i] = { icon = Client.itemIcon(a.itemID), cells = { Kit.itemName(a.itemID), tostring(a.quantity or 1), money(a.unit), money(a.cheapest), ownStatus(a, tolerance) } }
+	end
+	page.table:Draw(lines)
+	page.cancel:SetLabel(string.format("Cancel undercut (%d)", #under))
+	page.cancel:SetEnabled(#under > 0)
+	page.status:SetText(checking == 0 and "Reading your auctions..." or checking and string.format("Checking %d of %d...", checking, #owned)
+		or string.format("%d auctions  ·  %d undercut past %d%%", #owned, #under, tolerance))
+	local note = Kit.note("cancel")
+	page.note:SetText(note ~= "" and note or (#owned == 0 and Kit.faint("No auctions of yours read yet: Check reads them.") or ""))
+end
+
+-- Shopping --------------------------------------------------------------------------------------------
+
+local SHOP_ROWS = 14
+
+local function buildShopping(page)
+	page.intro = UI.Text(page, "", { size = "xs", tone = "muted" })
+	page.intro:SetPoint("TOPLEFT", 4, -4)
+	page.table = Kit.Table(page, { { title = "Material" }, { title = "Need", width = 56, align = "RIGHT" }, { title = "Have", width = 56, align = "RIGHT" },
+		{ title = "To buy", width = 66, align = "RIGHT" }, { title = "Cheapest", width = 96, align = "RIGHT" }, { title = "Market", width = 96, align = "RIGHT" },
+		{ title = "", width = 50, align = "RIGHT", size = "xs" } }, SHOP_ROWS, 26)
+	page.table:SetPoint("TOPLEFT", 0, -24)
+	page.table:SetPoint("RIGHT", page, "RIGHT")
+	page.total = UI.Text(page, "", { size = "sm", medium = true })
+	page.total:SetPoint("TOPLEFT", page.table, "BOTTOMLEFT", 8, -12)
+	page.buy = UI.Button(page, "Buy all at or under market", function()
+		local line = page.next
+		if line then
+			Kit.buy({ itemId = line.id, pct = 100, upTo = line.need })
+			ns.AuctionHouseWindow.redraw()
+		end
+	end, { kind = "primary", height = 26 })
+	page.buy:SetPoint("TOPRIGHT", page.table, "BOTTOMRIGHT", -4, -8)
+	page.note = UI.Text(page, "", { size = "sm", wrap = true })
+	page.note:SetPoint("BOTTOMLEFT", 4, 4)
+	page.note:SetPoint("RIGHT", page, "RIGHT", -4, 0)
+end
+
+-- The Professions shopping list's materials (GoldForever_Professions), nil while it is not loaded.
+local function materials()
+	local shop, prof = ns.ProfessionsShopping, ns.ProfessionsClient
+	if not (shop and prof and ns.queueList) then
+		return nil
+	end
+	return shop.materials(ns.queueList(), ns.recipeOf, ns.price, prof.stock, ns.price.cut)
+end
+
+local function drawShopping(page)
+	local m = materials()
+	local items = scanItems()
+	if not m then
+		page.table:Draw({})
+		page.intro:SetText("The shopping list of Gold Forever: Professions: open a profession once this session to bring it here.")
+		page.total:SetText("")
+		page.buy:Hide()
+		page.note:SetText("")
+		return
+	end
+	page.intro:SetText("What the crafts on your shopping list (Gold Forever: Professions) still need.")
+	page.next = nil
+	local lines = {}
+	for i, l in ipairs(m.lines) do
+		if l.toBuy > 0 and not page.next then
+			page.next = l
+		end
+		if i <= SHOP_ROWS then
+			local it = items and items[l.id]
+			local cheapest = it and it.cheapest
+			local done = l.toBuy == 0
+			lines[i] = { icon = Client.itemIcon(l.id), chosen = page.next == l,
+				cells = { Kit.itemName(l.id), tostring(l.need), tostring(l.held), done and Kit.tint(Theme.color.success, "0") or tostring(l.toBuy),
+					money(cheapest), money(market(l.id)), done and Kit.tint(Theme.color.success, "have") or Kit.verdict(View.verdict(cheapest, market(l.id))) } }
+		end
+	end
+	page.table:Draw(lines)
+	page.total:SetText(#m.lines == 0 and Kit.faint("Nothing on the shopping list.") or ("To buy: " .. money(m.total) .. (m.unpriced > 0 and Kit.faint(string.format("  (%d without a price)", m.unpriced)) or "")))
+	page.buy:SetShown(page.next ~= nil)
+	if page.next then
+		local chosen = ns.ah.shopChosen
+		local armed = chosen and chosen.itemId == page.next.id and chosen.pct == 100
+		page.buy:SetLabel((armed and "Buy " or "Find ") .. ns.itemName(page.next.id) .. " at or under market")
+		page.buy:SetWidth((page.buy.label:GetStringWidth() or 200) + 32)
+	end
+	page.note:SetText(Kit.note("shop"))
+end
+
+-- Deals -----------------------------------------------------------------------------------------------
+
+local DEAL_ROWS = 16
+
+local function buildDeals(page)
+	page.intro = UI.Text(page, "", { size = "xs", tone = "muted" })
+	page.intro:SetPoint("TOPLEFT", 4, -4)
+	page.table = Kit.Table(page, { { title = "Item" }, { title = "Price", width = 96, align = "RIGHT" }, { title = "Units", width = 56, align = "RIGHT" },
+		{ title = "Vendor pays", width = 96, align = "RIGHT" }, { title = "Market", width = 96, align = "RIGHT" }, { title = "Why", width = 110, align = "RIGHT", size = "xs" },
+		{ title = "Gain a unit", width = 96, align = "RIGHT" } }, DEAL_ROWS, 26)
+	page.table:SetPoint("TOPLEFT", 0, -24)
+	page.table:SetPoint("RIGHT", page, "RIGHT")
+end
+
+local function drawDeals(page)
+	local items, scan = scanItems()
+	local deals = View.deals(items, ns.price.vendor, market, scan)
+	local lines = {}
+	for i = 1, math.min(DEAL_ROWS, #deals) do
+		local x = deals[i]
+		local reason = x.kind == "vendor" and Kit.tint(Theme.color.success, "under vendor")
+			or Kit.tint(Theme.color.gold, string.format("%d%% of market", math.floor(100 * x.unit / x.market + 0.5)))
+		lines[i] = { icon = Client.itemIcon(x.id), cells = { Kit.itemName(x.id), money(x.unit), tostring(x.units), money(x.vendor), money(x.market), reason,
+			Kit.tint(Theme.color.success, "+") .. money(x.gain) },
+			onClick = function()
+				state.chosen, state.query = x.id, ""
+				ns.AuctionHouseWindow.open("browse")
+			end }
+	end
+	page.table:Draw(lines)
+	page.intro:SetText(scan and string.format("From your scan %s: %d listed under what a vendor pays, or at 60%% of market value or less. A click shows it in Browse.",
+		ns.Views.ago(scan.t, ns.now()), #deals) or Kit.tint(Theme.color.warning, "Scan the auction house: Deals reads your latest scan."))
+end
+
+-- The window ------------------------------------------------------------------------------------------
+
+local BUILD = { browse = buildBrowse, sell = buildSell, auctions = buildAuctions, shopping = buildShopping, deals = buildDeals }
+local DRAW = { browse = drawBrowse, sell = drawSell, auctions = drawAuctions, shopping = drawShopping, deals = drawDeals }
+
+-- The named button Space clicks on Sell (SetOverrideBindingClick takes a global name): a key press is a
+-- hardware event, as a click is, so it may post.
+local key = CreateFrame("Button", "GoldForeverAuctionHousePost", UIParent)
+key:Hide()
+key:SetScript("OnClick", function()
+	if settings().tab == "sell" then
+		ns.safely("auction house post", Kit.post, nil)
+		ns.AuctionHouseWindow.redraw()
+	end
+end)
+
+-- Space posts while Sell shows; elsewhere it jumps. In combat, bindings change once the fight ends.
+local function bindSpace(f)
+	if not SetOverrideBindingClick then
+		return
+	end
+	if ns.inCombat() then
+		ns.afterCombat("auction house window", function()
+			bindSpace(f)
+		end)
+		return
+	end
+	local want = f:IsShown() and settings().tab == "sell"
+	if want and not f.spaceBound then
+		SetOverrideBindingClick(f, true, "SPACE", "GoldForeverAuctionHousePost")
+	elseif not want and f.spaceBound then
+		ClearOverrideBindings(f)
+	end
+	f.spaceBound = want
+end
+
+local function build()
+	local f = UI.Dialog({ window = true, width = W, height = H, name = "GoldForeverAuctionHouseWindow", strata = "HIGH", movable = true,
+		store = Kit.place, at = { "CENTER", 0, 30 }, icon = "gavel", title = "Auction House", titleTone = "accent", close = function()
+			Client.close()
+		end })
+	f:Hide()
+	buildHeader(f)
+	f.pages = {}
+	for _, p in ipairs(PAGES) do
+		local page = CreateFrame("Frame", nil, f)
+		page:SetPoint("TOPLEFT", PAD + NAV + 14, -TOP)
+		page:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+		page:Hide()
+		BUILD[p.key](page)
+		f.pages[p.key] = page
+	end
+	f:HookScript("OnShow", bindSpace)
+	f:HookScript("OnHide", bindSpace)
+	return f
+end
+
+local windows = UI.perLook(build, function(f)
+	f:Restore()
+end)
+
+local function drawNav(f, tab)
+	local counts = {}
+	local items, scan = scanItems()
+	counts.deals = items and #View.deals(items, ns.price.vendor, market, scan) or nil
+	local owned = ns.AuctionPanel and ns.AuctionPanel.owned and ns.AuctionPanel.owned()
+	counts.auctions = owned and #owned > 0 and #owned or nil
+	local rows = ns.AuctionPanel and ns.AuctionPanel.state and ns.AuctionPanel.state()
+	counts.sell = rows and #rows > 0 and #rows or nil
+	for _, b in ipairs(f.nav) do
+		local on = b.key == tab
+		b.on:SetShown(on)
+		b.edge:SetShown(on)
+		b.icon:SetTone(on and "accent" or "muted")
+		b.count:SetText(counts[b.key] and tostring(counts[b.key]) or "")
+	end
+	f.navHint:SetText("Gold Forever's auction panel and Blizzard's window are a click away: Blizzard window, top right.")
+end
+
+-- Draws the window; reread: the bags read again for Sell.
+local function draw(reread)
+	local f = windows.frame
+	if not f or not f:IsShown() then
+		return
+	end
+	local tab = settings().tab
+	if not DRAW[tab] then
+		tab = "browse"
+	end
+	Kit.mark(f, "Interface\\Icons\\INV_Misc_Coin_02", "gavel")
+	drawHeader(f)
+	drawNav(f, tab)
+	for key, page in pairs(f.pages) do
+		page:SetShown(key == tab)
+	end
+	DRAW[tab](f.pages[tab], reread)
+	bindSpace(f)
+end
+
+local function redraw()
+	ns.safely("auction house window", draw, false)
+end
+
+local function refresh()
+	ns.safely("auction house window", draw, true)
+end
+
+local ticker
+
+local function show()
+	local f = windows:get()
+	f:Restore()
+	f:Show()
+	refresh()
+	-- The scan's bar and the live answers, once a second while the window shows.
+	if not ticker then
+		ticker = C_Timer.NewTicker(1, function()
+			if windows.frame and windows.frame:IsShown() then
+				redraw()
+			end
+		end)
+	end
+end
+
+local function hide()
+	if windows.frame then
+		windows.frame:Hide()
+	end
+	if ticker and ticker.Cancel then
+		ticker:Cancel()
+	end
+	ticker = nil
+end
+
+-- A page chosen; My auctions reads the auctions at its first opening this visit.
+local function open(tab)
+	settings().tab = tab
+	state.offset = 0
+	if tab == "auctions" and not state.checked then
+		state.checked = true
+		Kit.checkOwned()
+	end
+	refresh()
+end
+
+windows:onLook("auction house window", refresh)
+
+ns.AuctionHouseWindow = {
+	show = show,
+	hide = hide,
+	refresh = refresh,
+	redraw = redraw,
+	open = open,
+	shown = function()
+		return windows.frame ~= nil and windows.frame:IsShown()
+	end,
+	frame = function()
+		return windows.frame
+	end,
+	-- A new visit: My auctions reads them again at its first opening.
+	visit = function()
+		state.checked = nil
+	end,
+	-- For the preview: an item chosen in Browse.
+	choose = function(id)
+		state.chosen = id
+		redraw()
+	end,
+}

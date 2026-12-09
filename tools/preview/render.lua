@@ -262,6 +262,8 @@ local function ref(st)
 	return st and (st.name or (st.screen and "UIParent") or ("#" .. st.n))
 end
 
+local lineRegion
+
 -- What a widget was given, and where it lands (rect, nil where it is not placed).
 local function record(W, st)
 	local frame = owner(st)
@@ -299,6 +301,32 @@ local function record(W, st)
 	return r
 end
 
+-- A line's ends on the screen: a point of its parent's rectangle and an offset, y up.
+local POINT_X = { LEFT = 0, TOPLEFT = 0, BOTTOMLEFT = 0, CENTER = 0.5, TOP = 0.5, BOTTOM = 0.5, RIGHT = 1, TOPRIGHT = 1, BOTTOMRIGHT = 1 }
+local POINT_Y = { TOP = 0, TOPLEFT = 0, TOPRIGHT = 0, CENTER = 0.5, LEFT = 0.5, RIGHT = 0.5, BOTTOM = 1, BOTTOMLEFT = 1, BOTTOMRIGHT = 1 }
+local function lineEnd(pr, e)
+	return pr.left + (pr.right - pr.left) * (POINT_X[e.point] or 0) + e.x, pr.top + (pr.bottom - pr.top) * (POINT_Y[e.point] or 0) - e.y
+end
+
+-- A shown line (the client's Line, a sparkline's segment) as a region, its rectangle the ends' box.
+lineRegion = function(W, st)
+	local parent = st.parent
+	if not (st.lineStart and st.lineEnd and W.visible(st) and parent and W.visible(parent)) then
+		return nil
+	end
+	local pr = W.rect(parent)
+	if not pr or alphaOf(st) <= 0.001 then
+		return nil
+	end
+	local x1, y1 = lineEnd(pr, st.lineStart)
+	local x2, y2 = lineEnd(pr, st.lineEnd)
+	local r = record(W, st)
+	r.rect = { left = round(math.min(x1, x2)), top = round(math.min(y1, y2)), width = round(math.abs(x2 - x1)), height = round(math.abs(y2 - y1)) }
+	r.line = { x1 = round(x1), y1 = round(y1), x2 = round(x2), y2 = round(y2), thickness = st.thickness or 1 }
+	r.color, r.vertex = st.colorTexture, st.vertex
+	return r
+end
+
 -- The drawing: `frames`, every widget of the windows shown (the frame tree, shown or not), and `regions`,
 -- what is drawn, back to front, each clipped by the scroll frames around it.
 function R.collect(G, name, title)
@@ -308,6 +336,14 @@ function R.collect(G, name, title)
 	local hidden = { [G.host and G.host:GetAlpha() == 0 and W.state[G.host] or false] = true }
 	for _, st in ipairs(W.all) do
 		local frame = owner(st)
+		if st.kind == "Line" then
+			local r = lineRegion(W, st)
+			if r then
+				local top = W.state[windowOf(st).widget]
+				r.window, r.raised = ref(top), top.raised or 0
+				regions[#regions + 1] = r
+			end
+		end
 		local drawable = st.kind == "Texture" or st.kind == "FontString" or st.kind == "EditBox" or st.backdrop
 		local rect = drawable and W.visible(st) and frame and W.visible(frame) and W.rect(st)
 		local alpha = rect and alphaOf(st) or 0
@@ -497,6 +533,14 @@ local function textureHtml(r, ox, oy)
 	return '<div class="t approx" title="' .. esc(tostring(r.texture)) .. '" style="' .. style .. "background:" .. css(vertex, 0.5) .. '"></div>'
 end
 
+-- A line: a bar its thickness high, from its start, turned to its end.
+local function lineHtml(r, ox, oy)
+	local l, c = r.line, r.color or { 1, 1, 1, 1 }
+	local dx, dy = l.x2 - l.x1, l.y2 - l.y1
+	return string.format('<div class="t" style="left:%.2fpx;top:%.2fpx;width:%.2fpx;height:%.2fpx;transform-origin:0 50%%;transform:rotate(%.4frad);background:%s;opacity:%.3f"></div>',
+		l.x1 - ox, l.y1 - oy - l.thickness / 2, math.sqrt(dx * dx + dy * dy), l.thickness, math.atan2(dy, dx), css(c), r.alpha)
+end
+
 local JUSTIFY = { LEFT = "flex-start", CENTER = "center", RIGHT = "flex-end", TOP = "flex-start", MIDDLE = "center", BOTTOM = "flex-end" }
 local function textHtml(r, ox, oy)
 	local size = r.font and r.font.size or 12
@@ -581,7 +625,9 @@ function R.html(d)
 		if r.backdrop then
 			body[#body + 1] = backdropHtml(r, ox, oy)
 		end
-		if r.kind == "Texture" then
+		if r.kind == "Line" then
+			body[#body + 1] = lineHtml(r, ox, oy)
+		elseif r.kind == "Texture" then
 			body[#body + 1] = textureHtml(r, ox, oy)
 		elseif r.kind == "FontString" or r.kind == "EditBox" then
 			body[#body + 1] = textHtml(r, ox, oy)

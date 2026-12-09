@@ -678,6 +678,24 @@ end
 function methods:GetAtlas()
 	return stateOf(self).atlas
 end
+-- A line's ends, each a point of its parent and an offset (y up, as the client has it), and its thickness.
+function methods:SetStartPoint(point, a, b, c)
+	local x, y = a, b
+	if type(a) == "table" then
+		x, y = b, c
+	end
+	stateOf(self).lineStart = { point = point, x = x or 0, y = y or 0 }
+end
+function methods:SetEndPoint(point, a, b, c)
+	local x, y = a, b
+	if type(a) == "table" then
+		x, y = b, c
+	end
+	stateOf(self).lineEnd = { point = point, x = x or 0, y = y or 0 }
+end
+function methods:SetThickness(t)
+	stateOf(self).thickness = t
+end
 function methods:SetColorTexture(r, g, b, a)
 	local st = stateOf(self)
 	st.file, st.atlas, st.colorTexture = nil, nil, { r, g, b, a or 1 }

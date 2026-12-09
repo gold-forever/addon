@@ -1,7 +1,8 @@
 # The addon's windows outside the game
 
-The preview runs the addon's real Lua (the core, and GoldForever_Professions loaded on demand as the client
-loads it) on a stand-in WoW: Forever client, plays a scenario, and writes what the addon drew:
+The preview runs the addon's real Lua (the core, and GoldForever_Professions, GoldForever_Auctions and
+GoldForever_AuctionHouse loaded on demand as the client loads them) on a stand-in WoW: Forever client, plays a
+scenario, and writes what the addon drew:
 
 ```sh
 luajit tools/preview/preview.lua              # every scenario
@@ -53,9 +54,16 @@ automating the game is against Blizzard's terms.
 | `batchOne` | Create of 1, half cast: the batch bar of one segment, "0 / 1 crafted" |
 | `batchForty` | Create all of 40, 12 crafted: 40 segments, their dividers kept (above 60 they drop) |
 | `enchant` | Enchanting at 225, Enchant Boots - Stamina chosen: an enchant's reagents (5 Vision Dust), Create all (2) from the bags, "-" for its sale and profit |
+| `ahBrowse` | Gold Forever: Auction House (a concept, turned on): Browse on three scans of the character's own, Black Lotus chosen with its live listings and price line |
+| `ahSell` | the same on Sell: ten bag items priced by the selling rules, with their deposits |
+| `ahAuctions` | My auctions: five auctions checked, three undercut |
+| `ahShopping` | Shopping: the materials of four crafts on the Professions shopping list |
+| `ahDeals` | Deals: the latest scan's listings under the vendor's price or at 60% of market value or less |
+| `ahScanning` | a full scan being read: its progress on the bar |
 
-Scenarios are in `scenarios.lua`: each sets the stand-in client (professions, recipes, bags and bank) and
-plays the addon's own way there (a profession opened, `/gf prof` typed, crafts queued).
+Scenarios are in `scenarios.lua`: each sets the stand-in client (professions, recipes, bags and bank; for the
+auction house, bag slots, live books and the character's auctions) and plays the addon's own way there (a
+profession opened, `/gf prof` typed, crafts queued, the auction house opened).
 
 ## Files
 
@@ -89,6 +97,8 @@ plays the addon's own way there (a profession opened, `/gf prof` typed, crafts q
 - **Not drawn.** Highlight layers and pushed textures (no mouse), tooltips. The game's own profession window
   is a flat stand-in with its profession's name, drawn only while it shows (the addon makes it see-through
   while its own window shows).
+- **Lines.** A Line (a sparkline's segment) is drawn as a bar its thickness high from its start point to its
+  end point, both read against its parent's rectangle.
 - **Plans.** The levelling plan in the path scenarios is made up in `scenarios.lua`, shaped as the companion
   writes it (steps, routes, ranks, a trainer); a recipe item the fixture lacks shows as "item <id>".
 - **Data.** Recipes' skill ranks and how an unlearned recipe is learned are not in the site's public data:

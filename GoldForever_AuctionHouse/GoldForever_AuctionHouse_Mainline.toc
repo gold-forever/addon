@@ -1,0 +1,19 @@
+# Gold Forever's auction house window (a concept), which the core loads at the auction house while it is on (Tools/AuctionState.lua).
+# Its interface and version are those of the core's TOC of the same name (tests/toc_test.lua).
+# Retail. Patch 12.1.5 is interface 120105 (warcraft.wiki.gg, "Getting the current interface number",
+# 2026-10-22); the 12.0 numbers stay for players a patch behind. After a retail patch, add the number
+# /dump select(4, GetBuildInfo()) prints, or the client calls the addon out of date.
+## Interface: 120105, 120100, 120007, 120005, 120001, 120000
+## Title: Gold Forever Auction House
+## Notes: Gold Forever's auction house window (a concept). Gold Forever loads it at the auction house while it is on.
+## Version: 0.25.2
+## IconTexture: Interface\AddOns\GoldForever\Media\Icon.tga
+## LoadOnDemand: 1
+## Dependencies: GoldForever
+
+Kernel\AuctionHouseNamespace.lua
+ReadModels\AuctionHouseView.lua
+Tools\AuctionHouseClient.lua
+Surfaces\AuctionHouseKit.lua
+Surfaces\AuctionHouseWindow.lua
+Surfaces\AuctionHouseTakeover.lua

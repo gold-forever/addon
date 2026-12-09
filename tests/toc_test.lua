@@ -2,7 +2,8 @@
 -- "## Version", and each addon's three TOCs' files, the same list in the same order, each one there. The
 -- release (addon-release.yml) checks the version against the tag. The auction house panel and the profession
 -- window are addons of their own, GoldForever_Auctions and GoldForever_Professions, which the core loads on
--- demand: their TOCs say so and mirror the core's.
+-- demand: their TOCs say so and mirror the core's. So does GoldForever_AuctionHouse, the auction house window
+-- (a concept), loaded at the auction house while it is on.
 
 local version = SOURCES["Core.lua"]:match('\nlocal VERSION = "([^"]+)"')
 eq(type(version), "string", "Core.lua has a VERSION")
@@ -24,7 +25,7 @@ end
 
 local FLAVOURS = { "", "_Mainline", "_Forever" }
 local listed = {}
-for _, addon in ipairs({ "GoldForever", "GoldForever_Auctions", "GoldForever_Professions" }) do
+for _, addon in ipairs({ "GoldForever", "GoldForever_Auctions", "GoldForever_Professions", "GoldForever_AuctionHouse" }) do
 	local first = files(TOCS[addon .. ".toc"])
 	for _, flavour in ipairs(FLAVOURS) do
 		local name = addon .. flavour .. ".toc"
@@ -43,7 +44,8 @@ for _, addon in ipairs({ "GoldForever", "GoldForever_Auctions", "GoldForever_Pro
 end
 
 -- Loaded on demand, after the core, for the same clients; the first file links each to the core's namespace.
-local FIRST = { GoldForever_Auctions = "Kernel\\Namespace.lua", GoldForever_Professions = "Kernel\\ProfessionsNamespace.lua" }
+local FIRST = { GoldForever_Auctions = "Kernel\\Namespace.lua", GoldForever_Professions = "Kernel\\ProfessionsNamespace.lua",
+	GoldForever_AuctionHouse = "Kernel\\AuctionHouseNamespace.lua" }
 for addon, first in pairs(FIRST) do
 	for _, flavour in ipairs(FLAVOURS) do
 		local name = addon .. flavour .. ".toc"
