@@ -1,7 +1,8 @@
 -- Gold Forever: Professions, the shopping list (design 018 decision 7): the crafts planned, each with its own
 -- amount (- / + / typed) and an X, and the materials they need in all, minus what the character holds, each
 -- with its cost and where it is bought. The list is the core's craft queue: the auction panel's Buy tab
--- buys what it lacks, and each craft takes one off it.
+-- buys what it lacks, and each craft takes one off it. It opens beside the profession window, where it was
+-- dragged to once moved.
 
 local _, ns = ...
 local L = ns.L
@@ -9,6 +10,7 @@ local Theme, UI = ns.Theme, ns.UI
 local Client, Kit, Shopping = ns.ProfessionsClient, ns.ProfessionsKit, ns.ProfessionsShopping
 
 local W, H = 460, 540
+local GAP = 8 -- between the profession window and the list beside it
 local CRAFTS, MATERIALS = 7, 10
 local LINE, MATERIAL = 24, 20
 local ICON, SMALL_ICON = 18, 16
@@ -79,11 +81,17 @@ local function build()
 		ns.queueClear()
 	end, { kind = "ghost", height = 24 })
 	f.clear:SetPoint("BOTTOMRIGHT", -16, 14)
+	f.next = UI.Button(f, L["+ Next path step"], function()
+		ns.ProfessionWindow.addNextStep()
+	end, { height = 24 })
+	f.next:SetPoint("RIGHT", f.clear, "LEFT", -8, 0)
 	return f
 end
 
+local place -- where it opens, below
+
 local lists = UI.perLook(build, function(f)
-	f:Restore()
+	place(f)
 end)
 
 -- A craft's name, in its quality's colour, and its icon: what it makes, as the catalogue names it.
@@ -151,6 +159,18 @@ local function refresh()
 	local list = ns.queueList()
 	drawCrafts(f, list)
 	drawMaterials(f, Shopping.materials(list, ns.recipeOf, ns.price, Client.stock, ns.price.cut))
+	f.next:SetShown(ns.ProfessionWindow.nextCrafts() ~= nil)
+end
+
+-- Where it opens: where it was dragged to, else beside the profession window's right edge while that is
+-- shown, else its first place.
+function place(f)
+	f:Restore()
+	local window = ns.ProfessionWindow.shown() and ns.ProfessionWindow.frame()
+	if window and not (Kit.settings().places.shopping or {}).point then
+		f:ClearAllPoints()
+		f:SetPoint("TOPLEFT", window, "TOPRIGHT", GAP, 0)
+	end
 end
 
 local function toggle()
@@ -160,7 +180,7 @@ local function toggle()
 		return
 	end
 	f = lists:get()
-	f:Restore()
+	place(f)
 	f:Show()
 	refresh()
 end
@@ -172,6 +192,9 @@ ns.ProfessionsShoppingList = {
 	refresh = refresh,
 	shown = function()
 		return lists.frame ~= nil and lists.frame:IsShown()
+	end,
+	frame = function()
+		return lists.frame
 	end,
 	-- For the smoke test: a material line's text.
 	material = function(i)

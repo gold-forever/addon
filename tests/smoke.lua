@@ -565,8 +565,26 @@ end
 -- (the markets, an item's figures, the lists) stand empty in front of their fields,
 -- so each field asked of them is noted; the run fails on one ReadModels/DataFormat.lua does not list.
 local pricesFile, pricesAsked = nil, {}
-local PRICES_CHILDREN = { prices = { shared = "shared", namesWanted = "namesWanted" }, shared = { lists = "entries", profiles = "entries" } }
-local function noting(t, shape)
+-- A child is a table's shape, or { each = child } for a table of them keyed by data (an index, a realm, a
+-- name, a skill line), which itself is not noted.
+local function each(child) return { each = child } end
+local PRICES_CHILDREN = {
+  prices = { shared = "shared", namesWanted = "namesWanted", plans = each(each("characterPlans")) },
+  shared = { lists = each("entry"), profiles = each("entry") },
+  characterPlans = { professions = each("professionPlan") },
+  professionPlan = { auction = "route", vendor = "route" },
+  route = { gaps = each("gap"), ranks = each("rank"), recipesToBuy = each("recipeToBuy"), trainers = each("trainer"), steps = each("step") },
+  step = { reagents = each("reagent"), buy = "purchase", buyTools = each("purchase") },
+}
+local noting
+local function notingAll(v, child)
+  if type(child) == "string" then return noting(v, child) end
+  if type(v) == "table" and not getmetatable(v) then
+    for k, x in pairs(v) do v[k] = notingAll(x, child.each) end
+  end
+  return v
+end
+function noting(t, shape)
   if type(t) ~= "table" or getmetatable(t) then return t end
   local fields = {}
   for k, v in pairs(t) do fields[k] = v end
@@ -575,10 +593,9 @@ local function noting(t, shape)
     __index = function(_, k)
       pricesAsked[shape .. "." .. tostring(k)] = true
       local v, child = fields[k], (PRICES_CHILDREN[shape] or {})[k]
-      if child == "entries" and type(v) == "table" then
-        for i, entry in ipairs(v) do v[i] = noting(entry, "entry") end
-      elseif child then
-        v = noting(v, child)
+      if child then
+        v = notingAll(v, child)
+        fields[k] = v
       end
       return v
     end,
@@ -1730,8 +1747,59 @@ do
     ns.ProfessionsShoppingList.toggle()
     local material = ns.ProfessionsShoppingList.material(1):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     assert(material:find("6x " .. ns.itemName(2589), 1, true), "its materials, 3 crafts of 2: " .. material)
+    -- The shopping list opens beside the window, not over it: its top left at the window's top right.
+    local beside = anchor(ns.ProfessionsShoppingList.frame(), "TOPLEFT")
+    assert(beside and beside[2] == PW.frame() and beside[3] == "TOPRIGHT" and beside[4] == 8 and beside[5] == 0,
+      "the shopping list beside the profession window: " .. tostring(beside and beside[3]))
     ns.queueClear()
     ns.ProfessionsShoppingList.toggle()
+    -- Where it was dragged to wins over beside the window.
+    ns.settings("professions").places.shopping.point = { "CENTER", "CENTER", 10, 20 }
+    ns.ProfessionsShoppingList.toggle()
+    local dragged = anchor(ns.ProfessionsShoppingList.frame(), "CENTER")
+    assert(dragged and dragged[4] == 10 and not anchor(ns.ProfessionsShoppingList.frame(), "TOPLEFT"), "dragged: where it was left")
+    ns.ProfessionsShoppingList.toggle()
+    ns.settings("professions").places.shopping.point = nil
+    -- No path in the data file: the strip says how to get one, and there is no Path tab.
+    local f = PW.frame()
+    local function plainText(t) return (t:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
+    assert(f.strip:IsShown() and plainText(f.strip.text):find("companion", 1, true), "no path: how to get one: " .. plainText(f.strip.text))
+    assert(not f.tabs.buttons[4]:IsShown(), "no path: no Path tab")
+    -- The levelling path (gf#435): this character's own from the companion's file, placed at 75, between
+    -- its plan's 70 and 110; the recipe item and the tool first, then what is left of the step.
+    local realm = ns.retail and GetRealmName() or ""
+    local step = function(from, to, crafts, extra)
+      local x = { from = from, to = to, recipeId = 2963, itemId = 2996, crafts = crafts, buyCrafts = crafts + 10, reagents = { { itemId = 2589, count = 2 } }, cost = crafts * 10, back = crafts * 5, sold = "none" }
+      for k, v in pairs(extra or {}) do x[k] = v end
+      return x
+    end
+    GoldForever_Prices = { v = 1, at = now, markets = {}, plans = { [realm] = { Testchar = { market = "m", professions = { [197] = { skill = 60, computedAt = now,
+      auction = { to = 300, cost = 1, back = 1, crafts = 1, training = 0, ranks = { { rank = "Expert", at = 150, cost = 5000, level = 10 } },
+        recipesToBuy = { { recipeId = 2963, at = 70, itemId = 2996, price = 10, vendor = true } }, trainers = { { npcId = 1, map = 1411, x = 50.1, y = 40.2 } },
+        steps = { step(60, 70, 10), step(70, 110, 40, { buyTools = { { itemId = 6256, price = 1, vendor = true } } }) } },
+      vendor = { to = 110, cost = 1, back = 1, crafts = 1, training = 0, unpricedSteps = 1, gaps = { { from = 110, to = 300 } }, steps = { step(60, 110, 50, { cost = false }) } },
+    } } } } } }
+    PW.refresh()
+    local strip = plainText(f.strip.text)
+    assert(strip:find("35x Bolt of Linen", 1, true) and strip:find("70-110", 1, true), "the strip: the step's crafts left at 75: " .. strip)
+    assert(strip:find(ns.itemName(6256), 1, true), "the tool to buy first: " .. strip)
+    assert(f.tabs.buttons[4]:IsShown() and f.bar.target:IsShown(), "a path: the Path tab, and the next stop on the bar")
+    assert(PW.lines()[1].recipe == nil and PW.lines()[2].recipe.id == 2963, "the current step's recipe pinned on top")
+    f.strip.add:GetScript("OnClick")(f.strip.add)
+    local added = ns.queueList()[1]
+    assert(added and added.recipe == 2963 and added.count == 44, "+ Next path step: the crafts left to buy for: " .. tostring(added and added.count))
+    ns.queueClear()
+    f.strip.path:GetScript("OnClick")(f.strip.path)
+    local kinds = {}
+    for _, line in ipairs(PW.lines()) do kinds[#kinds + 1] = line.path and (line.path.step and line.path.state or line.path.rank and "rank") or "?" end
+    assert(table.concat(kinds, " ") == "done current rank", "the Path tab: done, current, the rank: " .. table.concat(kinds, " "))
+    -- The vendor route: one step, unpriced; the skill past it says where it ends.
+    ns.settings("professions").route = "vendor"
+    PW.refresh()
+    assert(plainText(f.strip.text):find("60-110", 1, true), "the vendor route's step: " .. plainText(f.strip.text))
+    ns.settings("professions").route, ns.settings("professions").tab = "auction", "learned"
+    GoldForever_Prices = nil
+    PW.refresh()
     -- The overview of every profession, /gf prof.
     ns.commands.prof()
     assert(ns.ProfessionsOverview.shown(), "/gf prof opens the overview")

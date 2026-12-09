@@ -100,6 +100,18 @@ function Client.source(id)
 	return type(text) == "string" and text ~= "" and text or nil
 end
 
+-- A recipe's name as the client gives it (the path's data carries IDs only); nil where it gives none.
+function Client.recipeName(id)
+	local r = has("GetRecipeInfo") and has("GetRecipeInfo")(id)
+	return type(r) == "table" and type(r.name) == "string" and r.name ~= "" and r.name or nil
+end
+
+-- A map's name as the client gives it (a trainer's place), nil where it gives none.
+function Client.mapName(id)
+	local info = id and type(C_Map) == "table" and type(C_Map.GetMapInfo) == "function" and C_Map.GetMapInfo(id)
+	return type(info) == "table" and type(info.name) == "string" and info.name or nil
+end
+
 -- What the character holds of an item: in its bags, and in its bank as the client last saw it.
 function Client.held(id)
 	local count = C_Item and C_Item.GetItemCount or GetItemCount

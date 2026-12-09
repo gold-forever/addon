@@ -27,11 +27,16 @@ automating the game is against Blizzard's terms.
 | Name | What it shows |
 | --- | --- |
 | `overview` | `/gf prof` with Alchemy (300, maxed), Tailoring (150, at its rank's cap) and Enchanting (112), each opened once first |
-| `levelling` | Alchemy at 77 in Levelling: orange, yellow, green and grey recipes, Elixir of Minor Fortitude chosen |
+| `levelling` | Alchemy at 77 in Levelling with no data file plans: orange, yellow, green and grey recipes, Elixir of Minor Fortitude chosen, the strip saying the companion brings the path |
+| `path` | Alchemy at 77 with its own plan (worked out at 65), AH route: the path strip, the bar's stops, the current step pinned |
+| `pathVendor` | the same on the vendor route |
+| `pathTab` | Alchemy at 112 on the Path tab: the steps below the skill dimmed, the current one gold, the ranks between |
+| `pathTrain` | Alchemy at its cap 150: train Expert first, then the step whose recipe is not yet learned |
+| `noPlan` | Alchemy at 77, plans in the file but none for this character |
 | `crafting` | Alchemy at 300 in Crafting, by profit, Elixir of the Mongoose chosen |
 | `unlearned` | Alchemy at 150 on the Unlearned tab, with how a recipe is learned |
 | `shopping` | five crafts queued (6, 4, 3, 10, 2) and the shopping list, dragged beside the window |
-| `overlap` | the same, the shopping list where it first opens (over the profession window) |
+| `overlap` | the same, the shopping list where it first opens: beside the profession window |
 
 Scenarios are in `scenarios.lua`: each sets the stand-in client (professions, recipes, bags and bank) and
 plays the addon's own way there (a profession opened, `/gf prof` typed, crafts queued).
@@ -66,6 +71,8 @@ plays the addon's own way there (a profession opened, `/gf prof` typed, crafts q
 - **Fonts.** The addon's own (Roboto, Exo 2) are embedded; the client's Friz Quadrata is drawn in a serif.
 - **Not drawn.** Highlight layers and pushed textures (no mouse), the game's own profession window (the addon
   puts it out of sight), tooltips.
+- **Plans.** The levelling plan in the path scenarios is made up in `scenarios.lua`, shaped as the companion
+  writes it (steps, routes, ranks, a trainer); a recipe item the fixture lacks shows as "item <id>".
 - **Data.** Recipes' skill ranks and how an unlearned recipe is learned are not in the site's public data:
   `scenarios.lua` assumes the ranks (Classic's, approximately: yellow 15 points on, green 30, grey 45) and
   writes the trainer and vendor lines. Profession icons' file IDs are the client's for Alchemy, Tailoring and

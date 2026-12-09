@@ -63,6 +63,40 @@ local function stock(G)
 	G.bank = { [765] = 20, [2450] = 4, [3372] = 5 }
 end
 
+-- The companion's levelling plan for this character's Alchemy (DataFormat.lua's plans), worked out at 65:
+-- the client is Forever, so its realm is "". Steps, costs and the recipe items are made up but shaped as
+-- the server writes them; the names are the client's.
+local function step(from, to, recipe, item, crafts, extra)
+	local s = { from = from, to = to, recipeId = recipe, itemId = item, crafts = crafts, buyCrafts = math.ceil(crafts * 1.15),
+		reagents = {}, cost = crafts * 900, back = crafts * 700, sold = "week" }
+	for k, v in pairs(extra or {}) do s[k] = v end
+	return s
+end
+
+local function plan(G, ns, name)
+	local route = function(steps, cost, back)
+		return { to = 300, cost = cost, back = back, crafts = 0, training = 55000,
+			ranks = { { rank = "Expert", at = 150, cost = 5000, level = 10 }, { rank = "Artisan", at = 225, cost = 50000, level = 35 } },
+			trainers = { { npcId = 1386, map = 1453, x = 46.4, y = 79.5 } }, steps = steps }
+	end
+	GoldForever_Prices.plans = { [""] = { [name or ns.me().name] = { market = "forever-EU-normal-alliance", professions = { [171] = { skill = 65, computedAt = GetServerTime() - 600,
+		auction = route({
+			step(65, 80, 2334, 2458, 18),
+			step(80, 100, 7836, 6370, 22, { learn = true, trainingCost = 500 }),
+			step(100, 130, 8240, 6662, 34, { buy = { itemId = 6663, price = 2400 } }),
+			step(130, 150, 3177, 3389, 24),
+			step(150, 185, 6624, 5634, 40, { buy = { itemId = 5642, price = 1800, vendor = true } }),
+			step(185, 225, 3451, 3826, 45),
+			step(225, 300, 11449, 8949, 90),
+		}, 310000, 352000),
+		vendor = route({
+			step(65, 110, 2334, 2458, 52, { back = 52 * 25 }),
+			step(110, 150, 1244646, 247240, 46, { back = 46 * 60 }),
+			step(150, 300, 6624, 5634, 170, { buy = { itemId = 5642, price = 1800, vendor = true }, back = 170 * 150 }),
+		}, 290000, 41000),
+	} } } } }
+end
+
 local S = {}
 
 S.overview = {
@@ -90,6 +124,42 @@ S.levelling = {
 		ns.settings("professions", {}).mode = "level"
 		G.openProfession(alch)
 		ns.ProfessionWindow.choose(2334)
+	end,
+}
+
+-- Levelling with the character's own path, on each route (the AH / vendor switch).
+local function levellingPath(route, tab, skill, unlearned, cap)
+	return function(G, ns)
+		stock(G)
+		plan(G, ns)
+		local alch = alchemy(skill or 77, unlearned, { [2334] = 4, [1251736] = 2, [3230] = 2 })
+		alch.max = cap or alch.max
+		professions(G, { alch })
+		ns.settings("professions", {}).mode = "level"
+		ns.settings("professions", {}).route = route
+		ns.settings("professions", {}).tab = tab or "learned"
+		G.openProfession(alch)
+	end
+end
+
+S.path = { title = "Alchemy at 77 with its path, AH route", play = levellingPath("auction") }
+S.pathVendor = { title = "Alchemy at 77 with its path, vendor route", play = levellingPath("vendor") }
+-- At 112, past the plan's skill (65): the steps below it done and dimmed, the current one part way through.
+S.pathTab = { title = "Alchemy at 112, the Path tab", play = levellingPath("auction", "path", 112) }
+
+-- At 150, Expert's cap, the next step's recipe not learned: train Expert and buy the recipe first.
+S.pathTrain = { title = "Alchemy at its cap 150: train, buy the recipe, then the step", play = levellingPath("auction", "learned", 150, { [6624] = true }, 150) }
+
+-- Plans in the file, none for this character: the strip says the companion brings it.
+S.noPlan = {
+	title = "Alchemy at 77, no plan for this character",
+	play = function(G, ns)
+		stock(G)
+		plan(G, ns, "Someone")
+		local alch = alchemy(77)
+		professions(G, { alch })
+		ns.settings("professions", {}).mode = "level"
+		G.openProfession(alch)
 	end,
 }
 
@@ -140,9 +210,9 @@ end
 
 S.shopping = { title = "Shopping list, several crafts queued", play = shopping(true) }
 
--- Not one of the five asked for: the shopping list where it first opens, over the profession window.
+-- The shopping list where it first opens: beside the profession window.
 S.overlap = { title = "Shopping list where it first opens", play = shopping(false) }
 
-S.ORDER = { "overview", "levelling", "crafting", "unlearned", "shopping", "overlap" }
+S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "crafting", "unlearned", "shopping", "overlap" }
 
 return S

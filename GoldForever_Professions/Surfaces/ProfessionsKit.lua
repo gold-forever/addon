@@ -5,7 +5,7 @@
 local _, ns = ...
 local L = ns.L
 local Theme, UI = ns.Theme, ns.UI
-local View, Client = ns.ProfessionsView, ns.ProfessionsClient
+local View, Client, Path = ns.ProfessionsView, ns.ProfessionsClient, ns.ProfessionsPath
 
 local Kit = {}
 ns.ProfessionsKit = Kit
@@ -86,10 +86,30 @@ function Kit.recipes(skill, route)
 	return out
 end
 
--- The levelling path's recipe IDs in order, for the open profession. Phase 2 brings the path to the addon
--- (design 018, Open): until then there is none, and the list pins nothing.
-function Kit.path()
-	return nil
+-- This character's levelling path for the open profession on `route` (ProfessionsPath), from the
+-- companion's data file: a Forever character's realm is "", a retail one's its own. Nil and why without one:
+-- "absent" (no plans in the file), "none" (none for this profession or route).
+function Kit.route(prof, route)
+	local me = ns.me()
+	if not (me and prof) then
+		return nil, "absent"
+	end
+	local plan, why = Path.find(_G[ns.DataFormat.GLOBAL], ns.retail and me.realm or "", me.name, prof.line)
+	local r = plan and Path.route(plan, route)
+	if not r then
+		return nil, why or "none"
+	end
+	return r
+end
+
+-- A path step's name: the recipe's as the client lists it, else what it makes, else the client's recipe name.
+function Kit.stepName(recipeId, itemId, recipes)
+	for _, r in ipairs(recipes or {}) do
+		if r.id == recipeId then
+			return r.name
+		end
+	end
+	return itemId and ns.itemName(itemId) or Client.recipeName(recipeId) or string.format(L["recipe %d"], recipeId)
 end
 
 -- An item, recipe or profession icon, `size` pixels inside a 1-pixel rim, its edge trimmed as the game's
@@ -153,6 +173,10 @@ function Kit.Bar(parent, height)
 	local f = UI.Bar(parent, 1, {}, height or 18)
 	f.cap = UI.solid(f, "OVERLAY", Theme.color.danger)
 	f.cap:SetWidth(2)
+	-- The levelling path: its next stop as a gold band past the fill, each step's end a gold mark.
+	f.target = UI.solid(f, "ARTWORK", Theme.color.gold, 0.35)
+	f.target:Hide()
+	f.stops = {}
 	f.left = UI.Text(f, "", { size = "xs", medium = true, outline = true })
 	f.left:SetPoint("LEFT", 6, 0)
 	f.right = UI.Text(f, "", { size = "xs", outline = true, align = "RIGHT" })
@@ -163,9 +187,39 @@ function Kit.Bar(parent, height)
 		self.left:SetText(left or "")
 		self.right:SetText(right or "")
 	end
-	function f:Skill(model, left, right)
-		self.last = { "Skill", model, left, right }
+	-- The path's marks (ProfessionsPath.marks) at their skill: the band from the skill to the next stop, a
+	-- mark at each step's end still ahead.
+	local function path(self, model, marks)
+		local width = self:GetWidth() or 0
+		local x = function(skill)
+			return width * math.min(skill, model.max) / model.max
+		end
+		local target = marks and marks.target
+		self.target:SetShown(target ~= nil and target > model.value)
+		if target and target > model.value then
+			self.target:ClearAllPoints()
+			self.target:SetPoint("TOPLEFT", x(model.value), 0)
+			self.target:SetPoint("BOTTOMLEFT", x(model.value), 0)
+			self.target:SetWidth(math.max(1, x(target) - x(model.value)))
+		end
+		local stops = marks and marks.stops or {}
+		for i = 1, math.max(#self.stops, #stops) do
+			local t = self.stops[i] or UI.solid(self, "OVERLAY", Theme.color.gold)
+			self.stops[i] = t
+			local at = stops[i]
+			t:SetShown(at ~= nil and at > model.value and at < model.max)
+			if at then
+				t:SetWidth(2)
+				t:ClearAllPoints()
+				t:SetPoint("TOPLEFT", x(at) - 1, 0)
+				t:SetPoint("BOTTOMLEFT", x(at) - 1, 0)
+			end
+		end
+	end
+	function f:Skill(model, left, right, marks)
+		self.last = { "Skill", model, left, right, marks }
 		place(self, model, left, right)
+		path(self, model, marks)
 		local width = self:GetWidth() or 0
 		self.cap:SetShown(model.cap ~= nil)
 		if model.cap then
@@ -180,6 +234,7 @@ function Kit.Bar(parent, height)
 	function f:Batch(model, left, right)
 		self.last = { "Batch", model, left, right }
 		place(self, model, left, right)
+		path(self, model, nil)
 		self.cap:Hide()
 		local width = self:GetWidth() or 0
 		for i = 1, math.max(#self.ticks, model.ticks - 1) do
@@ -196,7 +251,7 @@ function Kit.Bar(parent, height)
 	f:HookScript("OnSizeChanged", function(self)
 		local last = self.last
 		if last then
-			self[last[1]](self, last[2], last[3], last[4])
+			self[last[1]](self, last[2], last[3], last[4], last[5])
 		end
 	end)
 	return f

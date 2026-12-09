@@ -12,7 +12,15 @@ eq(D.GLOBAL, "GoldForever_Prices", "dataGlobal")
 local GO = { version = "v", at = "at", shared = "shared", lists = "lists", profiles = "profiles", id = "id",
 	edited = "edited", string = "string", characters = "characters", realm = "realm", name = "name", markets = "markets",
 	units = "units", sold = "sold", listed = "listed", volatile = "volatile", dayPrice = "dayPrice", namesWanted = "namesWanted",
-	locale = "locale", items = "items", recipes = "recipes", quests = "quests", factions = "factions", maps = "maps" }
+	locale = "locale", items = "items", recipes = "recipes", quests = "quests", factions = "factions", maps = "maps",
+	plans = "plans", market = "market", professions = "professions" }
+-- plans.go's json names of a plan, its routes, steps and their lists, as the companion writes them.
+for _, name in ipairs({ "skill", "computedAt", "scannedAt", "auction", "vendor", "to", "from", "cost", "back", "crafts",
+	"training", "unpricedSteps", "gaps", "ranks", "rank", "level", "recipesToBuy", "trainers", "npcId", "map", "x", "y",
+	"steps", "recipeId", "itemId", "buyCrafts", "reagents", "count", "perWeek", "learn", "trainingCost", "buy", "tool",
+	"buyTools", "price", "sold", "at" }) do
+	GO[name] = name
+end
 local function sorted(t, values)
 	local out = {}
 	for k, v in pairs(t) do
@@ -25,12 +33,22 @@ eq(sorted(D.field, true), sorted(GO, true), "the fields")
 
 -- Data.lua's tables, as format.go draws them, and an item's figures in their order.
 local TABLES = {
-	prices = "at characters markets namesWanted shared v",
+	prices = "at characters markets namesWanted plans shared v",
 	namesWanted = "factions items locale maps quests recipes",
 	shared = "at lists profiles",
 	entry = "edited id string",
 	character = "name realm",
 	item = "dayPrice listed sold units volatile",
+	characterPlans = "market professions",
+	professionPlan = "auction computedAt scannedAt skill vendor",
+	route = "back cost crafts gaps ranks recipesToBuy steps to trainers training unpricedSteps",
+	gap = "from to",
+	rank = "at cost level rank",
+	recipeToBuy = "at itemId price recipeId vendor",
+	trainer = "map npcId x y",
+	step = "back buy buyCrafts buyTools cost crafts from itemId learn perWeek reagents recipeId sold to tool trainingCost",
+	reagent = "count itemId",
+	purchase = "itemId price vendor",
 }
 eq(sorted(D.tables), sorted(TABLES), "the tables")
 for name, fields in pairs(TABLES) do
@@ -63,7 +81,8 @@ local function literalReads(source)
 	local n = 0
 	for line in (source .. "\n"):gmatch("([^\n]*)\n") do
 		n = n + 1
-		local code = line:gsub("%-%-.*$", "")
+		-- A text looked up in the locale (L["vendor"]) is no field read.
+		local code = line:gsub("%-%-.*$", ""):gsub('%f[%w_]L%s*%[%s*"[^"]*"%s*%]', "")
 		local hit = code:find(D.GLOBAL .. "%s*[%.:%[]")
 		for name in code:gmatch('%[%s*"([%w_]+)"%s*%]') do
 			hit = hit or FIELD[name]
@@ -87,4 +106,5 @@ eq(readers >= 4, true, "the data file's readers are found")
 eq(literalReads('local m = GoldForever_Prices.markets\nlocal s = file["shared"]\nlocal t = x["title"]'), "line 1, line 2",
 	"the global indexed, a field by its quoted name, and not another quoted key")
 eq(literalReads("local m = data[F.markets] -- data.markets"), "", "DataFormat's names, and a comment")
+eq(literalReads('local t = L["vendor"]\nlocal v = step["vendor"]'), "line 2", "a locale text is no read, a field by its quoted name is")
 return checks()

@@ -11,6 +11,7 @@
 Kernel\ProfessionsNamespace.lua
 ReadModels\ProfessionsView.lua
 ReadModels\ProfessionsShopping.lua
+ReadModels\ProfessionsPath.lua
 Tools\ProfessionsClient.lua
 Surfaces\ProfessionsKit.lua
 Surfaces\ProfessionWindow.lua

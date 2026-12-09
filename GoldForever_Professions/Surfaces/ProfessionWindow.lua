@@ -3,17 +3,21 @@
 -- Learned / Unlearned / All tabs, the recipes each with its profit, and the chosen recipe's details: its
 -- colour and odds of a point, its reagents (held, in the bags, in the bank, and their cost and source),
 -- what it costs, brings back and earns by route (the AH / vendor switch), an amount, Create and Create all.
+-- While levelling, the character's own path (gf#435): a strip under the bar with the next step and what
+-- comes first, the path's marks on the bar, the current step's recipe pinned and marked, a Path tab.
 
 local _, ns = ...
 local L = ns.L
 local Theme, UI = ns.Theme, ns.UI
-local View, Client, Kit, Shopping = ns.ProfessionsView, ns.ProfessionsClient, ns.ProfessionsKit, ns.ProfessionsShopping
+local View, Client, Kit, Shopping, Path = ns.ProfessionsView, ns.ProfessionsClient, ns.ProfessionsKit, ns.ProfessionsShopping, ns.ProfessionsPath
+local F = ns.DataFormat.field
 
-local W, H = 860, 580
+local W, H = 860, 608
 local LIST_W, ROW, ROWS = 330, 22, 16
 local ICON, BIG_ICON = 18, 40
 local REAGENTS, REAGENT_ROW = 8, 22
-local TOP_OF_COLUMNS = 140
+local TOP_OF_COLUMNS = 168
+local STRIP = 28
 local HEAD_ROW = 16
 
 local state = {
@@ -22,6 +26,8 @@ local state = {
 	offset = 0, -- the first line the list shows
 	query = "",
 	amount = 1,
+	-- route: the path on the chosen route while levelling, nil without one (why: "absent" or "none");
+	-- placed: it at the character's skill (ProfessionsPath.place)
 }
 
 local GROUP = {
@@ -82,6 +88,11 @@ local function listRow(parent, i, onClick)
 	b.edge:SetPoint("TOPLEFT")
 	b.edge:SetPoint("BOTTOMLEFT")
 	b.edge:SetWidth(2)
+	-- The path's current step: a gold bar along the left edge.
+	b.path = UI.solid(b, "BORDER", Theme.color.gold)
+	b.path:SetPoint("TOPLEFT")
+	b.path:SetPoint("BOTTOMLEFT")
+	b.path:SetWidth(3)
 	b.group = UI.solid(b, "BACKGROUND", Theme.color.surface)
 	b.group:SetAllPoints()
 	b.rule = UI.solid(b, "BORDER", Theme.color.border)
@@ -97,8 +108,8 @@ local function listRow(parent, i, onClick)
 	b.right:SetPoint("RIGHT", -6, 0)
 	b.right:SetWidth(96)
 	b:SetScript("OnClick", function(self)
-		if self.recipe then
-			onClick(self.recipe)
+		if self.recipe or self.step then
+			onClick(self.recipe, self.step)
 		end
 	end)
 	return b
@@ -145,12 +156,41 @@ local function build()
 	f.note:SetPoint("TOPLEFT", f.bar, "BOTTOMLEFT", 0, -8)
 	f.note:SetPoint("RIGHT", f, "RIGHT", -14, 0)
 
+	-- The path strip, in the note's place while levelling: what to do next, Show, + Next path step, Path.
+	local strip = UI.Panel(f, { color = Theme.color.accentSoft, borderColor = Theme.color.border })
+	strip:SetPoint("TOPLEFT", f.bar, "BOTTOMLEFT", 0, -6)
+	strip:SetPoint("RIGHT", f, "RIGHT", -14, 0)
+	strip:SetHeight(STRIP)
+	f.strip = strip
+	strip.path = UI.Button(strip, L["Path"], function()
+		settings().tab = "path"
+		state.offset = 0
+		ns.ProfessionWindow.redraw()
+	end, { kind = "ghost", width = 120, height = 22 })
+	strip.path:SetPoint("RIGHT", -4, 0)
+	strip.add = UI.Button(strip, L["+ Next path step"], function()
+		ns.ProfessionWindow.addNextStep()
+	end, { height = 22 })
+	strip.add:SetPoint("RIGHT", strip.path, "LEFT", -6, 0)
+	strip.show = UI.Button(strip, L["Show"], function()
+		local step = state.placed and state.placed.step
+		if step then
+			state.chosen, state.amount, state.offset = step[F.recipeId], 1, 0
+			ns.ProfessionWindow.redraw()
+		end
+	end, { kind = "ghost", height = 22 })
+	strip.show:SetPoint("RIGHT", strip.add, "LEFT", -6, 0)
+	strip.text = UI.Text(strip, "", { size = "xs" })
+	strip.text:SetPoint("LEFT", 8, 0)
+	strip.text:SetPoint("RIGHT", strip.show, "LEFT", -8, 0)
+
 	-- The list, on a sunken panel: tabs, search, the recipes in groups; the wheel scrolls it.
 	local list = UI.Panel(f, { color = Theme.color.surfaceSunken, borderColor = Theme.color.border })
 	list:SetPoint("TOPLEFT", 14, -TOP_OF_COLUMNS + 26)
 	list:SetPoint("BOTTOMLEFT", 14, 14)
 	list:SetWidth(LIST_W)
-	f.tabs = UI.TabBar(list, { { key = "learned", label = L["Learned"] }, { key = "unlearned", label = L["Unlearned"] }, { key = "all", label = L["All"] } },
+	f.tabs = UI.TabBar(list, { { key = "learned", label = L["Learned"] }, { key = "unlearned", label = L["Unlearned"] }, { key = "all", label = L["All"] },
+		{ key = "path", label = L["Path"] } },
 		function(key)
 			settings().tab = key
 			state.offset = 0
@@ -173,8 +213,8 @@ local function build()
 	end)
 	f.rows = {}
 	for i = 1, ROWS do
-		f.rows[i] = listRow(rows, i, function(recipe)
-			state.chosen, state.amount = recipe.id, 1
+		f.rows[i] = listRow(rows, i, function(recipe, step)
+			state.chosen, state.amount = recipe and recipe.id or step[F.recipeId], 1
 			ns.ProfessionWindow.redraw()
 		end)
 	end
@@ -273,6 +313,15 @@ local function find(id)
 	end
 end
 
+-- The Path tab's lines (ProfessionsPath.lines).
+local function pathLines(prof)
+	local out = {}
+	for _, line in ipairs(Path.lines(state.route, state.placed, prof.cap)) do
+		out[#out + 1] = { path = line }
+	end
+	return out
+end
+
 -- The list's lines from the groups: a header, then its recipes.
 local function lines(groups)
 	local out = {}
@@ -285,25 +334,71 @@ local function lines(groups)
 	return out
 end
 
+local function gold(text)
+	return Theme.escape(Theme.color.gold) .. text .. "|r"
+end
+
+local function range(from, to)
+	return string.format("%d-%d", from, to)
+end
+
+-- The current path step's recipe ID, nil without one.
+local function currentRecipe()
+	local step = state.placed and state.placed.step
+	return step and step[F.recipeId]
+end
+
+-- A path step's crafts: what is left of the current one, all of a later one.
+local function stepCrafts(line)
+	return line.state == "current" and state.placed.left or line.step[F.crafts]
+end
+
+-- A Path tab line: a step (done ones dimmed, the current one gold), a rank to train, or skill without a step.
+local function drawPathLine(row, line)
+	local step, rank, gap = line.step, line.rank, line.gap
+	local tint = line.state == "done" and Kit.faint or line.state == "current" and gold or function(t) return t end
+	if step then
+		local r = find(step[F.recipeId])
+		row.recipe, row.step = r, step
+		row.icon:SetIcon(r and recipeIcon(r) or Client.itemIcon(step[F.itemId]))
+		row.name:SetText(tint(string.format(L["%dx %s"], stepCrafts(line), Kit.stepName(step[F.recipeId], step[F.itemId], state.recipes))))
+		row.right:SetText(tint(range(step[F.from], step[F.to])))
+	elseif rank then
+		row.icon:SetIcon(nil)
+		row.name:SetText(tint(string.format(L["Train %s"], rank[F.rank] or "")))
+		row.right:SetText(tint(tostring(rank[F.at])))
+	else
+		row.icon:SetIcon(nil)
+		row.name:SetText(Kit.faint(L["No step on this route"]))
+		row.right:SetText(Kit.faint(range(gap[F.from], gap[F.to] or gap[F.from])))
+	end
+end
+
 local function drawList(f)
+	local current = currentRecipe()
 	for i, row in ipairs(f.rows) do
 		local line = state.lines[state.offset + i]
-		row.recipe = line and line.recipe
+		row.recipe, row.step = line and line.recipe, nil
 		row:SetShown(line ~= nil)
 		local header, r = line and line.header, line and line.recipe
 		row.group:SetShown(header ~= nil)
 		row.rule:SetShown(header ~= nil)
-		row.on:SetShown(r ~= nil and r.id == state.chosen)
-		row.edge:SetShown(r ~= nil and r.id == state.chosen)
 		if header then
 			row.icon:SetIcon(nil)
 			row.name:SetText(Theme.escape(Theme.color.accent) .. header .. "|r")
 			row.right:SetText("")
 		elseif r then
 			row.icon:SetIcon(recipeIcon(r))
-			row.name:SetText(Kit.recipeName(r, state.mode))
+			local step = r.id == current and state.placed.step
+			row.name:SetText(Kit.recipeName(r, state.mode) .. (step and ("  " .. gold(range(step[F.from], step[F.to]))) or ""))
 			row.right:SetText(rightOf(r))
+		elseif line then
+			drawPathLine(row, line.path)
 		end
+		local id = row.recipe and row.recipe.id or row.step and row.step[F.recipeId]
+		row.on:SetShown(id ~= nil and id == state.chosen)
+		row.edge:SetShown(id ~= nil and id == state.chosen)
+		row.path:SetShown(id ~= nil and id == current and (line.recipe ~= nil or line.path.state == "current"))
 	end
 end
 
@@ -361,6 +456,10 @@ local function chips(r, prof)
 		local odds = View.odds(r.colour, View.chance(r.colour, prof.skill))
 		parts[#parts + 1] = Theme.escape(Kit.colour(r.colour)) .. string.format(L["%s at %d"], COLOUR_NAME[r.colour] or r.colour, prof.skill) .. "|r" .. (odds and (" · " .. odds) or "")
 	end
+	local step = r.id == currentRecipe() and state.placed.step
+	if step then
+		parts[#parts + 1] = gold(string.format(L["Path step %s · %dx"], range(step[F.from], step[F.to]), state.placed.left))
+	end
 	local output = r.quote and r.quote.recipe.output
 	local sold = output and ns.Prices.supply(output)
 	if sold and sold > 0 then
@@ -417,9 +516,92 @@ local function drawBar(f, prof)
 		return
 	end
 	local model = View.bar(prof.skill, prof.cap, prof.top)
-	f.bar:Skill(model, string.format("%s %d / %d", prof.name or "", model.value, model.max),
-		model.maxed and L["maxed"] or model.cap and string.format(L["rank's cap %d"], model.cap) or "")
+	local marks = state.placed and Path.marks(state.placed)
+	local right = model.maxed and L["maxed"] or model.cap and string.format(L["rank's cap %d"], model.cap) or ""
+	if marks and marks.target then
+		right = string.format(L["next stop %d"], marks.target) .. "   " .. right
+	end
+	f.bar:Skill(model, string.format("%s %d / %d", prof.name or "", model.value, model.max), right, marks)
 	f.note:SetText(model.atCap and (Theme.escape(Theme.color.warning) .. L["At your rank's cap: train the next rank to go on."] .. "|r") or "")
+end
+
+local function warn(text)
+	return Theme.escape(Theme.color.warning) .. text .. "|r"
+end
+
+-- Where the plan's first trainer is: its map, as the client names it; nil without one.
+local function trainerPlace()
+	local trainer = state.route[F.trainers] and state.route[F.trainers][1]
+	return type(trainer) == "table" and Client.mapName(trainer[F.map]) or nil
+end
+
+-- One thing to do before the step's crafts (ProfessionsPath.first), as the strip says it.
+local function firstText(x)
+	local details = {}
+	if x.kind == "train" then
+		details[#details + 1] = x.cost and Kit.money(x.cost) or nil
+		details[#details + 1] = x.level and string.format(L["level %d"], x.level) or nil
+		details[#details + 1] = trainerPlace()
+		local name = x.rank and x.rank[F.rank]
+		local text = warn(name and string.format(L["Train %s first"], name) or L["Train the next rank first"])
+		return text .. (#details > 0 and (" " .. Kit.faint(table.concat(details, " · "))) or "")
+	elseif x.kind == "learn" then
+		return warn(L["Learn it at the trainer first"]) .. (x.cost and (" " .. Kit.money(x.cost)) or "")
+	end
+	local price = x.price and (Kit.money(x.price) .. " " .. Kit.faint(x.vendor and L["vendor"] or L["AH"])) or ""
+	return warn(string.format(L["Buy %s first"], Kit.itemName(x.itemId))) .. " " .. price
+end
+
+-- The strip's line: the next step with its crafts left, its cost and what it brings back, after the one
+-- thing to do before it (the rest follow as each is done); without a path, how to get one; at the path's
+-- end, where it ends.
+local function stripText(prof)
+	local placed = state.placed
+	if not state.route then
+		local how = state.why == "none" and L["No path for this profession yet: the companion brings it at its next refresh."]
+			or L["No path yet: the Gold Forever companion brings your character's own."]
+		return Kit.faint(how)
+	end
+	local step = placed.step
+	if not step then
+		return Kit.faint(string.format(L["The path on this route ends at %d."], state.route[F.to] or prof.skill))
+	end
+	local parts = {}
+	local first = Path.first(state.route, placed, { skill = prof.skill, cap = prof.cap and prof.cap < prof.top and prof.cap or nil, held = Client.stock,
+		learned = function(id)
+			local r = find(id)
+			return r ~= nil and r.learned
+		end })
+	if first[1] then
+		parts[#parts + 1] = firstText(first[1]) .. Kit.faint("  >  ")
+	end
+	local name = Kit.stepName(step[F.recipeId], step[F.itemId], state.recipes)
+	parts[#parts + 1] = gold(L["Next:"]) .. " " .. string.format(L["%dx %s"], placed.left, name) .. " " .. Kit.faint("(" .. range(step[F.from], step[F.to]) .. ")")
+	local money = {}
+	money[#money + 1] = placed.cost and string.format(L["%s to buy"], Kit.money(placed.cost)) or nil
+	money[#money + 1] = placed.back and string.format(L["%s back"], Kit.money(placed.back)) or nil
+	if #money > 0 and not first[1] then
+		parts[#parts + 1] = Kit.faint("  ·  ") .. table.concat(money, Kit.faint("  ·  "))
+	end
+	return table.concat(parts)
+end
+
+-- The strip while levelling, in the note's place; hidden while crafting.
+local function drawStrip(f, prof)
+	local shown = state.mode == "level" and not state.batch
+	f.strip:SetShown(shown)
+	if not shown then
+		return
+	end
+	f.note:SetText("")
+	f.strip.text:SetText(stripText(prof))
+	local step = state.placed and state.placed.step
+	f.strip.show:SetShown(step ~= nil)
+	f.strip.add:SetShown(step ~= nil)
+	f.strip.path:SetShown(state.route ~= nil)
+	if state.route then
+		f.strip.path:SetLabel(string.format(L["Path (%d steps)"], #state.placed.steps))
+	end
 end
 
 -- Draws the window; reread: the profession and its recipes read and quoted again (a change in the game or
@@ -440,28 +622,59 @@ local function draw(reread)
 	local s = settings()
 	local mode = View.mode(s.mode, prof.skill, prof.top)
 	state.mode = mode
+	state.route, state.why = nil, nil
+	if mode == "level" then
+		state.route, state.why = Kit.route(prof, s.route)
+	end
+	state.placed = state.route and Path.place(state.route, prof.skill) or nil
+	-- The Path tab only with a path; chosen without one, the Learned tab.
+	local tab = (s.tab == "path" and not state.route) and "learned" or s.tab
 	f.heading:SetText(prof.name or "")
 	Kit.mark(f, Kit.professionIcon(prof.line), "flask-conical")
 	f.mode:Select(mode)
 	f.mode.buttons[1]:SetEnabled(prof.skill < prof.top)
 	f.route:Select(s.route)
-	f.tabs:Select(s.tab)
+	f.tabs:Select(tab)
 	local learned, unlearned = View.counts(state.recipes)
-	relabel(f.tabs, { string.format(L["Learned (%d)"], learned), string.format(L["Unlearned (%d)"], unlearned), L["All"] })
+	relabel(f.tabs, { string.format(L["Learned (%d)"], learned), string.format(L["Unlearned (%d)"], unlearned), L["All"], L["Path"] })
+	f.tabs.buttons[4]:SetShown(state.route ~= nil)
 	f.list:SetLabel(string.format(L["Shopping list (%d)"], #ns.queueList()))
-	state.lines = lines(View.groups(state.recipes, { mode = mode, tab = s.tab, query = state.query, path = Kit.path() }))
+	if tab == "path" then
+		state.lines = pathLines(prof)
+	else
+		local path = state.placed and Path.recipes(state.placed)
+		state.lines = lines(View.groups(state.recipes, { mode = mode, tab = tab, query = state.query, path = path }))
+	end
 	state.offset = math.max(0, math.min(state.offset, #state.lines - ROWS))
 	if not (state.chosen and find(state.chosen)) then
-		local first = state.lines[1] and state.lines[2]
-		state.chosen = first and first.recipe and first.recipe.id or nil
+		local first = currentRecipe()
+		if not find(first) then
+			first = state.lines[1] and state.lines[2] and state.lines[2].recipe and state.lines[2].recipe.id
+		end
+		state.chosen = first or nil
 	end
 	drawBar(f, prof)
+	drawStrip(f, prof)
 	drawList(f)
 	drawDetail(f, prof, s.route)
 end
 
 local function refresh()
 	draw(true)
+end
+
+-- The path's next step's crafts (ProfessionsPath.nextCrafts), nil without one.
+local function nextCrafts()
+	return state.placed and Path.nextCrafts(state.placed)
+end
+
+-- "+ Next path step": the current step's recipe on the shopping list, with the crafts left to buy for.
+local function addNextStep()
+	local add = nextCrafts()
+	if add then
+		Shopping.set(ns.queueList(), add.recipe, add.count)
+		ns.emit("queueChanged", "added")
+	end
 end
 
 local function redraw()
@@ -522,6 +735,8 @@ ns.ProfessionWindow = {
 	redraw = redraw,
 	craft = craft,
 	crafted = crafted,
+	nextCrafts = nextCrafts,
+	addNextStep = addNextStep,
 	stopped = stopped,
 	shown = function()
 		return windows.frame ~= nil and windows.frame:IsShown()
