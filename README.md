@@ -109,13 +109,14 @@ without it the game answers `MISSING` there.
 
 ```sh
 # Linux (Wine, Lutris, Steam) or macOS: adjust the path to your install and flavour folder
-for a in GoldForever GoldForever_Auctions; do ln -s "$PWD/$a" "<WoW>/_forever_/Interface/AddOns/$a"; done
+for a in GoldForever GoldForever_Auctions GoldForever_Professions; do ln -s "$PWD/$a" "<WoW>/_forever_/Interface/AddOns/$a"; done
 ```
 
 ```bat
 :: Windows (run as administrator; _retail_ for retail)
 mklink /D "C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\GoldForever" "%CD%\GoldForever"
 mklink /D "C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\GoldForever_Auctions" "%CD%\GoldForever_Auctions"
+mklink /D "C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\GoldForever_Professions" "%CD%\GoldForever_Professions"
 ```
 
 **Tests:**

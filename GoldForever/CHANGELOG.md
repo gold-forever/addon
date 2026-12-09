@@ -1,5 +1,9 @@
 # Gold Forever
 
+## Unreleased
+
+- **Gold Forever: Professions (preview).** A profession window of Gold Forever's own opens in place of the game's: your skill and your rank's cap in a bar across the top, which counts your crafts while you craft; a Levelling mode (recipes by skill-up colour) and a Crafting mode (by type, most profitable first); learned and unlearned recipes; each recipe's reagents with what you hold, its cost, what it sells for on the auction house or to a vendor, and the profit; a shopping list of several crafts, each with its own amount; and an overview of all your professions (/gf prof). A "Blizzard window" button switches back to the game's own window, and the module can be turned off in Settings > Modules.
+
 ## 0.25.2 (2026-12-05)
 
 - **Enemy players are no longer counted as kills.** In a battleground or an arena, the experience you gain for killing an enemy player was counted as a kill on the session HUD, so kills and kills an hour went up with every player you killed, and the kills-to-level estimate was off. That experience still counts toward your XP and XP an hour, but no longer as a kill. Looting an enemy player's corpse never counted as a kill, and its coin and items still count toward your session's gold and items.
