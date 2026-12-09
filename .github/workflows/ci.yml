@@ -24,3 +24,7 @@ jobs:
       - name: Unit tests and smoke runs
         working-directory: tests
         run: npm ci && npm test
+      # The windows outside the game (tools/preview): every scenario plays on its stand-in client and writes its
+      # JSON and HTML without an addon error; the pictures are taken locally only (tools/preview/README.md).
+      - name: Preview of the windows
+        run: GF_PREVIEW_NO_PNG=1 luajit tools/preview/preview.lua

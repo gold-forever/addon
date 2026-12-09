@@ -1,0 +1,74 @@
+# The addon's windows outside the game
+
+The preview runs the addon's real Lua (the core, and GoldForever_Professions loaded on demand as the client
+loads it) on a stand-in WoW: Forever client, plays a scenario, and writes what the addon drew:
+
+```sh
+luajit tools/preview/preview.lua              # every scenario
+luajit tools/preview/preview.lua levelling    # one (or several) by name
+```
+
+For each scenario, in `build/preview/` (ignored by Git):
+
+- `<scenario>.json`: every widget of the windows shown (`frames`: type, parent, shown, strata, level, size,
+  anchors, alpha, scale; a texture's file, atlas, colour, texture coordinates, vertex colour, gradient,
+  layer; a font string's text, font, size, flags, colour, justification, wrap; backdrops; scroll children),
+  each with the rectangle the layout pass gives it; `regions`, what is drawn, back to front; the textures
+  drawn as approximations; the client globals the addon read that the stand-in lacks.
+- `<scenario>.html`: a self-contained page that draws it with CSS.
+- `<scenario>.png`: headless Chrome's picture of that page. `GF_PREVIEW_CHROME` names Chrome's binary
+  (default: macOS's); `GF_PREVIEW_NO_PNG=1` skips the pictures (CI does).
+
+The run fails when the addon records an error or a scenario shows no window. No game client is run:
+automating the game is against Blizzard's terms.
+
+## Scenarios
+
+| Name | What it shows |
+| --- | --- |
+| `overview` | `/gf prof` with Alchemy (300, maxed), Tailoring (150, at its rank's cap) and Enchanting (112), each opened once first |
+| `levelling` | Alchemy at 77 in Levelling: orange, yellow, green and grey recipes, Elixir of Minor Fortitude chosen |
+| `crafting` | Alchemy at 300 in Crafting, by profit, Elixir of the Mongoose chosen |
+| `unlearned` | Alchemy at 150 on the Unlearned tab, with how a recipe is learned |
+| `shopping` | five crafts queued (6, 4, 3, 10, 2) and the shopping list, dragged beside the window |
+| `overlap` | the same, the shopping list where it first opens (over the profession window) |
+
+Scenarios are in `scenarios.lua`: each sets the stand-in client (professions, recipes, bags and bank) and
+plays the addon's own way there (a profession opened, `/gf prof` typed, crafts queued).
+
+## Files
+
+- `preview.lua`: the command; each scenario in its own luajit process, then Chrome.
+- `game.lua`: the client API the addon calls, fed from the fixture; timers run frame by frame.
+- `widgets.lua`: the frames. Each records what it is given; a method WoW: Forever does not document
+  (`tests/widget_methods.lua`) is nil, as in game.
+- `layout.lua`: anchors to rectangles, pure Lua; `tests/preview_layout_test.lua` tests it (run by `npm test`).
+- `render.lua`, `png.lua`: the JSON and the page; the addon's own TGA textures as embedded PNG.
+- `fixtures/data.lua`: recipes, items and prices from the site's public API (market
+  forever-EU-normal-alliance), made by `python3 tools/preview/fixtures/build.py`; committed, so the preview
+  runs offline but for the icons.
+
+## What is approximated
+
+- **Text width.** The layout estimates a string's width per character from its font size (Roboto's
+  proportions: narrow, wide, capitals, digits). It matters only where the addon sizes by text
+  (`GetStringWidth`: the tab labels) or where a string has no width of its own; the page draws the real font.
+- **Layout rules.** Two edges on an axis stretch a region; an edge with a size places it, a centre point then
+  ignored (a row at its top left and its parent's right keeps its height); a centre alone centres it.
+- **Draw order.** Strata, then frame level (a child one above its parent unless set), then layer and
+  sublevel, then creation order. Two windows of the same strata and level interleave, as they do in the
+  client: the `overlap` scenario shows it.
+- **Textures.** Icons (`Interface\Icons\<name>`, and the profession icons' file IDs) come from
+  `wow.zamimg.com`, so the pictures need the network. The addon's own textures are decoded from its TGA files
+  and tinted by the vertex colour. Any other Blizzard texture or atlas is a flat stand-in of its colour with
+  a dashed outline, listed under `approximated` in the JSON; coin icons in text are coloured dots. No Blizzard
+  asset is committed.
+- **Fonts.** The addon's own (Roboto, Exo 2) are embedded; the client's Friz Quadrata is drawn in a serif.
+- **Not drawn.** Highlight layers and pushed textures (no mouse), the game's own profession window (the addon
+  puts it out of sight), tooltips.
+- **Data.** Recipes' skill ranks and how an unlearned recipe is learned are not in the site's public data:
+  `scenarios.lua` assumes the ranks (Classic's, approximately: yellow 15 points on, green 30, grey 45) and
+  writes the trainer and vendor lines. Profession icons' file IDs are the client's for Alchemy, Tailoring and
+  Enchanting.
+- **The game's window.** The core's craft queue docks to the game's profession window, which the stand-in
+  places at the screen's top left; in game it is wherever the game put it.

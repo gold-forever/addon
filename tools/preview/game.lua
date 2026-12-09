@@ -1,0 +1,437 @@
+-- The preview's game: WoW: Forever's client API as the addon reads it, fed from the fixture
+-- (fixtures/data.lua) and the scenario. Only what the addon calls on the way to its windows is stood in;
+-- a global the client has and this lacks reads as nil, and the run lists every one read (game.missing).
+
+local W = dofile(PREVIEW_DIR .. "/widgets.lua")
+local DATA = dofile(PREVIEW_DIR .. "/fixtures/data.lua")
+
+local G = { W = W, data = DATA, missing = {} }
+
+-- The client, its time and its timers ---------------------------------------------------------------
+
+local NOW = 1796817600 -- 2026-12-09 12:00 UTC: the fixture's prices were read that day
+local clock = 1000
+local timers, seq = {}, 0
+
+function GetServerTime() return NOW + math.floor(clock - 1000) end
+function time(t) if t then return os.time(t) end return GetServerTime() end
+function GetTime() return clock end
+function GetTimePreciseSec() return clock end
+function debugprofilestop() return os.clock() * 1000 end
+function date(f, t) return os.date(f, t or GetServerTime()) end
+G.said = {}
+function print(...)
+	local parts = {}
+	for i = 1, select("#", ...) do
+		parts[#parts + 1] = tostring((select(i, ...)))
+	end
+	G.said[#G.said + 1] = table.concat(parts, " ")
+end
+
+-- A timer runs on a frame: at the soonest, the next one (a 60 fps client).
+local FRAME = 1 / 60
+local function after(s, fn)
+	seq = seq + 1
+	timers[#timers + 1] = { at = clock + math.max(s or 0, FRAME), fn = fn, n = seq }
+end
+local function ticker(every, fn, times)
+	local t = { every = every, fn = fn, left = times }
+	function t:Cancel() self.cancelled = true end
+	function t:IsCancelled() return self.cancelled == true end
+	local function beat()
+		if t.cancelled then return end
+		fn(t)
+		if t.left then
+			t.left = t.left - 1
+			if t.left <= 0 then return end
+		end
+		after(every, beat)
+	end
+	after(every, beat)
+	return t
+end
+C_Timer = {
+	After = after,
+	NewTicker = function(every, fn, times) return ticker(every, fn, times) end,
+	NewTimer = function(s, fn) return ticker(s, fn, 1) end,
+}
+
+-- Runs the timers due in the next `seconds` (a frame's worth by default); a chain that never ends fails.
+function G.wait(seconds)
+	local upto = clock + (seconds or 0.05)
+	local ran = 0
+	while true do
+		table.sort(timers, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.n < b.n end)
+		local t = timers[1]
+		if not t or t.at > upto then break end
+		table.remove(timers, 1)
+		if t.at > clock then clock = t.at end
+		ran = ran + 1
+		assert(ran < 20000, "more than 20,000 timers in one wait")
+		t.fn()
+	end
+	clock = upto
+end
+
+function G.fire(e, ...)
+	W.fire(e, ...)
+	G.wait()
+end
+
+-- The frame API -----------------------------------------------------------------------------------------
+
+CreateFrame = W.CreateFrame
+UIParent = W.UIParent
+WorldFrame = W.CreateFrame("Frame", "WorldFrame")
+Minimap = W.CreateFrame("Frame", "Minimap", UIParent)
+W.state[Minimap].shown = false
+function CreateFont(name) return W.font(name, "Fonts\\FRIZQT__.TTF", 12, "") end
+STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
+UNIT_NAME_FONT, DAMAGE_TEXT_FONT = "Fonts\\FRIZQT__.TTF", "Fonts\\FRIZQT__.TTF"
+for name, spec in pairs({
+	GameFontNormal = { 12, { 1, 0.82, 0 } }, GameFontNormalSmall = { 10, { 1, 0.82, 0 } }, GameFontNormalLarge = { 16, { 1, 0.82, 0 } },
+	GameFontHighlight = { 12, { 1, 1, 1 } }, GameFontHighlightSmall = { 10, { 1, 1, 1 } }, GameFontHighlightLarge = { 16, { 1, 1, 1 } },
+	GameFontDisable = { 12, { 0.5, 0.5, 0.5 } }, GameFontDisableSmall = { 10, { 0.5, 0.5, 0.5 } }, GameFontNormalHuge = { 20, { 1, 0.82, 0 } },
+	ChatFontNormal = { 14, { 1, 1, 1 } }, NumberFontNormal = { 12, { 1, 1, 1 } }, GameTooltipText = { 12, { 1, 1, 1 } },
+	GameTooltipTextSmall = { 10, { 1, 1, 1 } }, GameTooltipHeaderText = { 14, { 1, 1, 1 } }, SystemFont_Shadow_Med1 = { 12, { 1, 1, 1 } },
+}) do
+	local f = W.font(name, "Fonts\\FRIZQT__.TTF", spec[1], "")
+	f.color = { spec[2][1], spec[2][2], spec[2][3], 1 }
+	_G[name] = f
+end
+function GetPhysicalScreenSize() return W.SCREEN_W, W.SCREEN_H end
+function GetScreenWidth() return W.SCREEN_W end
+function GetScreenHeight() return W.SCREEN_H end
+function GetCursorPosition() return 0, 0 end
+function GetMouseFoci() return {} end
+function GetMouseFocus() return nil end
+UISpecialFrames = {}
+BackdropTemplateMixin = {}
+function CreateColor(r, g, b, a)
+	return { r = r, g = g, b = b, a = a or 1, GetRGB = function(self) return self.r, self.g, self.b end,
+		GetRGBA = function(self) return self.r, self.g, self.b, self.a end }
+end
+function Mixin(object, ...)
+	for i = 1, select("#", ...) do
+		for k, v in pairs((select(i, ...))) do object[k] = v end
+	end
+	return object
+end
+function CreateFromMixins(...) return Mixin({}, ...) end
+function hooksecurefunc(a, b, c)
+	local t, name, hook = _G, a, b
+	if type(a) == "table" then t, name, hook = a, b, c end
+	local old = t[name]
+	if type(old) ~= "function" then return end
+	t[name] = function(...)
+		local out = { old(...) }
+		hook(...)
+		return unpack(out)
+	end
+end
+function ShowUIPanel(f) if f then f:Show() end end
+function HideUIPanel(f) if f then f:Hide() end end
+function PlaySound() end
+function PlaySoundFile() end
+function InCombatLockdown() return false end
+function issecurevariable() return true, nil end
+function securecallfunction(fn, ...) return fn(...) end
+function geterrorhandler() return function(e) error(e) end end
+function seterrorhandler() end
+function IsShiftKeyDown() return false end
+function IsControlKeyDown() return false end
+function IsAltKeyDown() return false end
+function IsModifiedClick() return false end
+function GetLocale() return "enUS" end
+function ReloadUI() end
+function strsplit(sep, s, limit)
+	local out = {}
+	for part in (s .. sep):gmatch("([^" .. sep:gsub("%p", "%%%0") .. "]*)" .. sep:gsub("%p", "%%%0")) do out[#out + 1] = part end
+	return unpack(out)
+end
+function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+function strjoin(sep, ...) return table.concat({ ... }, sep) end
+function strlower(s) return s:lower() end
+function strupper(s) return s:upper() end
+strlen, strsub, strfind, strmatch, gsub, format, tinsert, tremove, wipe = string.len, string.sub, string.find, string.match, string.gsub, string.format, table.insert, table.remove, function(t) for k in pairs(t) do t[k] = nil end return t end
+floor, ceil, abs, max, min, mod = math.floor, math.ceil, math.abs, math.max, math.min, math.fmod
+function tContains(t, v) for _, x in ipairs(t) do if x == v then return true end end return false end
+function CopyTable(t) local o = {} for k, v in pairs(t) do o[k] = type(v) == "table" and CopyTable(v) or v end return o end
+SlashCmdList = {}
+hash_SlashCmdList = {}
+GameTooltip = W.CreateFrame("GameTooltip", "GameTooltip", UIParent)
+W.state[GameTooltip].shown = false
+ItemRefTooltip = W.CreateFrame("GameTooltip", "ItemRefTooltip", UIParent)
+W.state[ItemRefTooltip].shown = false
+ChatFrame1 = W.CreateFrame("ScrollingMessageFrame", "ChatFrame1", UIParent)
+W.state[ChatFrame1].shown = false
+ChatFrame1.AddMessage = function(_, text) G.said[#G.said + 1] = text end
+DEFAULT_CHAT_FRAME = ChatFrame1
+NUM_CHAT_WINDOWS = 1
+-- The client's message formats in English (its global strings), as the tests and the smoke run have them.
+dofile(REPO_DIR .. "/tests/clienttext.lua")
+
+-- The client and the character ----------------------------------------------------------------------
+
+function GetBuildInfo() return "1.60.1", "70450", "", 16001 end
+function GetNormalizedRealmName() return "Firemaw" end
+function GetRealmName() return "Firemaw" end
+function GetCurrentRegion() return 3 end
+function GetCurrentRegionName() return "EU" end
+function GetCVar() return nil end
+function GetCVarBool() return false end
+function UnitRace() return "Human", "Human" end
+function UnitClass() return "Priest", "PRIEST" end
+function UnitName(u) if u == "player" then return "Previewer", nil end return nil end
+function UnitLevel() return 40 end
+function UnitGUID(u) if u == "player" then return "Player-4620-00AB12CD" end return nil end
+function UnitFactionGroup() return "Alliance", "Alliance" end
+function UnitSex() return 2 end
+function UnitExists(u) return u == "player" end
+function UnitIsPlayer(u) return u == "player" end
+function UnitIsDead() return false end
+function UnitIsDeadOrGhost() return false end
+function UnitAffectingCombat() return false end
+function UnitXP() return 1200 end
+function UnitXPMax() return 50000 end
+function GetXPExhaustion() return nil end
+function GetMaxPlayerLevel() return 60 end
+function GetMoney() return 1234567 end
+function IsResting() return true end
+function IsInGuild() return false end
+function GetGuildInfo() return nil end
+function IsInInstance() return false, "none" end
+function GetInstanceInfo() return "Eastern Kingdoms", "none", 0, "", 0, 0, false, 0 end
+function GetZoneText() return "Stormwind City" end
+function GetSubZoneText() return "Trade District" end
+function GetRealZoneText() return "Stormwind City" end
+function IsFlying() return false end
+function UnitOnTaxi() return false end
+function RequestTimePlayed() end
+function GetNumSkillLines() return 0 end
+function GetInventoryItemLink() return nil end
+function GetInventoryItemID() return nil end
+-- Forever's talent trees: none paid in Legacy here.
+C_Traits = { GetConfigIDByTreeID = function() return nil end, GetTreeNodes = function() return {} end, GetConfigInfo = function() return nil end }
+function GetSkillLineInfo() end
+C_Map = { GetBestMapForUnit = function() return 1453 end, GetPlayerMapPosition = function() return nil end,
+	GetMapInfo = function(m)
+		if m == 1453 then return { name = "Stormwind City", mapType = 3, parentMapID = 1415 } end
+		if m == 1415 then return { name = "Eastern Kingdoms", mapType = 2, parentMapID = 0 } end
+	end }
+Enum = { TooltipDataType = { Item = 0, Unit = 2 }, LootSlotType = { None = 0, Item = 1, Money = 2 },
+	BagIndex = { Backpack = 0, Bag_1 = 1, Bag_2 = 2, Bag_3 = 3, Bag_4 = 4, Bank = -1, BankBag_1 = 6 },
+	TradeskillRelativeDifficulty = { Optimal = 0, Medium = 1, Easy = 2, Trivial = 3 } }
+
+-- Items: the fixture's, as the client answers for them ------------------------------------------------
+
+local ICONS = "Interface\\Icons\\"
+local function item(id) return DATA.items[id] end
+G.item = item
+
+-- Bags and bank: what the scenario says the character holds.
+G.bags, G.bank = {}, {}
+local function count(id, withBank)
+	local n = G.bags[id] or 0
+	if withBank then n = n + (G.bank[id] or 0) end
+	return n
+end
+C_Item = {
+	GetItemInfo = function(id)
+		id = tonumber(id) or tonumber(tostring(id):match("item:(%d+)"))
+		local i = item(id)
+		if not i then return nil end
+		local link = string.format("|cffffffff|Hitem:%d::::::::40|h[%s]|h|r", id, i.name)
+		return i.name, link, i.quality, i.ilvl, 1, "", "", 20, "", ICONS .. i.icon, i.sell, i.class or 0, 0, 0
+	end,
+	GetItemInfoInstant = function(id)
+		local i = item(tonumber(id))
+		if not i then return nil end
+		return id, "", "", "", ICONS .. i.icon, i.class or 0, 0
+	end,
+	GetItemNameByID = function(id) local i = item(id) return i and i.name end,
+	GetItemQualityByID = function(id) local i = item(id) return i and i.quality end,
+	GetItemIconByID = function(id) local i = item(id) return i and (ICONS .. i.icon) end,
+	GetItemCount = function(id, withBank) return count(id, withBank) end,
+	IsEquippableItem = function(id) local i = item(id) return i ~= nil and (i.class == 2 or i.class == 4) end,
+	GetItemMaxStackSizeByID = function() return 20 end,
+	RequestLoadItemDataByID = function() end,
+	IsItemDataCachedByID = function(id) return item(id) ~= nil end,
+}
+GetItemInfo = C_Item.GetItemInfo
+GetItemCount = function(id, withBank) return count(id, withBank) end
+GetItemIcon = C_Item.GetItemIconByID
+function GetContainerNumSlots() return 0 end
+C_Container = { GetContainerNumSlots = function() return 0 end, GetContainerNumFreeSlots = function() return 0, 0 end,
+	GetContainerItemInfo = function() return nil end, GetContainerItemID = function() return nil end }
+
+-- Professions: the scenario's, through retail's C_TradeSkillUI as Forever's client reads it ---------------
+
+-- The professions the character has: { line, name, skill, max, icon (a file ID, as GetProfessionInfo gives) }.
+G.professions = {}
+-- The profession window open now: { line, name, skill, max, recipes = { [id] = { learned, difficulty, source } } }.
+G.open = nil
+
+function GetProfessions()
+	local p = G.professions
+	return p[1] and 1 or nil, p[2] and 2 or nil, nil, nil, nil
+end
+function GetProfessionInfo(i)
+	local p = G.professions[i]
+	if not p then return nil end
+	return p.name, p.icon or 0, p.skill, p.max, 0, 0, p.line
+end
+
+local function openRecipes()
+	local ids = {}
+	for id in pairs(G.open and G.open.recipes or {}) do ids[#ids + 1] = id end
+	table.sort(ids)
+	return ids
+end
+
+C_TradeSkillUI = {
+	GetAllRecipeIDs = function() return openRecipes() end,
+	GetRecipeInfo = function(id)
+		local r, d = G.open and G.open.recipes[id], DATA.recipes[id]
+		if not r or not d then return nil end
+		local output = item(d.output)
+		return { recipeID = id, name = d.name, learned = r.learned, relativeDifficulty = r.difficulty, categoryID = r.category,
+			icon = output and (ICONS .. output.icon), numAvailable = r.available or 0, hiddenUnlessLearned = false }
+	end,
+	GetRecipeSchematic = function(id)
+		local d = DATA.recipes[id]
+		if not d then return nil end
+		local slots = {}
+		for _, x in ipairs(d.reagents) do
+			slots[#slots + 1] = { reagentType = 1, quantityRequired = x[2], reagents = { { itemID = x[1] } } }
+		end
+		return { recipeID = id, outputItemID = d.output, quantityMin = d.yield, quantityMax = d.yield, reagentSlotSchematics = slots }
+	end,
+	GetBaseProfessionInfo = function()
+		local o = G.open
+		if not o then return {} end
+		return { professionID = o.line, professionName = o.name, skillLevel = o.skill, maxSkillLevel = o.max }
+	end,
+	GetChildProfessionInfo = function() return {} end,
+	GetTradeSkillLineForRecipe = function() return G.open and G.open.line, nil, nil end,
+	GetCategoryInfo = function(id) return { name = "Category " .. id } end,
+	GetRecipeSourceText = function(id) local r = G.open and G.open.recipes[id] return r and r.source end,
+	IsTradeSkillLinked = function() return false end,
+	IsTradeSkillGuild = function() return false end,
+	IsNPCCrafting = function() return false end,
+	CraftRecipe = function() end,
+	CloseTradeSkill = function() G.fire("TRADE_SKILL_CLOSE") end,
+}
+
+-- The game's own profession window, which the addon puts out of sight while its own shows.
+G.host = nil
+function G.openProfession(p)
+	G.open = p
+	if not G.host then
+		G.host = W.CreateFrame("Frame", "ProfessionsFrame", UIParent)
+		G.host:SetSize(942, 658)
+		G.host:SetPoint("TOPLEFT", 16, -116)
+	end
+	G.host:Show()
+	G.fire("TRADE_SKILL_SHOW")
+	G.wait(3) -- the recipe read is throttled; the window opens on the next frame
+end
+function G.closeProfession()
+	G.fire("TRADE_SKILL_CLOSE")
+	if G.host then G.host:Hide() end
+	G.open = nil
+	G.wait(1)
+end
+
+-- Loading the addon -----------------------------------------------------------------------------------
+
+local function tocFiles(addon)
+	local out = {}
+	for line in io.lines(REPO_DIR .. "/" .. addon .. "/" .. addon .. "_Forever.toc") do
+		if line:match("%.lua%s*$") then out[#out + 1] = (line:match("^%s*(.-)%s*$"):gsub("\\", "/")) end
+	end
+	return out
+end
+
+local loaded = {}
+local function loadAddon(addon, ns)
+	ns = ns or {}
+	for _, f in ipairs(tocFiles(addon)) do
+		local chunk = assert(loadfile(REPO_DIR .. "/" .. addon .. "/" .. f))
+		chunk(addon, ns)
+	end
+	loaded[addon] = true
+	return ns
+end
+function LoadAddOn(addon)
+	if loaded[addon] then return true end
+	if addon ~= "GoldForever_Professions" and addon ~= "GoldForever_Auctions" then return false, "MISSING" end
+	loadAddon(addon)
+	G.fire("ADDON_LOADED", addon)
+	return true
+end
+C_AddOns = { LoadAddOn = LoadAddOn, IsAddOnLoaded = function(a) return loaded[a] == true end,
+	GetAddOnMetadata = function(_, field) if field == "Version" then return "preview" end end,
+	GetAddOnEnableState = function() return 2 end, DoesAddOnExist = function(a) return a:find("^GoldForever") ~= nil end }
+function IsAddOnLoaded(a) return loaded[a] == true end
+function GetAddOnMetadata(_, field) if field == "Version" then return "preview" end end
+
+-- The core loaded and logged in, as the client does it at login: its namespace.
+function G.login()
+	local ns = loadAddon("GoldForever")
+	G.ns = ns
+	G.fire("ADDON_LOADED", "GoldForever")
+	G.fire("PLAYER_LOGIN")
+	-- A returning player's save: the first-run card was done long ago.
+	ns.settings("firstRun").done = true
+	G.fire("PLAYER_ENTERING_WORLD", true, false)
+	G.wait(10)
+	return ns
+end
+
+-- What a returning player's save and the companion's data file hold: the fixture's prices, as the
+-- companion writes them for this character's markets, and the vendor prices of what vendors sell.
+function G.seed(ns)
+	local me = ns.me()
+	local client = ns.db().client
+	local markets = ns.Prices.markets(ns.market(string.lower(me.faction or "?")), client.interface, client.portal)
+	local figures = {}
+	for id, p in pairs(DATA.prices) do
+		figures[id] = { p.market, p.minBuyout, p.players, NOW - 3600, units = math.floor(p.soldPerDay + 0.5) }
+	end
+	GoldForever_Prices = { v = ns.DataFormat.VERSION, at = NOW - 3600, markets = {} }
+	for _, key in ipairs(markets) do
+		GoldForever_Prices.markets[key] = figures
+	end
+	local vendor = ns.db().catalogue.vendor
+	for id, i in pairs(DATA.items) do
+		if i.buy and i.class == 7 and (i.name:find("Vial") or i.name:find("Thread") or i.name:find("Dye")) then
+			vendor[id] = string.format("%d,0,%d,1", i.buy, NOW - 86400)
+		end
+	end
+end
+
+-- A slash command typed in the chat box, as the client hands it to the addon's handler.
+function G.slash(text)
+	local command, rest = text:match("^(%S+)%s*(.*)$")
+	for key, fn in pairs(SlashCmdList) do
+		for i = 1, 9 do
+			local name = rawget(_G, "SLASH_" .. key .. i)
+			if not name then break end
+			if name:lower() == command:lower() then
+				fn(rest)
+				G.wait(1)
+				return true
+			end
+		end
+	end
+	error("no slash command " .. command)
+end
+
+-- A global the client has and this lacks: nil, as on a client without it, and noted.
+setmetatable(_G, { __index = function(_, k)
+	if type(k) == "string" and k:match("^[%u_]") then G.missing[k] = (G.missing[k] or 0) + 1 end
+	return nil
+end })
+
+return G
