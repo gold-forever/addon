@@ -216,6 +216,12 @@ function View.counts(recipes)
 end
 
 -- The window's mode: the one chosen (levelling at first), only crafting at the profession's maximum.
+-- Whether a profession has a levelling guide (addon#115): the shipped planner data (ProfessionsData) has its
+-- recipes. Without the data (retail) it may, as the companion's path may come.
+function View.guided(data, line)
+	return not (data and data.recipes) or data.recipes[line] ~= nil
+end
+
 function View.mode(wanted, skill, top)
 	if skill and top and skill >= top then
 		return "craft"

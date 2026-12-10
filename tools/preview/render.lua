@@ -15,7 +15,7 @@ local R = {}
 local MARGIN = 24
 local ZAMIMG = "https://wow.zamimg.com/images/wow/icons/large/%s.jpg"
 -- File IDs the client gives for icons (GetProfessionInfo's, a texture's), by icon name.
-local FILE_IDS = { [136240] = "trade_alchemy", [136249] = "trade_tailoring", [136244] = "trade_engraving", [134400] = "inv_misc_questionmark" }
+local FILE_IDS = { [136240] = "trade_alchemy", [136249] = "trade_tailoring", [136244] = "trade_engraving", [136248] = "trade_mining", [134400] = "inv_misc_questionmark" }
 local COINS = { goldicon = "#f2c94c", silvericon = "#c0c0c8", coppericon = "#c87533" }
 
 local function read(path)

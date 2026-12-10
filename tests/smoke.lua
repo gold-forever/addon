@@ -1983,6 +1983,23 @@ do
       assert(columnsTop() == below and heights[w] == belowHeight, "below the maximum: the layout as before")
       assert(anchor(w.cast, "TOPLEFT")[2] == w.bar and anchor(w.cast, "TOPLEFT")[3] == "BOTTOMLEFT", "the batch bar's line under the bar again")
     end
+    -- A profession with no guide (addon#115: Smelting at 120 of 150): no path will come, so no strip and the
+    -- compact layout of the maximum, the real skill and cap on the bar. Retail ships no planner data: as before.
+    if ns.ProfessionsData then
+      local w, base = PW.frame(), C_TradeSkillUI.GetBaseProfessionInfo
+      local function columnsTop() local a = anchor(w.listPanel, "TOPLEFT") return a and a[5] end
+      local guidedTop = columnsTop()
+      assert(ns.ProfessionsView.guided(ns.ProfessionsData, 197) and not ns.ProfessionsView.guided(ns.ProfessionsData, 186), "Tailoring guided, Mining not")
+      C_TradeSkillUI.GetBaseProfessionInfo = function() return { professionID = 186, professionName = "Mining", skillLevel = 120, maxSkillLevel = 150 } end
+      PW.refresh()
+      assert(not w.strip:IsShown(), "Smelting: no strip, so no path line nor + Next path step")
+      assert(columnsTop() > guidedTop, "Smelting: the lists under the skill bar, as at the maximum")
+      assert(anchor(w.cast, "TOPLEFT")[2] == w.bar and anchor(w.cast, "TOPLEFT")[3] == "TOPLEFT", "the batch bar in the skill bar's row")
+      assert(not w.tabs.buttons[4]:IsShown(), "no Path tab")
+      C_TradeSkillUI.GetBaseProfessionInfo = base
+      PW.refresh()
+      assert(columnsTop() == guidedTop, "a guided profession below its maximum: as before")
+    end
     -- A path step's item not yet loaded by the client (addon#112: "item 11145" on the strip): the recipe's own name
     -- meanwhile, the item asked for, and the window drawn again when the client has it.
     do

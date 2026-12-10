@@ -156,6 +156,8 @@ local function lay(f, maxed)
 	end
 	f.maxed = maxed
 	local p, cast = f.content, f.cast
+	-- The note's line (at the rank's cap) is under the lists' top here; the bar's own "rank's cap" says it.
+	f.note:SetShown(not maxed)
 	cast:ClearAllPoints()
 	if maxed then
 		cast:SetPoint("TOPLEFT", f.bar, "TOPLEFT")
@@ -710,9 +712,9 @@ local function stripText(prof)
 	return table.concat(parts)
 end
 
--- The strip while levelling, in the note's place; hidden while crafting.
+-- The strip while levelling, in the note's place; hidden while crafting and for a profession with no guide.
 local function drawStrip(f, prof)
-	local shown = state.mode == "level"
+	local shown = state.mode == "level" and state.guided
 	f.strip:SetShown(shown)
 	if not shown then
 		return
@@ -790,14 +792,16 @@ local function draw(reread)
 		fit(f, H)
 		return
 	end
-	local maxed = prof.skill >= prof.top
-	lay(f, maxed)
-	fit(f, maxed and H - MAXED_SAVES or H)
+	-- A profession with no guide (addon#115: Smelting, Skinning…) gets no path: laid out as at its maximum.
+	state.guided = View.guided(ns.ProfessionsData, prof.line)
+	local compact = prof.skill >= prof.top or not state.guided
+	lay(f, compact)
+	fit(f, compact and H - MAXED_SAVES or H)
 	local s = settings()
 	local mode = View.mode(s.mode, prof.skill, prof.top)
 	state.mode = mode
 	state.route, state.why, state.own = nil, nil, false
-	if mode == "level" then
+	if mode == "level" and state.guided then
 		state.route, state.why, state.own = Kit.route(prof, s.route, state.recipes)
 	end
 	state.placed = state.route and Path.place(state.route, prof.skill) or nil

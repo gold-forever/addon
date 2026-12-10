@@ -72,6 +72,7 @@ automating the game is against Blizzard's terms.
 | `maxCrafting` | the same crafting 10 Enchant Boots - Stamina, 4 done and the 5th half cast: the batch bar in the skill bar's own row, nothing moved |
 | `tooltipReagent` | Alchemy at 77, Elixir of Minor Fortitude chosen, its first reagent hovered: the game's tooltip (a stand-in: name and item level) beside the icon (addon#114) |
 | `tooltipEnchant` | Enchanting at 225, Enchant Boots - Stamina chosen, its icon hovered: the recipe's spell's tooltip, as an enchant makes no item |
+| `smelting` | Mining (Smelting) at 120 of 150, a profession with no guide (addon#115): no strip, no Path tab, no "No path" line; the lists under the skill bar as at the maximum, the bar's real skill and rank's cap, the recipes in their colours |
 
 Scenarios are in `scenarios.lua`: each sets the stand-in client (professions, recipes, bags and bank; for the
 auction house, bag slots, live books and the character's auctions) and plays the addon's own way there (a

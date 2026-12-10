@@ -48,7 +48,7 @@ local function some(profession, data, skill)
 end
 
 -- File IDs of the professions' icons, as GetProfessionInfo gives them.
-local ICON = { [171] = 136240, [197] = 136249, [333] = 136244 }
+local ICON = { [171] = 136240, [197] = 136249, [333] = 136244, [186] = 136248 }
 
 local function professions(G, list)
 	G.professions = {}
@@ -659,6 +659,36 @@ end
 S.maxIdle = { title = "Enchanting at 300/300: no strip, the lists under the skill bar", play = enchantMax(false) }
 S.maxCrafting = { title = "Enchanting at 300/300 crafting: the batch bar in the skill bar's row, 4 of 10", play = enchantMax(true) }
 
+-- Smelting at 120 of Journeyman's 150 (gold-forever/addon#115): Mining has no guide, so no path will come. No
+-- strip, no "No path" line, no Path tab; the lists under the skill bar as at the maximum, the recipes in their colours.
+S.smelting = {
+	title = "Smelting at 120/150, a profession with no guide: laid out as at its maximum",
+	play = function(G, ns)
+		local items, recipes = G.data.items, G.data.recipes
+		local function bar(id, name, icon, ilvl) items[id] = { name = name, quality = 1, icon = icon, sell = 50, class = 7, ilvl = ilvl } end
+		bar(2770, "Copper Ore", "inv_ore_copper_01", 10) bar(2840, "Copper Bar", "inv_ingot_02", 10)
+		bar(2771, "Tin Ore", "inv_ore_tin_01", 20) bar(3576, "Tin Bar", "inv_ingot_05", 20) bar(2841, "Bronze Bar", "inv_ingot_bronze", 25)
+		bar(2775, "Silver Ore", "inv_stone_16", 25) bar(2842, "Silver Bar", "inv_ingot_01", 25)
+		bar(2772, "Iron Ore", "inv_ore_iron_01", 30) bar(3575, "Iron Bar", "inv_ingot_iron", 30)
+		local list = {
+			{ 2657, "Smelt Copper", 2840, { { 2770, 1 } }, 3 }, { 3304, "Smelt Tin", 3576, { { 2771, 1 } }, 3 },
+			{ 2659, "Smelt Bronze", 2841, { { 2840, 1 }, { 3576, 1 } }, 2 }, { 2658, "Smelt Silver", 2842, { { 2775, 1 } }, 1 },
+			{ 3307, "Smelt Iron", 3575, { { 2772, 1 } }, 0, false },
+		}
+		local known = {}
+		for _, r in ipairs(list) do
+			recipes[r[1]] = { name = r[2], profession = "Mining", output = r[3], yield = 1, reagents = r[4] }
+			known[r[1]] = { learned = r[6] ~= false, difficulty = r[5], available = 0, source = r[6] == false and TRAINER or nil }
+		end
+		G.bags = { [2770] = 18, [2771] = 7, [2840] = 4, [2775] = 2 }
+		local mining = { line = 186, name = "Mining", skill = 120, max = 150, recipes = known }
+		professions(G, { mining })
+		ns.settings("professions", {}).mode = "level"
+		G.openProfession(mining)
+		ns.ProfessionWindow.choose(2659)
+	end,
+}
+
 -- Hovering an icon (gold-forever/addon#114): the game's tooltip beside it.
 local function hover(icon)
 	icon:GetScript("OnEnter")(icon)
@@ -682,7 +712,7 @@ S.tooltipEnchant = {
 	end,
 }
 
-S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "batchBar", "batchOne", "batchForty", "enchant", "enchantSuggested", "enchantTarget", "enchantEmpty", "maxIdle", "maxCrafting", "tooltipReagent", "tooltipEnchant",
+S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "batchBar", "batchOne", "batchForty", "enchant", "enchantSuggested", "enchantTarget", "enchantEmpty", "maxIdle", "maxCrafting", "tooltipReagent", "tooltipEnchant", "smelting",
 	"ahBrowse", "ahCategories", "ahFiltered", "ahCandlesSite", "ahCandlesScans", "ahSell", "ahAuctions", "ahShopping", "ahShoppingLists", "ahDeals", "ahScanning" }
 
 return S

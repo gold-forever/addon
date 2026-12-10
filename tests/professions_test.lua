@@ -392,4 +392,12 @@ for _, x in ipairs(PV.cooldowns({ a = ann }, ann, NOW, DATA)) do
 end
 eq(table.concat(seen, " "), "17187 18560", "Brown Linen Vest's record is no cooldown: left out")
 
+-- Guides (addon#115): a profession has one where the shipped planner data has its recipes; Smelting, Skinning,
+-- Herbalism and Fishing have none, so no path will come for them. Without the data (retail), as before.
+local GUIDES = { recipes = { [171] = {}, [197] = {} } }
+eq(PV.guided(GUIDES, 171), true, "Alchemy: guided")
+eq(PV.guided(GUIDES, 186), false, "Mining (Smelting): no guide")
+eq(PV.guided(GUIDES, 393), false, "Skinning: no guide")
+eq(PV.guided(nil, 186), true, "no planner data (retail): treated as guided, the companion's path may come")
+
 return checks()
