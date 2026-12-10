@@ -1,6 +1,6 @@
 # The BigWigs packager builds the addon from this repository (.github/workflows/addon-release.yml).
-# move-folders lifts GoldForever/, GoldForever_Auctions/ (the auction house panel) and GoldForever_Professions/
-# (the profession window), the two the core loads on demand, to the package's root and registers them as the
+# move-folders lifts GoldForever/, GoldForever_Auctions/ (the auction house panel), GoldForever_Professions/
+# (the profession window) and GoldForever_AuctionHouse/ (the auction house window), the three the core loads on demand, to the package's root and registers them as the
 # places the TOC files are read from; the tests and the repository's own files are left out.
 package-as: GoldForever
 
@@ -15,6 +15,7 @@ move-folders:
   GoldForever/GoldForever: GoldForever
   GoldForever/GoldForever_Auctions: GoldForever_Auctions
   GoldForever/GoldForever_Professions: GoldForever_Professions
+  GoldForever/GoldForever_AuctionHouse: GoldForever_AuctionHouse
 
 ignore:
   - tests
