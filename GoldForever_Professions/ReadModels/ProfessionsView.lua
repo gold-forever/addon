@@ -300,6 +300,25 @@ function View.craftable(available, reagents, held)
 	return fewest or 0
 end
 
+-- What a recipe in the list makes now (addon#112): 0 when not learned or on cooldown, else as Create all counts.
+function View.makeable(r, held)
+	if not r.learned or (r.cooldown and not r.cooldown.ready) then
+		return 0
+	end
+	return View.craftable(r.available, r.quote and r.quote.lines, held)
+end
+
+-- The list's " xN" after a recipe's name, as the game's window shows it; nothing at 0.
+function View.listCount(n)
+	return n > 0 and (" x" .. n) or ""
+end
+
+-- A reagent's HAVE (addon#112): the bags' count over the need, not capped at it, and whether it covers it.
+function View.have(bags, needed)
+	bags = bags or 0
+	return bags .. "/" .. needed, bags >= needed
+end
+
 -- The batch bar's dividers are drawn up to this many crafts; a bigger batch is a bar alone, to stay readable.
 View.MAX_DIVIDERS = 60
 
@@ -379,9 +398,33 @@ function View.cooldown(left, readyAt, now)
 	return { ready = false, left = readyAt - now }
 end
 
+-- Each recipe's cooldown seconds in the catalogue (ProfessionsData), false for none; built once a catalogue.
+local COOLDOWN = 9 -- the recipe row's field
+local cooldownOf = setmetatable({}, { __mode = "k" })
+
+-- Whether a recipe has a cooldown: false where the catalogue knows it with none (addon#112: a save may hold one an
+-- older addon recorded from the global cooldown after a craft), else true, as the client recorded it.
+function View.hasCooldown(data, recipe)
+	if not (data and data.recipes) then
+		return true
+	end
+	local index = cooldownOf[data]
+	if not index then
+		index = {}
+		for _, rows in pairs(data.recipes) do
+			for _, row in ipairs(rows) do
+				index[row[1]] = row[COOLDOWN] ~= nil
+			end
+		end
+		cooldownOf[data] = index
+	end
+	return index[recipe] ~= false
+end
+
 -- The cooldowns of `me`'s account on its realm: { character, recipe, readyAt, ready, left }, ready first,
--- then soonest. characters: the save's, each with its cooldowns (recipe ID -> ready-at).
-function View.cooldowns(characters, me, now)
+-- then soonest. characters: the save's, each with its cooldowns (recipe ID -> ready-at); data: the catalogue,
+-- whose recipes without a cooldown are left out (View.hasCooldown).
+function View.cooldowns(characters, me, now, data)
 	local out = {}
 	if not me then
 		return out
@@ -389,8 +432,10 @@ function View.cooldowns(characters, me, now)
 	for _, c in pairs(characters) do
 		if c.realm == me.realm and c.region == me.region then
 			for recipe, readyAt in pairs(c.cooldowns or {}) do
-				out[#out + 1] = { character = c.name or "?", recipe = recipe, readyAt = readyAt, ready = readyAt <= now,
-					left = math.max(0, readyAt - now) }
+				if View.hasCooldown(data, recipe) then
+					out[#out + 1] = { character = c.name or "?", recipe = recipe, readyAt = readyAt, ready = readyAt <= now,
+						left = math.max(0, readyAt - now) }
+				end
 			end
 		end
 	end
@@ -409,5 +454,5 @@ end
 
 -- The same for the character playing, from the save.
 function View.accountCooldowns(now)
-	return View.cooldowns(ns.db().characters, ns.me(), now)
+	return View.cooldowns(ns.db().characters, ns.me(), now, ns.ProfessionsData)
 end

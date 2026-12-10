@@ -369,6 +369,24 @@ function Client.craft(id, n, target)
 	return true
 end
 
+-- Opens a profession by its skill line, as the Overview's rows do (addon#112): retail's OpenTradeSkill, which is
+-- not protected (ASSUMED for Forever); false where the client has no such call (fishing, or an older client).
+function Client.openProfession(line)
+	local open = has("OpenTradeSkill")
+	return open ~= nil and open(line) ~= false
+end
+
+-- Opens a recipe's profession on it, as a cooldown's row does: retail's OpenRecipe (ASSUMED for Forever); false
+-- where the client has no such call.
+function Client.openRecipe(id)
+	local open = has("OpenRecipe")
+	if not open then
+		return false
+	end
+	open(id)
+	return true
+end
+
 -- Ends the profession session, as closing the game's window does.
 function Client.close()
 	local close = has("CloseTradeSkill")

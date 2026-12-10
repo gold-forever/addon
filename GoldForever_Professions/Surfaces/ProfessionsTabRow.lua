@@ -340,6 +340,10 @@ end
 ns.ProfessionsTabRow = {
 	attach = attach,
 	refresh = refresh,
+	-- How far down the window the column of tabs reaches, for the Overview's height (addon#112).
+	bottom = function()
+		return TOP + (column.holder and column.holder:GetHeight() or 0)
+	end,
 	-- For the smoke test and the preview: the column, its buttons and the tabs built; the spells' too.
 	frame = function()
 		return column.holder

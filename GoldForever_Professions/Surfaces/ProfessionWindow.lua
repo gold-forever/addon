@@ -20,6 +20,7 @@ local LIST_W, ROW, ROWS = 330, 22, 16
 local ICON, BIG_ICON = 18, 40
 local REAGENTS, REAGENT_ROW = 8, 22
 local TOP_OF_COLUMNS = 190
+local SEARCH_AIR = 8 -- between the list's tabs and its search
 local STRIP = 28
 local CAST = 20 -- the batch bar's line, kept under the skill bar whether crafting or not
 local LINGER = 1.5 -- seconds a batch's bar stays once it is done or stopped
@@ -255,10 +256,11 @@ local function build()
 		state.query, state.offset = text, 0
 		ns.ProfessionWindow.redraw()
 	end)
-	f.search:SetPoint("TOPLEFT", 6, -42)
+	-- Under the tabs (40 high, from 4 down) with air between (addon#112).
+	f.search:SetPoint("TOPLEFT", 6, -4 - 40 - SEARCH_AIR)
 	f.search:SetWidth(LIST_W - 12)
 	local rows = CreateFrame("Frame", nil, list)
-	rows:SetPoint("TOPLEFT", 0, -74)
+	rows:SetPoint("TOPLEFT", 0, -4 - 40 - SEARCH_AIR - 34)
 	rows:SetSize(LIST_W, ROWS * ROW)
 	rows:EnableMouseWheel(true)
 	rows:SetScript("OnMouseWheel", function(_, delta)
@@ -435,6 +437,11 @@ local function drawPathLine(row, line)
 	end
 end
 
+-- What the bags hold of an item, as Create all counts.
+local function bagCount(id)
+	return (Client.held(id))
+end
+
 local function drawList(f)
 	local current = currentRecipe()
 	for i, row in ipairs(f.rows) do
@@ -452,7 +459,7 @@ local function drawList(f)
 		elseif r then
 			row.icon:SetIcon(recipeIcon(r))
 			local step = r.id == current and state.placed.step
-			row.name:SetText(Kit.recipeName(r, state.mode) .. (step and ("  " .. gold(range(step[F.from], step[F.to]))) or ""))
+			row.name:SetText(Kit.recipeName(r, state.mode) .. View.listCount(View.makeable(r, bagCount)) .. (step and ("  " .. gold(range(step[F.from], step[F.to]))) or ""))
 			row.right:SetText(rightOf(r))
 			-- On cooldown it cannot be crafted: dimmed until it is ready.
 			row.name:SetAlpha(Kit.cooldownLeft(r.cooldown) and 0.5 or 1)
@@ -466,17 +473,17 @@ local function drawList(f)
 	end
 end
 
--- The reagents' rows: name, held of needed, bags, bank, cost and where it is bought.
+-- The reagents' rows: name, the bags' count over the need, bags, bank, cost and where it is bought.
 local function drawReagents(d, q)
 	local lines = q and q.lines or {}
 	for i, row in ipairs(d.reagents) do
 		local line = lines[i]
 		if line then
 			local bags, bank = Client.held(line.id)
-			local enough = line.owned >= line.needed
+			local have, enough = View.have(bags, line.needed)
 			row.icon:SetIcon(Client.itemIcon(line.id))
 			row[1]:SetText(Kit.itemName(line.id))
-			row[2]:SetText(Theme.escape(enough and Theme.color.success or Theme.color.danger) .. line.owned .. "/" .. line.needed .. "|r")
+			row[2]:SetText(Theme.escape(enough and Theme.color.success or Theme.color.danger) .. have .. "|r")
 			row[3]:SetText(tostring(bags))
 			row[4]:SetText(tostring(bank))
 			local source = line.from == "vendor" and L["vendor"] or L["AH"]
@@ -581,9 +588,7 @@ local function drawDetail(f, prof, route)
 	drawSums(d, q, route)
 	d.amount:SetAmount(state.amount)
 	d.add:SetEnabled(q ~= nil)
-	state.available = View.craftable(r.available, q and q.lines, function(id)
-		return (Client.held(id))
-	end)
+	state.available = View.craftable(r.available, q and q.lines, bagCount)
 	local craftable = r.learned and not state.batch and not Kit.cooldownLeft(r.cooldown)
 	d.create:SetEnabled(craftable)
 	d.createAll:SetEnabled(craftable and state.available > 0)
@@ -682,16 +687,28 @@ local function drawStrip(f, prof)
 	end
 end
 
+-- The window `h` tall, its top left where it is (addon#112): the column of tabs over it is placed by that corner,
+-- and cannot follow it in combat.
+local function fit(f, h)
+	local left, top = f:GetLeft(), f:GetTop()
+	if left and top and f:GetHeight() ~= h then
+		f:ClearAllPoints()
+		f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+	end
+	f:SetHeight(h)
+end
+
 -- The Overview tab: every profession on its page, the open profession's controls out of sight; the window as
--- tall as the page needs.
+-- tall as the page needs (addon#112), and as its column of tabs.
+local OVERVIEW_LEAST = 200
 local function drawOverview(f)
 	f.content:Hide()
 	f.overviewPage:Show()
 	f.heading:SetText(Theme.skin.titleCaps and ns.upper(L["Professions"]) or L["Professions"])
 	f.sub:SetText(L["Gold Forever: Professions"])
 	Kit.mark(f, nil, "book-open")
-	f:SetHeight(math.max(H, ns.ProfessionsOverview.draw(f.overviewPage)))
 	ns.ProfessionsTabRow.refresh()
+	fit(f, math.max(OVERVIEW_LEAST, ns.ProfessionsTabRow.bottom() + 14, ns.ProfessionsOverview.draw(f.overviewPage)))
 end
 
 -- The profession and its recipes read again. A read the client gives while it updates (during a craft: no
@@ -718,7 +735,7 @@ local function draw(reread)
 	end
 	f.content:Show()
 	f.overviewPage:Hide()
-	f:SetHeight(H)
+	fit(f, H)
 	if reread or not state.prof then
 		readProfession()
 	end
@@ -803,6 +820,17 @@ local function open(page)
 	end
 	ns.ProfessionsTabRow.attach(f)
 	refresh()
+end
+
+-- A recipe shown, from a cooldown's row on the Overview (addon#112): chosen in the profession open when it is
+-- one of its recipes, else its profession opened on it by the client (the choice kept for when it shows).
+local function showRecipe(id)
+	state.chosen, state.amount, state.offset = id, 1, 0
+	if state.open and find(id) then
+		open("profession")
+	else
+		Client.openRecipe(id)
+	end
 end
 
 -- A profession of the character's own opened: the window on its page.
@@ -989,6 +1017,7 @@ ns.ProfessionWindow = {
 	end,
 	refresh = refresh,
 	redraw = redraw,
+	showRecipe = showRecipe,
 	craft = craft,
 	crafted = crafted,
 	casting = casting,

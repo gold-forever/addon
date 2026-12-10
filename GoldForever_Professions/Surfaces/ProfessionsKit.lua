@@ -87,7 +87,8 @@ function Kit.recipes(skill, route)
 	local me = ns.me()
 	local recorded = me and me.cooldowns or {}
 	for _, r in ipairs(Client.recipes()) do
-		r.cooldown = r.learned and View.cooldown(Client.cooldown(r.id), recorded[r.id], ns.now()) or nil
+		local known = View.hasCooldown(ns.ProfessionsData, r.id)
+		r.cooldown = r.learned and known and View.cooldown(Client.cooldown(r.id), recorded[r.id], ns.now()) or nil
 		local q = Kit.quote(r.id, route)
 		r.colour = View.colour(skill, nil, r.difficulty)
 		r.quote = q

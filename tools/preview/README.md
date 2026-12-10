@@ -27,7 +27,7 @@ automating the game is against Blizzard's terms.
 
 | Name | What it shows |
 | --- | --- |
-| `overview` | `/gf prof` with Alchemy (300, maxed), Tailoring (150, at its rank's cap) and Enchanting (112), each opened once first |
+| `overview` | `/gf prof` with Alchemy (300, maxed), Tailoring (150, at its rank's cap) and Enchanting (112), each opened once first: a slim row each (addon#112), the window as tall as its page |
 | `levelling` | Alchemy at 77 in Levelling with no data file plans: orange, yellow, green and grey recipes, Elixir of Minor Fortitude chosen, the path the addon worked out on the companion's prices |
 | `path` | Alchemy at 77 with its own plan (worked out at 65), AH route: the path strip, the bar's stops, the current step pinned |
 | `pathVendor` | the same on the vendor route |
@@ -44,12 +44,12 @@ automating the game is against Blizzard's terms.
 | `blizzard` | Tailoring opened in ours, then the game's window, ours and the game's again: the game's window (a stand-in) where it was, the button back to ours above it |
 | `cooldownLevel` | Alchemy at 290 in Levelling, Transmute: Elemental Fire 9h 35m from ready and chosen: its row dimmed with the clock, its details in red |
 | `cooldownCraft` | the same at 300 in Crafting |
-| `overviewCooldowns` | `/gf prof` with the account's cooldowns on this realm: one ready, this character's transmute, one in four days; another realm's left out |
+| `overviewCooldowns` | `/gf prof` with the account's cooldowns on this realm: one ready, this character's transmute, one in four days; another realm's left out; a row each, the panel as tall as they need |
 | `cap150` | Alchemy 150 at Expert's cap 150: the bar full, train the next rank |
 | `cap225` | Alchemy 150 with Artisan bought (cap 225): the bar two thirds full |
 | `tabs` | Alchemy at 77 with the column of tabs along the left edge: Overview, Alchemy (shown: full brightness, the accent bar on its right edge), Smelting, Cooking (dimmed) |
 | `overviewTab` | `/gf prof` with no profession open: the window on its Overview tab, the same tabs along its left edge; Find Minerals (on) a button on the page, the game's window on the right |
-| `createAll` | Alchemy at 77, the client's count 0: Create all (4), what the bags make |
+| `createAll` | Alchemy at 77, the client's count 0: Create all (4), what the bags make; the list's xN after each name, HAVE the bags' count over the need (14/1), air between the list's tabs and its search (addon#112) |
 | `batchBar` | Create all of 33 on Elixir of Minor Fortitude, 23 crafted and the 24th half cast: the batch bar under the skill bar (time left, a segment a craft, "23 / 33 crafted", the icon), the bar and the path strip as they were |
 | `batchOne` | Create of 1, half cast: the batch bar of one segment, "0 / 1 crafted" |
 | `batchForty` | Create all of 40, 12 crafted: 40 segments, their dividers kept (above 60 they drop) |

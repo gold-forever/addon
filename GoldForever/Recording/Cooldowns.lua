@@ -6,6 +6,9 @@ local _, ns = ...
 
 -- A spell cooldown this short is the global cooldown every cast starts, not the recipe's.
 local GLOBAL_COOLDOWN = 1.5
+-- A recipe's wait under this is no cooldown: read a moment after a craft, the recipe call gives what is left of
+-- the global cooldown (addon#112: Brown Linen Vest). Recipe cooldowns run hours or days.
+local LEAST = 60
 
 -- The recipe's spell cooldown, for a client without the recipe call: seconds left, or nil.
 local function spellCooldown(id)
@@ -31,10 +34,10 @@ local function remaining(id)
 		return spellCooldown(id)
 	end
 	local seconds, _, charges, maxCharges = C_TradeSkillUI.GetRecipeCooldown(id)
-	if maxCharges and maxCharges > 0 and charges and charges > 0 then
+	if (maxCharges and maxCharges > 0 and charges and charges > 0) or not seconds or seconds < LEAST then
 		return 0
 	end
-	return seconds or 0
+	return seconds
 end
 -- For Gold Forever: Professions' window (ProfessionsClient.cooldown).
 ns.recipeCooldown = remaining

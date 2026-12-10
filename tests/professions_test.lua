@@ -231,6 +231,24 @@ eq(PV.fitTabs({ 60, 70, 20, 30 }, 400, 4, 28, 8), 28, "room enough: the full pad
 eq(PV.fitTabs({ 80, 90, 20, 30 }, 318, 4, 28, 8), 21, "too wide: the padding shrunk to fit (220 + 12 gaps, 86 left for 4)")
 eq(PV.fitTabs({ 120, 130, 40, 40 }, 318, 4, 28, 8), 8, "never under the least")
 
+-- HAVE (addon#112): what the bags hold over what a craft needs, not capped at the need; enough when it covers it.
+eq(select(1, PV.have(20, 1)), "20/1", "20 in the bags, 1 needed: 20/1")
+eq(select(2, PV.have(20, 1)), true, "enough")
+eq(select(1, PV.have(1, 3)), "1/3", "short")
+eq(select(2, PV.have(1, 3)), false, "not enough")
+eq(select(1, PV.have(nil, 2)), "0/2", "none known: 0")
+
+-- xN in the list (addon#112): what a learned recipe makes now, as Create all counts; none unlearned or waiting.
+local function rec(t) t.quote = t.quote or { lines = fireOil } return t end
+eq(PV.makeable(rec({ learned = true }), bags({ [3371] = 5, [6359] = 7 })), 3, "3 from the bags")
+eq(PV.makeable(rec({ learned = true, available = 20 }), bags({})), 20, "the client's count")
+eq(PV.makeable(rec({ learned = false, available = 20 }), bags({})), 0, "not learned: none")
+eq(PV.makeable(rec({ learned = true, available = 20, cooldown = { ready = false, left = 60 } }), bags({})), 0, "on cooldown: none now")
+eq(PV.makeable(rec({ learned = true, available = 2, cooldown = { ready = true } }), bags({})), 2, "a cooldown that is ready: as any")
+eq(PV.makeable({ learned = true }, bags({})), 0, "no reagents known: none")
+eq(PV.listCount(3), " x3", "the list's count")
+eq(PV.listCount(0), "", "nothing shown at 0")
+
 -- The best craft today: learned, with a profit, not gear.
 local best = PV.best({ r(1, "A", "orange", 900), r(2, "B", "orange", 4000, false), r(3, "C", "grey", 1200), r(4, "D", "grey", 5000) }, function(x) return x.id == 4 end)
 eq(best and best.id, 3, "the most profitable learned recipe that is not gear")
@@ -340,5 +358,20 @@ eq(table.concat(seen, " "), "Ann:17187:ready Bob:18560:ready Bob:19566:60 Ann:18
 	"ready first (by name), then soonest; another realm's or region's character and one without cooldowns left out")
 eq(rows[4].readyAt, NOW + 9 * 3600, "each with its ready-at")
 eq(#PV.cooldowns(chars, nil, NOW), 0, "no character yet: none")
+
+-- Only real cooldowns (addon#112): a recipe the catalogue knows with no cooldown is none, whatever a save
+-- recorded for it (an older addon took the global cooldown after a craft for one: Brown Linen Vest).
+local VEST = 2385
+local DATA = { recipes = { [197] = { { MOON, 14342, nil, { 14256, 2 }, "v", nil, nil, nil, 342000 }, { VEST, 2568, nil, { 2320, 1 }, "t", 45, 10, nil, nil } } } }
+eq(PV.hasCooldown(DATA, MOON), true, "Mooncloth's cooldown, from the catalogue")
+eq(PV.hasCooldown(DATA, VEST), false, "Brown Linen Vest has none")
+eq(PV.hasCooldown(DATA, SALT), true, "a recipe the catalogue lacks: as the client recorded it")
+eq(PV.hasCooldown(nil, VEST), true, "no catalogue (retail): as the client recorded it")
+ann.cooldowns[VEST] = NOW - 5
+seen = {}
+for _, x in ipairs(PV.cooldowns({ a = ann }, ann, NOW, DATA)) do
+	seen[#seen + 1] = tostring(x.recipe)
+end
+eq(table.concat(seen, " "), "17187 18560", "Brown Linen Vest's record is no cooldown: left out")
 
 return checks()

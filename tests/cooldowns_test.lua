@@ -142,6 +142,27 @@ end
 fire("TRADE_SKILL_SHOW")
 eq(me.cooldowns[POTION], nil, "a charge left is ready, and a recipe never on cooldown records nothing")
 
+-- A craft with no cooldown (addon#112, Brown Linen Vest): read a moment after its cast, the recipe call gives
+-- what is left of the global cooldown every cast starts. That is none, nor is any wait under a minute.
+C_TradeSkillUI.GetRecipeCooldown = function(id)
+	if id == POTION then
+		return 0.5
+	end
+end
+fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", POTION)
+save.catalogue.recipes[POTION] = "171,"
+fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", POTION)
+wait()
+eq(me.cooldowns[POTION], nil, "the global cooldown after a craft is no cooldown")
+C_TradeSkillUI.GetRecipeCooldown = function(id)
+	if id == POTION then
+		return 45
+	end
+end
+fire("TRADE_SKILL_SHOW")
+eq(me.cooldowns[POTION], nil, "nor a wait under a minute")
+save.catalogue.recipes[POTION] = nil
+
 -- Without the recipe call: the recipe's spell cooldown, as start and duration in GetTime(); the global
 -- cooldown after any cast is none.
 C_TradeSkillUI.GetRecipeCooldown = nil

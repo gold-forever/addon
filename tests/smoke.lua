@@ -1845,6 +1845,12 @@ do
     C_Item.GetItemCount = function(id, bank) if id == 2589 then return 5 end return itemCount(id, bank) end
     PW.redraw()
     assert(createAll() == string.format(T("Create all (%d)"), 2), "5 Linen in the bags make 2: " .. createAll())
+    -- The list shows what each makes now (addon#112): Bolt of Linen x2.
+    local listed
+    for _, row in ipairs(PW.frame().rows) do
+      if row.recipe and row.recipe.id == 2963 then listed = row.name:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
+    end
+    assert(listed and listed:find("Bolt of Linen x2", 1, true), "the list's count: " .. tostring(listed))
     -- An enchant (addon#109) makes no item: the catalogue records no output. Its reagents, their cost and Create
     -- all as any recipe's; "-" for the sale and the profit it has none of.
     do
@@ -1858,8 +1864,8 @@ do
       PW.refresh()
       PW.choose(13836)
       local plain = function(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
-      assert(plain(d.reagents[1][1]:GetText()) == plain(ns.itemName(2589)) and plain(d.reagents[1][2]:GetText()) == "2/2",
-        "the enchant's reagent, held of needed: " .. d.reagents[1][1]:GetText() .. " " .. d.reagents[1][2]:GetText())
+      assert(plain(d.reagents[1][1]:GetText()) == plain(ns.itemName(2589)) and plain(d.reagents[1][2]:GetText()) == "5/2",
+        "the enchant's reagent, the bags' 5 over the 2 needed (addon#112): " .. d.reagents[1][1]:GetText() .. " " .. d.reagents[1][2]:GetText())
       assert(d.reagents[1][3]:GetText() == "5" and d.reagents[1][4]:GetText() == "0", "in the bags and the bank")
       assert(not plain(d.sums[1][2]:GetText()):find(T("unknown"), 1, true) and d.sums[1][2]:GetText() ~= "", "its cost: " .. d.sums[1][2]:GetText())
       assert(plain(d.sums[2][2]:GetText()) == "-" and plain(d.sums[3][2]:GetText()) == "-",
@@ -2092,6 +2098,37 @@ do
     ns.commands.prof()
     assert(ns.ProfessionsOverview.shown() and Row.frame():IsShown(), "/gf prof alone: the Overview and its tabs")
     assert(tabs() == "overview* 3908 7411 2259", "the Overview marked: " .. tabs())
+    -- Compact (addon#112): a slim row a profession, a click opens it; the window as tall as its page.
+    do
+      local O, me = ns.ProfessionsOverview, ns.me()
+      local row = O.row(1)
+      assert(row:IsShown() and row.line, "a profession's row")
+      local opened, recipe
+      C_TradeSkillUI.OpenTradeSkill = function(line) opened = line return true end
+      C_TradeSkillUI.OpenRecipe = function(id) recipe = id end
+      row:GetScript("OnClick")(row)
+      assert(opened == row.line, "a click on the row opens it: " .. tostring(opened))
+      assert(heights[PW.frame()] < 616, "the window as tall as its page, not the profession's: " .. tostring(heights[PW.frame()]))
+      local corner = anchor(PW.frame(), "TOPLEFT")
+      assert(corner and corner[2] == UIParent and corner[3] == "BOTTOMLEFT", "its top left kept where it was, for the tabs over it")
+      -- This character's cooldown opens its recipe; only real ones are listed (Brown Linen Vest has none on Forever).
+      local kept = me.cooldowns
+      me.cooldowns = { [18560] = ns.now() + 3600 }
+      if FLAVOUR ~= "retail" then
+        me.cooldowns[2385] = ns.now() - 5 -- an older addon's record from a craft's global cooldown
+      end
+      PW.redraw()
+      local first, second = O.cooldownRow(1), O.cooldownRow(2)
+      assert(first:IsShown() and first.recipe == 18560, "Mooncloth's cooldown row")
+      if FLAVOUR ~= "retail" then
+        assert(not (second and second:IsShown()), "Brown Linen Vest is no cooldown")
+      end
+      first:GetScript("OnClick")(first)
+      assert(recipe == 18560, "a click opens its recipe: " .. tostring(recipe))
+      me.cooldowns = kept
+      C_TradeSkillUI.OpenTradeSkill, C_TradeSkillUI.OpenRecipe = nil, nil
+      PW.redraw()
+    end
     -- A profession opened from it, the Overview tab again, the profession closed in the game: the Overview stays.
     fire("TRADE_SKILL_SHOW")
     assert(PW.page() == "profession" and tabs() == "overview 3908* 7411 2259", "the profession opened: " .. tabs())
