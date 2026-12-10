@@ -63,4 +63,13 @@ same(look(), before, "back after switching twice more")
 Client.reveal()
 same(look(), before, "back once too often changes nothing")
 eq(redrawn, 3, "redrawn on each return only")
+
+-- A recipe's cooldown (gold-forever/addon#105): the core's reading where it loaded, else none and no error.
+eq(Client.cooldown(18560), nil, "no reading: no cooldown")
+ns.recipeCooldown = function(id) return id == 18560 and 32400 or 0 end
+eq(Client.cooldown(18560), 32400, "the seconds left")
+eq(Client.cooldown(2330), 0, "none on a recipe without one")
+eq(Client.spellName(18560), nil, "no spell call: no name")
+C_Spell = { GetSpellName = function(id) return id == 18560 and "Mooncloth" or nil end }
+eq(Client.spellName(18560), "Mooncloth", "a recipe's name from its spell")
 return checks()

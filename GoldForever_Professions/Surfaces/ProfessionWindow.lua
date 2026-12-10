@@ -65,6 +65,10 @@ local function rightOf(r)
 	if not r.learned then
 		return Kit.faint(L["not learned"])
 	end
+	local waiting = Kit.cooldownLeft(r.cooldown)
+	if waiting then
+		return waiting
+	end
 	if r.quote and r.quote.gear and r.quote.profit then
 		return Kit.faint(UI.layout.plain(Kit.profit(r.quote.profit)))
 	end
@@ -387,6 +391,7 @@ local function drawList(f)
 		local header, r = line and line.header, line and line.recipe
 		row.group:SetShown(header ~= nil)
 		row.rule:SetShown(header ~= nil)
+		row.name:SetAlpha(1)
 		if header then
 			row.icon:SetIcon(nil)
 			row.name:SetText(Theme.escape(Theme.color.accent) .. header .. "|r")
@@ -396,6 +401,8 @@ local function drawList(f)
 			local step = r.id == current and state.placed.step
 			row.name:SetText(Kit.recipeName(r, state.mode) .. (step and ("  " .. gold(range(step[F.from], step[F.to]))) or ""))
 			row.right:SetText(rightOf(r))
+			-- On cooldown it cannot be crafted: dimmed until it is ready.
+			row.name:SetAlpha(Kit.cooldownLeft(r.cooldown) and 0.5 or 1)
 		elseif line then
 			drawPathLine(row, line.path)
 		end
@@ -460,6 +467,11 @@ local function chips(r, prof)
 		local odds = View.odds(r.colour, View.chance(r.colour, prof.skill))
 		parts[#parts + 1] = Theme.escape(Kit.colour(r.colour)) .. string.format(L["%s at %d"], COLOUR_NAME[r.colour] or r.colour, prof.skill) .. "|r" .. (odds and (" · " .. odds) or "")
 	end
+	local cooldown = r.cooldown
+	if cooldown then
+		parts[#parts + 1] = cooldown.ready and (Theme.escape(Theme.color.success) .. L["Cooldown: ready"] .. "|r")
+			or (Theme.escape(Theme.color.danger) .. string.format(L["Cooldown: ready in %s"], ns.Views.duration(cooldown.left)) .. "|r")
+	end
 	local step = r.id == currentRecipe() and state.placed.step
 	if step then
 		parts[#parts + 1] = gold(string.format(L["Path step %s · %dx"], range(step[F.from], step[F.to]), state.placed.left))
@@ -506,8 +518,9 @@ local function drawDetail(f, prof, route)
 	d.amount:SetAmount(state.amount)
 	d.add:SetEnabled(q ~= nil)
 	state.available = r.available or 0
-	d.create:SetEnabled(r.learned and not state.batch)
-	d.createAll:SetEnabled(r.learned and state.available > 0 and not state.batch)
+	local craftable = r.learned and not state.batch and not Kit.cooldownLeft(r.cooldown)
+	d.create:SetEnabled(craftable)
+	d.createAll:SetEnabled(craftable and state.available > 0)
 	d.createAll:SetLabel(string.format(L["Create all (%d)"], state.available))
 end
 

@@ -321,7 +321,13 @@ C_TradeSkillUI = {
 	IsNPCCrafting = function() return false end,
 	CraftRecipe = function() end,
 	CloseTradeSkill = function() G.fire("TRADE_SKILL_CLOSE") end,
+	-- Seconds until a recipe can be crafted again: the scenario's `cooldown`, else 0.
+	GetRecipeCooldown = function(id) local r = G.open and G.open.recipes[id] return r and r.cooldown or 0 end,
 }
+
+-- A spell's name: a recipe's from the fixture, else one the scenario names (G.spells).
+G.spells = {}
+C_Spell = { GetSpellName = function(id) local d = DATA.recipes[id] return d and d.name or G.spells[id] end }
 
 -- The game's own profession window, which the addon puts out of sight while its own shows.
 G.host = nil

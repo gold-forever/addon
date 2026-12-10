@@ -286,3 +286,52 @@ function View.best(recipes, gear)
 	end
 	return best
 end
+
+-- A recipe's cooldown (gold-forever/addon#105): { ready } or { ready = false, left }, nil for a recipe not
+-- known to have one. left: the client's seconds until it can be crafted again (nil where it cannot tell);
+-- readyAt: when it was last recorded ready again (Cooldowns.lua, server time). The client's word wins.
+function View.cooldown(left, readyAt, now)
+	if left and left > 0 then
+		return { ready = false, left = left }
+	end
+	if not readyAt then
+		return nil
+	end
+	if left or readyAt <= now then
+		return { ready = true }
+	end
+	return { ready = false, left = readyAt - now }
+end
+
+-- The cooldowns of `me`'s account on its realm: { character, recipe, readyAt, ready, left }, ready first,
+-- then soonest. characters: the save's, each with its cooldowns (recipe ID -> ready-at).
+function View.cooldowns(characters, me, now)
+	local out = {}
+	if not me then
+		return out
+	end
+	for _, c in pairs(characters) do
+		if c.realm == me.realm and c.region == me.region then
+			for recipe, readyAt in pairs(c.cooldowns or {}) do
+				out[#out + 1] = { character = c.name or "?", recipe = recipe, readyAt = readyAt, ready = readyAt <= now,
+					left = math.max(0, readyAt - now) }
+			end
+		end
+	end
+	table.sort(out, function(a, b)
+		local at, bt = math.max(a.readyAt, now), math.max(b.readyAt, now)
+		if at ~= bt then
+			return at < bt
+		end
+		if a.character ~= b.character then
+			return a.character < b.character
+		end
+		return a.recipe < b.recipe
+	end)
+	return out
+end
+
+-- The same for the character playing, from the save.
+function View.accountCooldowns(now)
+	return View.cooldowns(ns.db().characters, ns.me(), now)
+end

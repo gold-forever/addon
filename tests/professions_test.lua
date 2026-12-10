@@ -246,4 +246,38 @@ eq(PV.markClear(60, 800, 80, 120), false, "a mark under the left label is not")
 eq(PV.markClear(700, 800, 80, 120), false, "a mark under the right label is not")
 eq(PV.markClear(669, 800, 80, 120), true, "a mark just left of the right label is drawn")
 eq(PV.markClear(20, 800, 0, 0), true, "no labels: every mark is drawn")
+-- Cooldowns (gold-forever/addon#105) ----------------------------------------------------------------------------
+
+local NOW = 1796817600
+-- One recipe: the client's seconds left (nil where it cannot tell) and the ready-at last recorded.
+local cd = PV.cooldown(7200, nil, NOW)
+eq(cd and cd.ready, false, "on cooldown: not ready")
+eq(cd and cd.left, 7200, "with the client's time left")
+eq(PV.cooldown(0, nil, NOW), nil, "never seen on cooldown: no cooldown shown")
+eq(PV.cooldown(nil, nil, NOW), nil, "unknown to the client and to the save: none")
+eq(PV.cooldown(0, NOW - 5, NOW).ready, true, "a cooldown recipe whose time has come: ready")
+eq(PV.cooldown(0, NOW + 100, NOW).ready, true, "the client says ready (a reset): ready")
+eq(PV.cooldown(nil, NOW + 3600, NOW).left, 3600, "no client call: the recorded ready-at")
+eq(PV.cooldown(nil, NOW - 1, NOW).ready, true, "no client call, the recorded time passed: ready")
+
+-- Across this account's characters on this realm, soonest first.
+local MOON, TRANS, SALT = 18560, 17187, 19566
+local ann = { name = "Ann", realm = "Firemaw", region = "eu", cooldowns = { [MOON] = NOW + 9 * 3600, [TRANS] = NOW - 10 } }
+local chars = {
+	a = ann,
+	b = { name = "Bob", realm = "Firemaw", region = "eu", cooldowns = { [SALT] = NOW + 60, [MOON] = NOW - 99999 } },
+	c = { name = "Cid", realm = "Gehennas", region = "eu", cooldowns = { [MOON] = NOW + 30 } },
+	d = { name = "Dan", realm = "Firemaw", region = "eu" },
+	e = { name = "Eve", realm = "Firemaw", region = "us", cooldowns = { [MOON] = NOW + 30 } },
+}
+local rows = PV.cooldowns(chars, ann, NOW)
+local seen = {}
+for _, x in ipairs(rows) do
+	seen[#seen + 1] = string.format("%s:%d:%s", x.character, x.recipe, x.ready and "ready" or tostring(x.left))
+end
+eq(table.concat(seen, " "), "Ann:17187:ready Bob:18560:ready Bob:19566:60 Ann:18560:32400",
+	"ready first (by name), then soonest; another realm's or region's character and one without cooldowns left out")
+eq(rows[4].readyAt, NOW + 9 * 3600, "each with its ready-at")
+eq(#PV.cooldowns(chars, nil, NOW), 0, "no character yet: none")
+
 return checks()

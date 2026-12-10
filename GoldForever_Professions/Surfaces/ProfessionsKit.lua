@@ -71,11 +71,14 @@ function Kit.quote(id, route)
 	return q
 end
 
--- The open profession's recipes as the list shows them: the client's, each with its colour at `skill` and
--- its quote by route.
+-- The open profession's recipes as the list shows them: the client's, each with its colour at `skill`, its
+-- quote by route and its cooldown (View.cooldown).
 function Kit.recipes(skill, route)
 	local out = {}
+	local me = ns.me()
+	local recorded = me and me.cooldowns or {}
 	for _, r in ipairs(Client.recipes()) do
+		r.cooldown = r.learned and View.cooldown(Client.cooldown(r.id), recorded[r.id], ns.now()) or nil
 		local q = Kit.quote(r.id, route)
 		r.colour = View.colour(skill, nil, r.difficulty)
 		r.quote = q
@@ -116,6 +119,14 @@ function Kit.stepName(recipeId, itemId, recipes)
 		end
 	end
 	return itemId and ns.itemName(itemId) or Client.recipeName(recipeId) or string.format(L["recipe %d"], recipeId)
+end
+
+-- A cooldown still running: the clock mark and the time left ("9h 35m"); nil when there is none or it is ready.
+function Kit.cooldownLeft(cooldown)
+	if not cooldown or cooldown.ready then
+		return nil
+	end
+	return "|T" .. Theme.icon("timer") .. ":12:12|t " .. Theme.escape(Theme.color.danger) .. ns.Views.duration(cooldown.left) .. "|r"
 end
 
 -- An item, recipe or profession icon, `size` pixels inside a 1-pixel rim, its edge trimmed as the game's

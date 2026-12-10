@@ -41,6 +41,9 @@ automating the game is against Blizzard's terms.
 | `shopping` | five crafts queued (6, 4, 3, 10, 2) and the shopping list, dragged beside the window |
 | `overlap` | the same, the shopping list where it first opens: beside the profession window |
 | `blizzard` | Tailoring opened in ours, then the game's window, ours and the game's again: the game's window (a stand-in) where it was, the button back to ours above it |
+| `cooldownLevel` | Alchemy at 290 in Levelling, Transmute: Elemental Fire 9h 35m from ready and chosen: its row dimmed with the clock, its details in red |
+| `cooldownCraft` | the same at 300 in Crafting |
+| `overviewCooldowns` | `/gf prof` with the account's cooldowns on this realm: one ready, this character's transmute, one in four days; another realm's left out |
 
 Scenarios are in `scenarios.lua`: each sets the stand-in client (professions, recipes, bags and bank) and
 plays the addon's own way there (a profession opened, `/gf prof` typed, crafts queued).
@@ -70,7 +73,8 @@ plays the addon's own way there (a profession opened, `/gf prof` typed, crafts q
 - **Textures.** Icons (`Interface\Icons\<name>`, and the profession icons' file IDs) come from
   `wow.zamimg.com`, so the pictures need the network. The addon's own textures are decoded from its TGA files
   and tinted by the vertex colour. Any other Blizzard texture or atlas is a flat stand-in of its colour with
-  a dashed outline, listed under `approximated` in the JSON; coin icons in text are coloured dots. No Blizzard
+  a dashed outline, listed under `approximated` in the JSON; coin icons in text are coloured dots, and other textures in text (the cooldown clock) grey squares; a disabled
+  button looks enabled. No Blizzard
   asset is committed.
 - **Fonts.** The addon's own (Roboto, Exo 2) are embedded; the client's Friz Quadrata is drawn in a serif.
 - **Not drawn.** Highlight layers and pushed textures (no mouse), tooltips. The game's own profession window

@@ -265,6 +265,47 @@ S.blizzard = {
 	end,
 }
 
-S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard" }
+-- A cooldown recipe 9h 35m from ready (gold-forever/addon#105): its row dimmed with the clock, its details
+-- in red; while levelling at 290 and while crafting at 300.
+local COOLING = 9 * 3600 + 35 * 60 + 20
+local function cooldown(skill, mode)
+	return function(G, ns)
+		stock(G)
+		local alch = alchemy(skill, nil, { [25146] = 2 })
+		alch.recipes[25146].cooldown, alch.recipes[25146].learned, alch.recipes[25146].source = COOLING, true, nil
+		professions(G, { alch })
+		ns.settings("professions", {}).mode = mode
+		G.openProfession(alch)
+		ns.ProfessionWindow.choose(25146)
+	end
+end
+S.cooldownLevel = { title = "Alchemy at 290, a transmute on cooldown, Levelling", play = cooldown(290, "level") }
+S.cooldownCraft = { title = "Alchemy at 300, a transmute on cooldown, Crafting", play = cooldown(300, "craft") }
+
+-- /gf prof with the account's cooldowns on this realm: this character's transmute, and two others' (one
+-- ready, one in four days); a character on another realm left out.
+S.overviewCooldowns = {
+	title = "Professions overview with the account's cooldowns",
+	play = function(G, ns)
+		stock(G)
+		local alch = alchemy(300)
+		alch.recipes[25146].cooldown = COOLING
+		local tail = { line = 197, name = "Tailoring", skill = 150, max = 150, recipes = some("Tailoring", G.data) }
+		professions(G, { alch, tail })
+		for _, p in ipairs({ tail, alch }) do
+			G.openProfession(p)
+			G.closeProfession()
+		end
+		local me, now = ns.me(), GetServerTime()
+		G.spells[18560], G.spells[19566] = "Mooncloth", "Salt Shaker"
+		local chars = ns.db().characters
+		chars["Player-1-b"] = { ref = 90, name = "Moonweaver", realm = me.realm, region = me.region, cooldowns = { [18560] = now - 600 } }
+		chars["Player-1-c"] = { ref = 91, name = "Saltbeard", realm = me.realm, region = me.region, cooldowns = { [19566] = now + 4 * 86400 - 3600 } }
+		chars["Player-2-d"] = { ref = 92, name = "Elsewhere", realm = "Another", region = me.region, cooldowns = { [18560] = now + 60 } }
+		G.slash("/gf prof")
+	end,
+}
+
+S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns" }
 
 return S

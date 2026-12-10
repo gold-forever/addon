@@ -36,6 +36,8 @@ local function remaining(id)
 	end
 	return seconds or 0
 end
+-- For Gold Forever: Professions' window (ProfessionsClient.cooldown).
+ns.recipeCooldown = remaining
 
 -- On cooldown: ready-at is now plus what is left. Ready: a recorded ready-at still to come is now (the
 -- cooldown was reset); one already past stays.

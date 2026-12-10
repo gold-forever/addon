@@ -1,6 +1,7 @@
 -- Gold Forever: Professions, the overview (design 018 decision 8): every profession the character has, with
 -- its bar, its rank's cap and one line: at the maximum, today's best craft; at the rank's cap, to train;
--- else what it takes to go on. The levelling path's next step joins that line in phase 2. /gf prof opens it.
+-- else what it takes to go on. The levelling path's next step joins that line in phase 2. Under them, the
+-- account's cooldowns on this realm. /gf prof opens it.
 
 local _, ns = ...
 local L = ns.L
@@ -35,6 +36,15 @@ local function build()
 		c.line:SetPoint("RIGHT", c, "RIGHT", -10, 0)
 		f.cards[i] = c
 	end
+	-- The account's cooldowns on this realm (gold-forever/addon#105), under the last profession shown.
+	local cd = UI.Panel(f, { color = Theme.color.surfaceRaised, borderColor = Theme.color.border })
+	cd:SetPoint("RIGHT", f, "RIGHT", -16, 0)
+	cd.title = UI.Text(cd, L["Cooldowns"], { size = "md", medium = true, tone = "accent" })
+	cd.title:SetPoint("TOPLEFT", 10, -8)
+	cd.lines = UI.Text(cd, "", { size = "xs" })
+	cd.lines:SetPoint("TOPLEFT", 10, -30)
+	cd.lines:SetPoint("RIGHT", cd, "RIGHT", -10, 0)
+	f.cooldowns = cd
 	f.empty = UI.Text(f, L["No profession read yet: open each of yours once with Gold Forever on."], { size = "sm", tone = "faint", wrap = true })
 	f.empty:SetPoint("TOPLEFT", 16, -48)
 	f.empty:SetWidth(W - 32)
@@ -95,6 +105,43 @@ local function professions()
 	return out
 end
 
+local COOLDOWN_LINE, COOLDOWN_TOP = 15, 38
+local DAY = 86400
+
+-- "Ready", or "ready at 21:35 (in 9h 35m)" within a day, else "ready in 2d 4h".
+local function readiness(row)
+	if row.ready then
+		return Theme.escape(Theme.color.success) .. L["Ready"] .. "|r"
+	end
+	local left = ns.Views.duration(row.left)
+	local text = row.left < DAY and string.format(L["ready at %s (in %s)"], date("%H:%M", row.readyAt), left)
+		or string.format(L["ready in %s"], left)
+	return Theme.escape(Theme.color.danger) .. text .. "|r"
+end
+
+local function recipeName(id)
+	return Client.spellName(id) or Client.recipeName(id) or string.format(L["recipe %d"], id)
+end
+
+-- The Cooldowns card at `top`, a line a cooldown; hidden without any. Its height, or 0.
+local function drawCooldowns(f, top)
+	local rows = View.accountCooldowns(ns.now())
+	local cd = f.cooldowns
+	cd:SetShown(#rows > 0)
+	if #rows == 0 then
+		return 0
+	end
+	local lines = {}
+	for i, row in ipairs(rows) do
+		lines[i] = Theme.escape(Theme.color.accent) .. row.character .. "|r  " .. recipeName(row.recipe) .. "  " .. readiness(row)
+	end
+	cd.lines:SetText(table.concat(lines, "\n"))
+	local height = COOLDOWN_TOP + #rows * COOLDOWN_LINE
+	cd:SetPoint("TOPLEFT", 16, top)
+	cd:SetHeight(height)
+	return height + 8
+end
+
 local function refresh()
 	local f = overviews.frame
 	if not f or not f:IsShown() then
@@ -115,6 +162,9 @@ local function refresh()
 			c.line:SetText(line(prof, model, route))
 		end
 	end
+	local shown = math.min(#list, CARDS)
+	local cooldowns = drawCooldowns(f, -44 - shown * CARD - (#list == 0 and 30 or 0))
+	f:SetHeight(math.max(60 + CARDS * CARD, 52 + shown * CARD + cooldowns + (#list == 0 and 30 or 0)))
 end
 
 local function toggle()

@@ -106,6 +106,18 @@ function Client.recipeName(id)
 	return type(r) == "table" and type(r.name) == "string" and r.name ~= "" and r.name or nil
 end
 
+-- Seconds until a recipe can be crafted again, as the client tells it (the core's Cooldowns.lua reads it):
+-- 0 when it can now or has no cooldown, nil where the client has no call for it.
+function Client.cooldown(id)
+	return ns.recipeCooldown and ns.recipeCooldown(id) or nil
+end
+
+-- A recipe's name from its spell, for a recipe of a profession not open; nil where the client gives none.
+function Client.spellName(id)
+	local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id) or GetSpellInfo and (GetSpellInfo(id))
+	return type(name) == "string" and name ~= "" and name or nil
+end
+
 -- A map's name as the client gives it (a trainer's place), nil where it gives none.
 function Client.mapName(id)
 	local info = id and type(C_Map) == "table" and type(C_Map.GetMapInfo) == "function" and C_Map.GetMapInfo(id)
