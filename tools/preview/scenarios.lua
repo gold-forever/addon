@@ -583,7 +583,40 @@ S.ahScanning = { title = "Auction House: a full scan being read", play = functio
 	G.wait(1.3)
 end }
 
-S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "batchBar", "batchOne", "batchForty", "enchant",
+-- An enchant's item to enchant (addon#111): Enchanting at 225, Enchant Chest - Superior Stamina chosen, as in the
+-- game's own window. In the bags: a chest piece with an enchant, one without, and boots. step: "suggested" (the
+-- one without, greyed), "set" (the enchanted one chosen: the warning) or "empty" (no chest piece in the bags).
+local function enchantTarget(step)
+	return function(G, ns)
+		G.data.recipes[20011] = { name = "Enchant Chest - Superior Stamina", profession = "Enchanting", icon = "Interface\\Icons\\Spell_Holy_GreaterHeal",
+			yield = 1, reagents = { { 11137, 3 } } }
+		G.data.items[2470] = { name = "Reinforced Leather Vest", quality = 2, icon = "inv_chest_leather_03", sell = 300, class = 4, ilvl = 22, equip = "INVTYPE_CHEST" }
+		G.data.items[4249] = { name = "Black Duskwood Staff", quality = 2, icon = "inv_staff_02", sell = 900, class = 2, ilvl = 30, equip = "INVTYPE_2HWEAPON" }
+		G.data.items[6467] = { name = "Deviate Scale Belt", quality = 2, icon = "inv_belt_03", sell = 700, class = 4, ilvl = 28, equip = "INVTYPE_WAIST" }
+		G.data.items[2471] = { name = "Reinforced Leather Robe", quality = 2, icon = "inv_chest_cloth_07", sell = 320, class = 4, ilvl = 23, equip = "INVTYPE_ROBE" }
+		G.setSlots(step == "empty" and { { 4249, 1 }, { 6467, 1 } } or { { 4249, 1 }, { 2470, 1, "1891" }, { 6467, 1 }, { 2471, 1 } })
+		G.bags[11137], G.bank = 9, { [11137] = 4 }
+		local recipes = some("Enchanting", G.data)
+		recipes[20011].difficulty = 0
+		local ench = { line = 333, name = "Enchanting", skill = 225, max = 300, recipes = recipes,
+			spells = { { id = 13920, name = "Enchanting", icon = 136244 }, { id = 13262, name = "Disenchant", icon = "Interface\\Icons\\INV_Enchant_Disenchant" } } }
+		professions(G, { ench })
+		ns.settings("professions", {}).mode = "level"
+		G.openProfession(ench)
+		local PW = ns.ProfessionWindow
+		PW.choose(20011)
+		if step == "set" then
+			local pick = PW.frame().detail.target.pick
+			pick.menu.rows[1]:GetScript("OnClick")(pick.menu.rows[1])
+		end
+	end
+end
+
+S.enchantSuggested = { title = "Enchant Chest - Superior Stamina: the robe suggested, greyed", play = enchantTarget("suggested") }
+S.enchantTarget = { title = "Enchant Chest - Superior Stamina onto the enchanted vest: it replaces its enchant", play = enchantTarget("set") }
+S.enchantEmpty = { title = "Enchant Chest - Superior Stamina: no chest piece in the bags", play = enchantTarget("empty") }
+
+S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "batchBar", "batchOne", "batchForty", "enchant", "enchantSuggested", "enchantTarget", "enchantEmpty",
 	"ahBrowse", "ahCategories", "ahFiltered", "ahCandlesSite", "ahCandlesScans", "ahSell", "ahAuctions", "ahShopping", "ahShoppingLists", "ahDeals", "ahScanning" }
 
 return S

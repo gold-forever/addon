@@ -1210,4 +1210,9 @@ ns.Locale.add("zhCN", {
 	["yellow"] = "黄色",
 	["~%s/day"] = "约%s/天",
 	["%d / %d crafted"] = "已制作 %d / %d",
+	["Item to enchant"] = "要附魔的物品",
+	["Suggested: %s. Click the slot to use it."] = "建议：%s。点击栏位使用它。",
+	["Choose an item from your bags"] = "从你的背包中选择一件物品",
+	["Nothing in your bags it can go on."] = "你的背包里没有可附魔的物品。",
+	["This replaces its enchant."] = "这会替换它的附魔。",
 })

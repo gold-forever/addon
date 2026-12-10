@@ -1210,4 +1210,9 @@ ns.Locale.add("koKR", {
 	["yellow"] = "노랑",
 	["~%s/day"] = "하루 ~%s",
 	["%d / %d crafted"] = "%d / %d 제작",
+	["Item to enchant"] = "마법부여할 아이템",
+	["Suggested: %s. Click the slot to use it."] = "추천: %s. 칸을 클릭하면 사용합니다.",
+	["Choose an item from your bags"] = "가방에서 아이템을 선택하세요",
+	["Nothing in your bags it can go on."] = "가방에 마법부여할 수 있는 아이템이 없습니다.",
+	["This replaces its enchant."] = "기존 마법부여가 대체됩니다.",
 })

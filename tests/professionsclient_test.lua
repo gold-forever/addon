@@ -8,6 +8,7 @@ local W = dofile(PREVIEW_DIR .. "/widgets.lua")
 UIParent = W.UIParent
 
 local ns = {}
+assert(load(SOURCES["ProfessionsEnchant.lua"], "@ProfessionsEnchant.lua"))("GoldForever_Professions", ns)
 assert(load(SOURCES["ProfessionsClient.lua"], "@ProfessionsClient.lua"))("GoldForever_Professions", ns)
 local Client = ns.ProfessionsClient
 
@@ -72,4 +73,48 @@ eq(Client.cooldown(2330), 0, "none on a recipe without one")
 eq(Client.spellName(18560), nil, "no spell call: no name")
 C_Spell = { GetSpellName = function(id) return id == 18560 and "Mooncloth" or nil end }
 eq(Client.spellName(18560), "Mooncloth", "a recipe's name from its spell")
+
+-- An enchant's target (addon#111): the equippable items in the bags, never the bank's or what is worn.
+eq(#Client.bagItems(), 0, "no container call: no items")
+local BAG = {
+	[0] = { [1] = { itemID = 2470, hyperlink = "|cff1eff00|Hitem:2470::::::::30|h[Reinforced Leather Vest]|h|r" },
+		[2] = { itemID = 2589, hyperlink = "|cffffffff|Hitem:2589::::::::30|h[Linen Cloth]|h|r" } },
+	[3] = { [4] = { itemID = 4314, hyperlink = "|cff1eff00|Hitem:4314:1883::::::::30|h[Guardian Cloak]|h|r" } },
+	[-1] = { [1] = { itemID = 2470, hyperlink = "|cff1eff00|Hitem:2470::::::::30|h[Reinforced Leather Vest]|h|r" } },
+	[5] = { [1] = { itemID = 4314, hyperlink = "|cff1eff00|Hitem:4314::::::::30|h[Guardian Cloak]|h|r" } },
+}
+C_Container = {
+	GetContainerNumSlots = function(bag) return BAG[bag] and 4 or 0 end,
+	GetContainerItemInfo = function(bag, slot) return BAG[bag] and BAG[bag][slot] end,
+}
+local WORN = { [2470] = "INVTYPE_CHEST", [4314] = "INVTYPE_CLOAK", [2589] = "" }
+C_Item = { GetItemInfoInstant = function(id) return id, "", "", WORN[id], 134581 end,
+	GetItemGUID = function(at) return "Item-" .. at.bag .. "-" .. at.slot end }
+ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot) return { bag = bag, slot = slot } end }
+local items = Client.bagItems()
+eq(#items, 2, "the vest and the cloak; not the cloth, the bank's or the worn")
+eq(items[1].key, "Item-0-1", "an item known by its GUID")
+eq(items[1].equip, "INVTYPE_CHEST", "where it is worn")
+eq(items[1].name, "Reinforced Leather Vest", "its name from its link")
+eq(items[1].enchanted, false, "no enchant on the vest")
+eq(items[2].bag .. ":" .. items[2].slot, "3:4", "the cloak in bag 3, slot 4")
+eq(items[2].enchanted, true, "the cloak's enchant")
+C_Item.GetItemGUID = nil
+eq(Client.bagItems()[1].key, BAG[0][1].hyperlink, "no GUID call: known by its link")
+
+-- Crafting: onto the target with the game's enchant call, else as before (the game asks for the item).
+local calls = {}
+C_TradeSkillUI = {
+	CraftRecipe = function(id, n) calls[#calls + 1] = "recipe " .. id .. " x" .. n end,
+	CraftEnchant = function(id, n, reagents, at) calls[#calls + 1] = "enchant " .. id .. " x" .. n .. " on " .. at.bag .. ":" .. at.slot .. " " .. type(reagents) end,
+}
+eq(Client.craft(20028, 3, items[2]), true, "crafted onto the cloak")
+eq(calls[1], "enchant 20028 x3 on 3:4 table", "the enchant call with the cloak's place")
+eq(Client.craft(20028, 1), true, "crafted with no target")
+eq(calls[2], "recipe 20028 x1", "no target: the craft call, as before")
+C_TradeSkillUI.CraftEnchant = nil
+eq(Client.craft(20028, 2, items[2]), true, "no enchant call: crafted as before")
+eq(calls[3], "recipe 20028 x2", "the game asks for the item")
+C_TradeSkillUI = nil
+eq(Client.craft(20028, 1, items[2]), false, "no craft call at all: not crafted")
 return checks()

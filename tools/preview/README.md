@@ -65,6 +65,9 @@ automating the game is against Blizzard's terms.
 | `ahShoppingLists` | Shopping with the player's lists down the left (two of their own, the craft queue's, a sale profile's, the materials), Raid night chosen: max price, have, cheapest in the last scan, Find; Black Lotus found, its button Buy |
 | `ahDeals` | Deals: the latest scan's listings under the vendor's price or at 60% of market value or less |
 | `ahScanning` | a full scan being read: its progress on the bar |
+| `enchantSuggested` | Enchanting at 225, Enchant Chest - Superior Stamina chosen: the item to enchant under its reagents, the robe in the bags suggested (greyed) until clicked |
+| `enchantTarget` | the same with the vest that already has an enchant chosen from the bags: the warning that this replaces its enchant |
+| `enchantEmpty` | the same with no chest piece in the bags: the slot empty |
 
 Scenarios are in `scenarios.lua`: each sets the stand-in client (professions, recipes, bags and bank; for the
 auction house, bag slots, live books and the character's auctions) and plays the addon's own way there (a

@@ -320,8 +320,47 @@ function Client.casting()
 	return { name = name, start = start, finish = finish, tradeSkill = tradeSkill and true or false, spell = spell }
 end
 
--- Crafts `n` of a recipe; false when the client cannot.
-function Client.craft(id, n)
+-- The bags an enchant's target comes from: the backpack and the four bags, never the bank or what is worn.
+local BAGS = { 0, 1, 2, 3, 4 }
+
+-- An item's GUID at a bag's slot, nil where the client has no call for it.
+local function guid(bag, slot)
+	local at = ItemLocation and ItemLocation.CreateFromBagAndSlot and ItemLocation:CreateFromBagAndSlot(bag, slot)
+	return at and C_Item and C_Item.GetItemGUID and C_Item.GetItemGUID(at) or nil
+end
+
+-- The items in the bags that are worn somewhere, as ProfessionsEnchant takes them: { key (its GUID, else its
+-- link), id, link, name, icon, equip (its INVTYPE_), enchanted, bag, slot }.
+function Client.bagItems()
+	local out = {}
+	local c = type(C_Container) == "table" and C_Container or nil
+	local instant = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
+	if not (c and c.GetContainerNumSlots and c.GetContainerItemInfo and instant) then
+		return out
+	end
+	for _, bag in ipairs(BAGS) do
+		for slot = 1, c.GetContainerNumSlots(bag) or 0 do
+			local info = c.GetContainerItemInfo(bag, slot)
+			local _, _, _, equip, icon = instant(info and info.itemID or 0)
+			if info and info.itemID and type(equip) == "string" and equip ~= "" then
+				local link = info.hyperlink
+				out[#out + 1] = { key = guid(bag, slot) or link, id = info.itemID, link = link, name = link and link:match("%[(.-)%]") or tostring(info.itemID),
+					icon = info.iconFileID or icon, equip = equip, enchanted = ns.ProfessionsEnchant.enchanted(link), bag = bag, slot = slot }
+			end
+		end
+	end
+	return out
+end
+
+-- Crafts `n` of a recipe; false when the client cannot. An enchant with a target (a bag item) is cast onto it
+-- with the client's enchant call (retail's CraftEnchant with an item location; ASSUMED for Forever); without
+-- one, or without that call, it is crafted as before and the game asks for the item.
+function Client.craft(id, n, target)
+	local enchant = target and has("CraftEnchant")
+	if enchant and ItemLocation and ItemLocation.CreateFromBagAndSlot then
+		enchant(id, n, {}, ItemLocation:CreateFromBagAndSlot(target.bag, target.slot))
+		return true
+	end
 	local craft = has("CraftRecipe")
 	if not craft then
 		return false

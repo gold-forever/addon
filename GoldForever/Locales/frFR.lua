@@ -1210,4 +1210,9 @@ ns.Locale.add("frFR", {
 	["yellow"] = "jaune",
 	["~%s/day"] = "~%s/jour",
 	["%d / %d crafted"] = "%d / %d fabriqués",
+	["Item to enchant"] = "Objet à enchanter",
+	["Suggested: %s. Click the slot to use it."] = "Suggéré : %s. Cliquez sur l'emplacement pour l'utiliser.",
+	["Choose an item from your bags"] = "Choisissez un objet de vos sacs",
+	["Nothing in your bags it can go on."] = "Rien dans vos sacs ne peut le recevoir.",
+	["This replaces its enchant."] = "Ceci remplace son enchantement.",
 })

@@ -1211,4 +1211,9 @@ ns.Locale.add("ruRU", {
 	["yellow"] = "жёлтый",
 	["~%s/day"] = "~%s/день",
 	["%d / %d crafted"] = "%d / %d создано",
+	["Item to enchant"] = "Предмет для зачарования",
+	["Suggested: %s. Click the slot to use it."] = "Предложено: %s. Нажмите на ячейку, чтобы выбрать его.",
+	["Choose an item from your bags"] = "Выберите предмет из сумок",
+	["Nothing in your bags it can go on."] = "В сумках нет подходящего предмета.",
+	["This replaces its enchant."] = "Это заменит его зачарование.",
 })

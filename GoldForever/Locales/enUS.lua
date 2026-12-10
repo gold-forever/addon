@@ -1209,4 +1209,9 @@ ns.Locale.source({
 	"yellow",
 	"~%s/day",
 	"%d / %d crafted",
+	"Item to enchant",
+	"Suggested: %s. Click the slot to use it.",
+	"Choose an item from your bags",
+	"Nothing in your bags it can go on.",
+	"This replaces its enchant.",
 })

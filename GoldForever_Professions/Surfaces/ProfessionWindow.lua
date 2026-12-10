@@ -12,6 +12,7 @@ local _, ns = ...
 local L = ns.L
 local Theme, UI = ns.Theme, ns.UI
 local View, Client, Kit, Shopping, Path = ns.ProfessionsView, ns.ProfessionsClient, ns.ProfessionsKit, ns.ProfessionsShopping, ns.ProfessionsPath
+local EnchantSlot = ns.ProfessionsEnchantSlot
 local F = ns.DataFormat.field
 
 local W, H = 860 + Kit.RAIL, 616
@@ -331,6 +332,10 @@ local function build()
 		v:SetWidth(260)
 		d.sums[i] = { k, v }
 	end
+	-- An enchant's item to enchant, under its reagents (ProfessionsEnchantSlot).
+	d.target = EnchantSlot.build(d.table, function()
+		ns.ProfessionWindow.redraw()
+	end)
 	-- The foot: an amount, the shopping list, Create all and Create.
 	d.amount = Kit.Amount(d, function(n)
 		state.amount = n
@@ -559,6 +564,7 @@ local function drawDetail(f, prof, route)
 		d.chips:SetText("")
 		d.howto:SetText("")
 		drawReagents(d, nil)
+		EnchantSlot.draw(d.target, nil, 0)
 		drawSums(d, nil, route)
 		d.add:Disable()
 		d.create:Disable()
@@ -571,6 +577,7 @@ local function drawDetail(f, prof, route)
 	d.chips:SetText(chips(r, prof))
 	d.howto:SetText(howto(r))
 	drawReagents(d, q)
+	EnchantSlot.draw(d.target, r, q and #q.lines or 0)
 	drawSums(d, q, route)
 	d.amount:SetAmount(state.amount)
 	d.add:SetEnabled(q ~= nil)
@@ -809,6 +816,7 @@ local function hide()
 		windows.frame:Hide()
 	end
 	state.batch, state.prof, state.open, state.cast, state.ended = nil, nil, false, nil, nil
+	EnchantSlot.reset()
 end
 
 -- The profession closed in the game: the window goes with it, but for one on the Overview, which stays.
@@ -829,13 +837,14 @@ local function close()
 	hide()
 end
 
--- Crafts `n` of the chosen recipe; the batch bar counts them (a batch of one too).
+-- Crafts `n` of the chosen recipe, an enchant onto its item to enchant where one is set; the batch bar counts
+-- them (a batch of one too).
 local function craft(n)
 	local r = state.chosen and find(state.chosen)
 	if not r or n < 1 or state.batch then
 		return
 	end
-	if Client.craft(r.id, n) then
+	if Client.craft(r.id, n, EnchantSlot.target()) then
 		state.batch = { recipe = r.id, name = r.name, icon = recipeIcon(r), total = n, done = 0 }
 		state.ended = nil
 		redraw()

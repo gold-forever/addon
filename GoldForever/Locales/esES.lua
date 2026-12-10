@@ -1211,6 +1211,11 @@ ns.Locale.add("esES", {
 	["yellow"] = "amarillo",
 	["~%s/day"] = "~%s/día",
 	["%d / %d crafted"] = "%d / %d fabricados",
+	["Item to enchant"] = "Objeto que encantar",
+	["Suggested: %s. Click the slot to use it."] = "Sugerido: %s. Haz clic en la casilla para usarlo.",
+	["Choose an item from your bags"] = "Elige un objeto de tus bolsas",
+	["Nothing in your bags it can go on."] = "Nada en tus bolsas sirve para esto.",
+	["This replaces its enchant."] = "Esto reemplaza su encantamiento.",
 })
 
 -- Latin-American Spanish: esES with the words Blizzard's esMX client says differently.

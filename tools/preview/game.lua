@@ -253,7 +253,7 @@ local function detail(id, i)
 		local sub = i.name:find("Flask") and 3 or i.name:find("Elixir") and 2 or i.name:find("Potion") and 1 or 0
 		return sub, math.max(0, i.ilvl - 10), ""
 	end
-	return 0, 0, ""
+	return 0, 0, i.equip or "" -- a scenario's own gear says where it is worn
 end
 G.itemDetail = detail
 C_Item = {
@@ -439,7 +439,7 @@ end
 
 -- The auction house: the scenario's bags, books and auctions, through retail's C_AuctionHouse --------------
 
--- The bags slot by slot (backpack, bag 0): { { id, count } }; G.bags (counts by item) is filled from them.
+-- The bags slot by slot (backpack, bag 0): { { id, count, enchant } }; G.bags (counts by item) is filled from them.
 G.slots = {}
 -- An item's live book: G.books[id] = { { unit, qty, own } }, cheapest first; a search answers with it.
 G.books = {}
@@ -463,9 +463,9 @@ local function commodity(id)
 end
 G.commodity = commodity
 
-local function link(id)
+local function link(id, enchant)
 	local i = item(id)
-	return string.format("|cffffffff|Hitem:%d::::::::40|h[%s]|h|r", id, i and i.name or ("item " .. id))
+	return string.format("|cffffffff|Hitem:%d:%s::::::::40|h[%s]|h|r", id, enchant or "", i and i.name or ("item " .. id))
 end
 
 C_Container.GetContainerNumSlots = function(bag) return bag == 0 and #G.slots or 0 end
@@ -473,7 +473,7 @@ C_Container.GetContainerItemInfo = function(bag, slot)
 	local s = bag == 0 and G.slots[slot]
 	if not s then return nil end
 	local i = item(s[1])
-	return { itemID = s[1], stackCount = s[2], hyperlink = link(s[1]), iconFileID = i and (ICONS .. i.icon), quality = i and i.quality or 1, isBound = false }
+	return { itemID = s[1], stackCount = s[2], hyperlink = link(s[1], s[3]), iconFileID = i and (ICONS .. i.icon), quality = i and i.quality or 1, isBound = false }
 end
 C_Container.GetContainerItemID = function(bag, slot) local s = bag == 0 and G.slots[slot] return s and s[1] end
 C_Container.GetContainerItemLink = function(bag, slot) local s = bag == 0 and G.slots[slot] return s and link(s[1]) end

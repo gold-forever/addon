@@ -11,6 +11,7 @@
 Kernel\ProfessionsNamespace.lua
 ReadModels\ProfessionsData.lua
 ReadModels\ProfessionsView.lua
+ReadModels\ProfessionsEnchant.lua
 ReadModels\ProfessionsTabs.lua
 ReadModels\ProfessionsShopping.lua
 ReadModels\ProfessionsPath.lua
@@ -21,6 +22,7 @@ ReadModels\ProfessionsOwnPlan.lua
 Tools\ProfessionsClient.lua
 Tools\ProfessionsPlanning.lua
 Surfaces\ProfessionsKit.lua
+Surfaces\ProfessionsEnchantSlot.lua
 Surfaces\ProfessionWindow.lua
 Surfaces\ProfessionsShoppingList.lua
 Surfaces\ProfessionsOverview.lua

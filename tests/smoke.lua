@@ -1865,7 +1865,83 @@ do
       assert(plain(d.sums[2][2]:GetText()) == "-" and plain(d.sums[3][2]:GetText()) == "-",
         "no item to sell: - for the sale and the profit: " .. d.sums[2][2]:GetText() .. " / " .. d.sums[3][2]:GetText())
       assert(createAll() == string.format(T("Create all (%d)"), 2), "Create all from the bags: " .. createAll())
+      -- The enchant's target (addon#111): an item to enchant under its reagents, as the game's own window has it.
+      local slot = d.target
+      local keepBags, keepInstant, keepGuid = C_Container, C_Item.GetItemInfoInstant, C_Item.GetItemGUID
+      local BOOTS = "|cff1eff00|Hitem:2309::::::::30|h[Handstitched Leather Boots]|h|r"
+      local OLD_BOOTS = "|cff1eff00|Hitem:2309:911:::::::30|h[Handstitched Leather Boots]|h|r"
+      local VEST = "|cff1eff00|Hitem:2470::::::::30|h[Reinforced Leather Vest]|h|r"
+      local bag = { { itemID = 2470, hyperlink = VEST }, { itemID = 2309, hyperlink = OLD_BOOTS }, { itemID = 2309, hyperlink = BOOTS } }
+      local WORN = { [2309] = "INVTYPE_FEET", [2470] = "INVTYPE_CHEST" }
+      C_Container = setmetatable({ GetContainerNumSlots = function(b) return b == 0 and 3 or 0 end,
+        GetContainerItemInfo = function(b, s) return b == 0 and bag[s] or nil end }, { __index = keepBags })
+      C_Item.GetItemInfoInstant = function(id) return id, "", "", WORN[id] or "", 134581 end
+      C_Item.GetItemGUID = function(at) local i = at.bag == 0 and bag[at.slot] return i and ("Item-" .. i.itemID .. "-" .. at.slot) end
+      ItemLocation = { CreateFromBagAndSlot = function(_, b, s) return { bag = b, slot = s } end }
+      local cast = {}
+      C_TradeSkillUI.CraftRecipe = function(id, n) cast[#cast + 1] = "recipe " .. id .. " x" .. n end
+      C_TradeSkillUI.CraftEnchant = function(id, n, _, at) cast[#cast + 1] = "enchant " .. id .. " x" .. n .. " on " .. at.bag .. ":" .. at.slot end
+      -- Stopped at once (its bar lingers, the batch does not), with no timers run: none records these bags.
+      local function endBatch()
+        fireNow("UNIT_SPELLCAST_INTERRUPTED", "player", "Cast-1", 13836)
+      end
+      PW.refresh()
+      assert(slot:IsShown(), "an enchant's detail shows the item to enchant")
+      -- Suggested, greyed: the boots with no enchant, not the enchanted pair nor the vest.
+      assert(slot.icon:IsShown() and slot.shows == "suggested", "a suggestion, greyed: " .. tostring(slot.shows))
+      assert(plain(slot.pick.text:GetText()):find("Handstitched Leather Boots", 1, true), "the boots suggested: " .. plain(slot.pick.text:GetText()))
+      -- Not yet accepted: Create crafts as before, the game asks for the item.
+      d.create:GetScript("OnClick")(d.create)
+      assert(cast[1] == "recipe 13836 x1", "a suggestion is no target: " .. tostring(cast[1]))
+      endBatch()
+      -- A click on the slot accepts it: Create all casts on it, the batch bar counting as before.
+      slot.button:GetScript("OnClick")(slot.button, "LeftButton")
+      assert(slot.shows == "target", "accepted: no longer greyed")
+      d.createAll:GetScript("OnClick")(d.createAll)
+      assert(cast[2] == "enchant 13836 x2 on 0:3", "Create all onto the boots: " .. tostring(cast[2]))
+      PW.drawCast()
+      assert(PW.frame().cast.count:GetText() == string.format(T("%d / %d crafted"), 0, 2), "the batch bar: " .. tostring(PW.frame().cast.count:GetText()))
+      endBatch()
+      -- Kept for another boots enchant, let go for a chest one; a recipe that is no enchant shows no slot.
+      C_TradeSkillUI = setmetatable({ GetAllRecipeIDs = function() return { 2963, 13836, 13890, 13917 } end,
+        GetRecipeInfo = function(id) return { learned = true, name = ({ [13836] = "Enchant Boots - Stamina", [13890] = "Enchant Boots - Minor Speed",
+          [13917] = "Enchant Chest - Superior Mana" })[id] or "Bolt of Linen" } end }, { __index = C_TradeSkillUI })
+      PW.refresh()
+      PW.choose(13890)
+      assert(slot.shows == "target" and plain(slot.pick.text:GetText()):find("Handstitched", 1, true), "kept for another boots enchant")
+      PW.choose(2963)
+      assert(not slot:IsShown(), "no slot for a recipe that is no enchant")
+      PW.choose(13917)
+      assert(slot.shows == "suggested" and plain(slot.pick.text:GetText()):find("Reinforced Leather Vest", 1, true), "a chest enchant: the boots let go, the vest suggested")
+      PW.choose(13836)
+      -- Chosen from the bags: the enchanted pair, with a line that this replaces its enchant.
+      slot.button:GetScript("OnClick")(slot.button, "RightButton")
+      assert(slot.shows == "suggested" and slot.warning:GetText() == "", "a right-click clears it: the suggestion back")
+      local rows = slot.pick.menu.rows
+      assert(#rows >= 2 and rows[1].text:GetText():find("Handstitched", 1, true), "the bags' boots to choose from, both pairs")
+      rows[1]:GetScript("OnClick")(rows[1])
+      assert(slot.shows == "target" and plain(slot.warning:GetText()) == T("This replaces its enchant."), "the enchanted pair, warned: " .. plain(slot.warning:GetText()))
+      -- Dropped on the slot: the vest does not fit and stays on the cursor; the boots do.
+      local held = VEST
+      GetCursorInfo = function() if held then return "item", tonumber(held:match("item:(%d+)")), held end end
+      ClearCursor = function() held = nil end
+      slot.button:GetScript("OnReceiveDrag")(slot.button)
+      assert(held == VEST and plain(slot.warning:GetText()) ~= "", "the vest does not fit: still on the cursor, the target as it was")
+      held = BOOTS
+      slot.button:GetScript("OnReceiveDrag")(slot.button)
+      assert(held == nil and slot.warning:GetText() == "", "the boots dropped: the target, the cursor empty: " .. tostring(held) .. " / " .. slot.warning:GetText())
+      -- Out of the bags: let go.
+      bag[3] = nil
+      PW.refresh()
+      assert(slot.shows == nil, "the boots gone from the bags: let go, and the enchanted pair never suggested")
+      d.create:GetScript("OnClick")(d.create)
+      assert(cast[#cast] == "recipe 13836 x1", "and Create asks again: " .. tostring(cast[#cast]))
+      endBatch()
+      GetCursorInfo, ClearCursor, ItemLocation = nil, nil, nil
+      C_Container, C_Item.GetItemInfoInstant, C_Item.GetItemGUID = keepBags, keepInstant, keepGuid
       C_TradeSkillUI = api
+      wait(2) -- the stopped batch's bar gone, the game's bags back
+      PW.drawCast()
       GoldForeverDB.catalogue.recipes[13836] = nil
       PW.refresh()
       PW.choose(2963)
