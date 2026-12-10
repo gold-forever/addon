@@ -35,6 +35,26 @@ eq(#twice .. ":" .. twice[1].units, "1:12", "one price twice: its units summed")
 eq(#V.listings(s, 999), 0, "an item not listed: none")
 eq(#V.listings(nil, 2589), 0, "no scan: none")
 
+-- A scan read once (addon#116: a draw read the whole scan again for each deal), its listings ready.
+local r = V.read(s)
+eq(V.read(s), r, "read again: the same, not read twice")
+eq(r.count, 3, "its items counted")
+local ready, searched = V.listings(s, 2589), V.listings({ rows = s.rows }, 2589)
+eq(ready, r.listings[2589], "the scan read last: its listings ready")
+local function prices(list)
+	local out = {}
+	for i, x in ipairs(list) do
+		out[i] = x.unit .. "x" .. x.units
+	end
+	return table.concat(out, " ")
+end
+eq(prices(ready), prices(searched), "ready or searched for: the same listings")
+eq(prices(ready), "100x5 120x10 300x40", "cheapest first")
+eq(prices(V.listings({ rows = s.rows }, 10221)), "50000x1", "searched for: gear by its item ID before its \":\"")
+eq(#V.listings(scan(1, "m", { "2447,2589,3,1,4", "12589,5,1,1,4", "25890,4,1,1,4", "258,9,1,1,4" }), 2589), 0,
+	"searched for: an ID that is another's price, or within another ID, is not the item")
+eq(prices(V.listings({ rows = { "2589,7,1,1,4;2447,1,1,1,4", "2589,7,2,1,4" } }, 2589)), "7x3", "searched for: across chunks, a chunk's first row too")
+
 -- Verdicts ----------------------------------------------------------------------------------------------
 
 eq(V.verdict(80, 100), "cheap", "a fifth under market value: cheap")
@@ -416,5 +436,39 @@ eq(emitted[2], "auctionHouseSwitched=false", "the window hears that too")
 c.commands.ahwindow()
 eq(table.concat(loadedNow, ", "), "GoldForever_AuctionHouse", "turned on at the auction house: loaded at once")
 AuctionHouseFrame = nil
+
+-- Asking the client for the items it has not loaded: a batch a frame (addon#116: a filter over a whole
+-- scan asked for thousands at once) -------------------------------------------------------------------------
+
+do
+	local frames, asked = {}, {}
+	C_Timer = { After = function(_, fn) frames[#frames + 1] = fn end }
+	C_Item = { GetItemInfo = function() return nil end, RequestLoadItemDataByID = function(id) asked[#asked + 1] = id end }
+	local c = { on = function() end, emit = function() end, price = { itemInfo = function() end } }
+	assert(load(SOURCES["AuctionHouseClient.lua"], "@AuctionHouseClient.lua"))("GoldForever_AuctionHouse", c)
+	local function frame()
+		local due = frames
+		frames = {}
+		for _, fn in ipairs(due) do
+			fn()
+		end
+	end
+	for id = 1, 100 do
+		c.AuctionHouseClient.info(id)
+	end
+	eq(#asked, 0, "none asked in the draw that wanted them")
+	frame()
+	eq(#asked, 40, "the first frame: a batch")
+	frame()
+	eq(#asked, 80, "the next: another")
+	frame()
+	eq(#asked .. ":" .. #frames, "100:0", "the rest, and no frame more")
+	c.AuctionHouseClient.info(7)
+	eq(#frames, 0, "one asked for already: not again")
+	c.AuctionHouseClient.info(101)
+	frame()
+	eq(asked[101], 101, "one asked for later: the next frame")
+	C_Timer, C_Item = nil, nil
+end
 
 return checks()

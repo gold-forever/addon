@@ -49,9 +49,31 @@ function Client.quality(id)
 	return q
 end
 
+-- An item's name and class, kept once the client knows them: Browse reads them for every item of a scan
+-- each time its lines are worked out again (addon#116).
+local basics = {}
+local function basic(id)
+	local b = basics[id]
+	if not b then
+		local _, _, class, _, name = ns.price.itemInfo(id)
+		if not name then
+			return nil, class
+		end
+		b = { name = name, class = class }
+		basics[id] = b
+	end
+	return b, b.class
+end
+
 function Client.class(id)
-	local _, _, class = ns.price.itemInfo(id)
+	local _, class = basic(id)
 	return class
+end
+
+-- An item's name: the client's, else "item <id>" (ns.itemName) until it knows it.
+function Client.name(id)
+	local b = basic(id)
+	return b and b.name or ns.itemName(id)
 end
 
 -- An item class's name as the client gives it; nil without one.
@@ -89,6 +111,36 @@ end
 -- client asked for the rest, which GET_ITEM_INFO_RECEIVED brings.
 local known, asked = {}, {}
 Client.infoVersion = 0
+
+-- The client asked for items a batch a frame (addon#116): a filter over a whole scan asked for thousands in
+-- one, and their answers flooded back.
+local PER_FRAME = 40
+local queue, head, tail = {}, 1, 0
+local function pump()
+	local load = C_Item and C_Item.RequestLoadItemDataByID
+	for _ = 1, PER_FRAME do
+		if head > tail then
+			break
+		end
+		local id = queue[head]
+		queue[head], head = nil, head + 1
+		if load then
+			load(id)
+		end
+	end
+	if head <= tail then
+		C_Timer.After(0, pump)
+	else
+		queue, head, tail = {}, 1, 0
+	end
+end
+local function ask(id)
+	tail = tail + 1
+	queue[tail] = id
+	if tail == head then
+		C_Timer.After(0, pump)
+	end
+end
 function Client.info(id)
 	local i = known[id]
 	if i then
@@ -106,9 +158,7 @@ function Client.info(id)
 	end
 	if not asked[id] then
 		asked[id] = true
-		if C_Item and C_Item.RequestLoadItemDataByID then
-			C_Item.RequestLoadItemDataByID(id)
-		end
+		ask(id)
 	end
 	local instant = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
 	if instant then

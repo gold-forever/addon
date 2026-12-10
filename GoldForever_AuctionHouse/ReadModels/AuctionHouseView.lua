@@ -13,55 +13,103 @@ ns.AuctionHouseView = View
 -- A scan's rows, read in place as Pricing.lua reads them: item key, unit price, quantity, auctions.
 local ROW = "([^,;]+),(%d+),(%d+),?(%d*)[^;]*"
 
--- A scan's items: item ID -> { cheapest, market, units, auctions }; nil without a scan. The market value is
--- the scan's own (Encode.marketValueFlat), not the pool's.
-function View.items(scan)
-	if not scan then
-		return nil
+-- What a scan holds, read once a scan (addon#116: a draw read the whole scan for each deal):
+-- { items = item ID -> { cheapest, market, units, auctions }, count (of items), listings = item ID ->
+-- { { unit, units } a price, cheapest first } }. The market value is the scan's own
+-- (Encode.marketValueFlat), not the pool's. The last scan read is kept (one: a full scan's is megabytes),
+-- so reading it again costs nothing.
+local read
+function View.read(scan)
+	local rows = scan.rows or {}
+	local r = read
+	if r and r.scan == scan and r.rows == rows and r.chunks == #rows then
+		return r
 	end
-	local flat, out = {}, {}
-	for _, chunk in ipairs(scan.rows or {}) do
-		for key, unit, qty, auctions in string.gmatch(chunk, ROW) do
+	local flat, items, byUnit, count = {}, {}, {}, 0
+	for _, chunk in ipairs(rows) do
+		for key, u, q, auctions in string.gmatch(chunk, ROW) do
 			local id = Encode.itemId(key)
 			if id then
-				local f = flat[id] or {}
-				flat[id] = f
-				f[#f + 1], f[#f + 2] = tonumber(unit), tonumber(qty)
-				local o = out[id] or { units = 0, auctions = 0 }
-				out[id] = o
-				o.units = o.units + tonumber(qty)
+				local unit, qty = tonumber(u), tonumber(q)
+				local f = flat[id]
+				if not f then
+					f, count = {}, count + 1
+					flat[id], byUnit[id], items[id] = f, {}, { units = 0, auctions = 0 }
+				end
+				f[#f + 1], f[#f + 2] = unit, qty
+				local o = items[id]
+				o.units = o.units + qty
 				o.auctions = o.auctions + (tonumber(auctions) or 1)
+				local b = byUnit[id]
+				b[unit] = (b[unit] or 0) + qty
 			end
 		end
 	end
+	local listings = {}
 	for id, f in pairs(flat) do
-		out[id].cheapest = Encode.cheapestFlat(f)
-		out[id].market = Encode.marketValueFlat(f)
+		items[id].cheapest = Encode.cheapestFlat(f)
+		items[id].market = Encode.marketValueFlat(f)
+		local l = {}
+		for unit, units in pairs(byUnit[id]) do
+			l[#l + 1] = { unit = unit, units = units }
+		end
+		table.sort(l, function(a, b)
+			return a.unit < b.unit
+		end)
+		listings[id] = l
 	end
-	return out
+	read = { scan = scan, rows = rows, chunks = #rows, items = items, count = count, listings = listings }
+	return read
 end
 
--- An item's listings in a scan: { unit, units } a price, cheapest first; none without a scan.
-function View.listings(scan, id)
-	local byUnit, out = {}, {}
-	for _, chunk in ipairs(scan and scan.rows or {}) do
-		for key, u, qty in string.gmatch(chunk, ROW) do
-			if Encode.itemId(key) == id then
+-- A scan's items (View.read); nil without a scan.
+function View.items(scan)
+	return scan and View.read(scan).items or nil
+end
+
+-- One item's listings straight from a scan's rows, nothing kept: each place its ID starts a row's key
+-- (after ";" or at a chunk's start, followed by "," or ":").
+local function oneItem(scan, id)
+	local key, byUnit, out = tostring(id), {}, {}
+	for _, chunk in ipairs(scan.rows or {}) do
+		local at = string.find(chunk, key, 1, true)
+		while at do
+			local after = string.sub(chunk, at + #key, at + #key)
+			if (at == 1 or string.sub(chunk, at - 1, at - 1) == ";") and (after == "," or after == ":") then
+				local u, q = string.match(chunk, "^[^,;]*,(%d+),(%d+)", at)
 				local unit = tonumber(u)
-				local l = byUnit[unit]
-				if not l then
-					l = { unit = unit, units = 0 }
-					byUnit[unit] = l
-					out[#out + 1] = l
+				if unit then
+					local l = byUnit[unit]
+					if not l then
+						l = { unit = unit, units = 0 }
+						byUnit[unit] = l
+						out[#out + 1] = l
+					end
+					l.units = l.units + tonumber(q)
 				end
-				l.units = l.units + tonumber(qty)
 			end
+			at = string.find(chunk, key, at + 1, true)
 		end
 	end
 	table.sort(out, function(a, b)
 		return a.unit < b.unit
 	end)
 	return out
+end
+
+local NONE = {}
+
+-- An item's listings in a scan, { unit, units } a price, cheapest first: the scan read last (View.read)
+-- has them ready (shared: not to be changed), another is searched for the item alone; none without a scan.
+function View.listings(scan, id)
+	if not scan then
+		return NONE
+	end
+	local r = read
+	if r and r.scan == scan and r.rows == scan.rows and r.chunks == #(scan.rows or {}) then
+		return r.listings[id] or NONE
+	end
+	return oneItem(scan, id)
 end
 
 -- A listing against the market value: "cheap" 15% or more under it, "dear" 15% or more over, else "fair".

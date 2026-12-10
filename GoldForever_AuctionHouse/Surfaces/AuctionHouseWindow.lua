@@ -60,15 +60,30 @@ local function market(id)
 	return (ns.Prices.value(id))
 end
 
--- The player's latest full scan of this market, read once a scan.
+-- The player's latest full scan of this market, read once a scan (View.read).
 local function scanItems()
 	local scan = ns.price.latestScan()
-	if scan and state.scanAt ~= scan.t then
-		state.scanAt, state.scan, state.items = scan.t, scan, View.items(scan)
+	if scan and state.scan ~= scan then
+		local read = View.read(scan)
+		state.scanAt, state.scan, state.items, state.count = scan.t, scan, read.items, read.count
 	elseif not scan then
-		state.scanAt, state.scan, state.items = nil, nil, nil
+		state.scanAt, state.scan, state.items, state.count = nil, nil, nil, 0
 	end
 	return state.items, state.scan
+end
+
+-- The scan's deals, worked out again only when the scan or the prices change ("pricesReady").
+local pricesSeen = 0
+ns.listen("pricesReady", "auction house window deals", function()
+	pricesSeen = pricesSeen + 1
+end)
+local function deals()
+	local items, scan = scanItems()
+	local stamp = tostring(state.scanAt) .. "|" .. pricesSeen
+	if state.dealsStamp ~= stamp then
+		state.dealsStamp, state.deals = stamp, items and View.deals(items, ns.price.vendor, market, scan) or nil
+	end
+	return state.deals
 end
 
 -- The header ------------------------------------------------------------------------------------------
@@ -158,11 +173,8 @@ local function drawHeader(f)
 	f.market:SetText(realm .. "  ·  " .. side .. " auction house")
 	local st = ns.scanState() or { phase = "idle", wait = 0 }
 	local at = lastScanAt()
-	local items = scanItems()
-	local count = 0
-	for _ in pairs(items or {}) do
-		count = count + 1
-	end
+	scanItems()
+	local count = state.count or 0
 	if st.phase == "reading" then
 		local total = math.max(1, st.total or 0)
 		f.bar:Set(total, { { value = st.done or 0, color = Theme.color.accent } })
@@ -420,15 +432,16 @@ local function browseLines(items)
 			return Client.subclassName(chosen.class, sub)
 		end
 	end
-	local groups, pending = View.groups(items, { name = ns.itemName, class = class, className = className, filter = f, info = Client.info, player = player })
-	local out = {}
+	local groups, pending = View.groups(items, { name = Client.name, class = class, className = className, filter = f, info = Client.info, player = player })
+	local out, shown = {}, 0
 	for _, g in ipairs(groups) do
 		out[#out + 1] = { header = string.format("%s (%d)", g.name or "Other", #g.items) }
 		for _, x in ipairs(g.items) do
-			out[#out + 1] = { id = x.id, item = x.item }
+			out[#out + 1] = x -- { id, name, item }
 		end
+		shown = shown + #g.items
 	end
-	state.linesStamp, state.lines, state.pending = stamp, out, pending
+	state.linesStamp, state.lines, state.pending, state.shown = stamp, out, pending, shown
 	return out, pending
 end
 
@@ -497,41 +510,9 @@ local function drawCandles(d, id)
 	d.chartTo:SetText(enough and day(c.from + 13 * 86400) or "")
 end
 
-local function drawBrowse(page)
+-- The chosen item, whose listings and note change as the live searches answer.
+local function drawDetail(page)
 	local items = scanItems()
-	showFilters(page)
-	drawTree(page)
-	local all, pending = browseLines(items)
-	state.offset = math.max(0, math.min(state.offset, #all - BROWSE_ROWS))
-	if not state.chosen and all[2] then
-		state.chosen = all[2].id
-	end
-	local shown = 0
-	for _, line in ipairs(all) do
-		shown = shown + (line.id and 1 or 0)
-	end
-	local f = filters()
-	page.reset:SetEnabled(View.active(f))
-	page.count:SetText(items and (string.format("%d %s", shown, shown == 1 and "item" or "items")
-		.. (pending > 0 and string.format("  ·  %d still loading", pending) or "")) or "")
-	page.empty:SetText(items and #all == 0 and (pending > 0 and "Reading what these items are..." or "Nothing in your scan matches these filters.") or "")
-	local lines = {}
-	for i = 1, BROWSE_ROWS do
-		local line = all[state.offset + i]
-		if line and line.header then
-			lines[i] = { header = line.header }
-		elseif line then
-			local id, it = line.id, line.item
-			local m = market(id) or it.market
-			lines[i] = { icon = Client.itemIcon(id), chosen = id == state.chosen,
-				cells = { Kit.itemName(id), money(it.cheapest), money(m), Kit.verdict(View.verdict(it.cheapest, m)) },
-				onClick = function()
-					state.chosen = id
-					ns.AuctionHouseWindow.redraw()
-				end }
-		end
-	end
-	page.table:Draw(lines)
 	local d, id = page.detail, state.chosen
 	d.icon:SetIcon(Client.itemIcon(id))
 	if not id then
@@ -571,6 +552,41 @@ local function drawBrowse(page)
 	end
 	drawCandles(d, id)
 	d.note:SetText(Kit.note("shop"))
+end
+
+local function drawBrowse(page)
+	local items = scanItems()
+	showFilters(page)
+	drawTree(page)
+	local all, pending = browseLines(items)
+	state.offset = math.max(0, math.min(state.offset, #all - BROWSE_ROWS))
+	if not state.chosen and all[2] then
+		state.chosen = all[2].id
+	end
+	local shown = state.shown
+	local f = filters()
+	page.reset:SetEnabled(View.active(f))
+	page.count:SetText(items and (string.format("%d %s", shown, shown == 1 and "item" or "items")
+		.. (pending > 0 and string.format("  ·  %d still loading", pending) or "")) or "")
+	page.empty:SetText(items and #all == 0 and (pending > 0 and "Reading what these items are..." or "Nothing in your scan matches these filters.") or "")
+	local lines = {}
+	for i = 1, BROWSE_ROWS do
+		local line = all[state.offset + i]
+		if line and line.header then
+			lines[i] = { header = line.header }
+		elseif line then
+			local id, it = line.id, line.item
+			local m = market(id) or it.market
+			lines[i] = { icon = Client.itemIcon(id), chosen = id == state.chosen,
+				cells = { Kit.itemName(id), money(it.cheapest), money(m), Kit.verdict(View.verdict(it.cheapest, m)) },
+				onClick = function()
+					state.chosen = id
+					ns.AuctionHouseWindow.redraw()
+				end }
+		end
+	end
+	page.table:Draw(lines)
+	drawDetail(page)
 end
 
 -- Sell ------------------------------------------------------------------------------------------------
@@ -931,11 +947,11 @@ local function buildDeals(page)
 end
 
 local function drawDeals(page)
-	local items, scan = scanItems()
-	local deals = View.deals(items, ns.price.vendor, market, scan)
+	local _, scan = scanItems()
+	local all = deals() or {}
 	local lines = {}
-	for i = 1, math.min(DEAL_ROWS, #deals) do
-		local x = deals[i]
+	for i = 1, math.min(DEAL_ROWS, #all) do
+		local x = all[i]
 		local reason = x.kind == "vendor" and Kit.tint(Theme.color.success, "under vendor")
 			or Kit.tint(Theme.color.gold, string.format("%d%% of market", math.floor(100 * x.unit / x.market + 0.5)))
 		lines[i] = { icon = Client.itemIcon(x.id), cells = { Kit.itemName(x.id), money(x.unit), tostring(x.units), money(x.vendor), money(x.market), reason,
@@ -949,7 +965,7 @@ local function drawDeals(page)
 	end
 	page.table:Draw(lines)
 	page.intro:SetText(scan and string.format("From your scan %s: %d listed under what a vendor pays, or at 60%% of market value or less. A click shows it in Browse.",
-		ns.Views.ago(scan.t, ns.now()), #deals) or Kit.tint(Theme.color.warning, "Scan the auction house: Deals reads your latest scan."))
+		ns.Views.ago(scan.t, ns.now()), #all) or Kit.tint(Theme.color.warning, "Scan the auction house: Deals reads your latest scan."))
 end
 
 -- The window ------------------------------------------------------------------------------------------
@@ -1015,8 +1031,8 @@ end)
 
 local function drawNav(f, tab)
 	local counts = {}
-	local items, scan = scanItems()
-	counts.deals = items and #View.deals(items, ns.price.vendor, market, scan) or nil
+	local all = deals()
+	counts.deals = all and #all or nil
 	local owned = ns.AuctionPanel and ns.AuctionPanel.owned and ns.AuctionPanel.owned()
 	counts.auctions = owned and #owned > 0 and #owned or nil
 	local rows = ns.AuctionPanel and ns.AuctionPanel.state and ns.AuctionPanel.state()
@@ -1031,16 +1047,18 @@ local function drawNav(f, tab)
 	f.navHint:SetText("Gold Forever's auction panel and Blizzard's window are a click away: Blizzard window, top right.")
 end
 
+local function currentTab()
+	local tab = settings().tab
+	return DRAW[tab] and tab or "browse"
+end
+
 -- Draws the window; reread: the bags read again for Sell.
 local function draw(reread)
 	local f = windows.frame
 	if not f or not f:IsShown() then
 		return
 	end
-	local tab = settings().tab
-	if not DRAW[tab] then
-		tab = "browse"
-	end
+	local tab = currentTab()
 	Kit.mark(f, "Interface\\Icons\\INV_Misc_Coin_02", "gavel")
 	drawHeader(f)
 	drawNav(f, tab)
@@ -1059,6 +1077,26 @@ local function refresh()
 	ns.safely("auction house window", draw, true)
 end
 
+-- What changes by itself while the window shows, once a second: the scan's bar, the pages' counts and the
+-- live answers (Browse's chosen item, Sell, My auctions, Shopping). Lists and deals are drawn on a real
+-- change (addon#116: drawn every second, they froze the game on a busy market); a new scan is one.
+local LIVE = { browse = drawDetail, sell = drawSell, auctions = drawAuctions, shopping = drawShopping }
+local function tick()
+	local f = windows.frame
+	if not f or not f:IsShown() then
+		return
+	end
+	if ns.price.latestScan() ~= state.scan then
+		return draw(false)
+	end
+	local tab = currentTab()
+	drawHeader(f)
+	drawNav(f, tab)
+	if LIVE[tab] then
+		LIVE[tab](f.pages[tab], false)
+	end
+end
+
 local ticker
 
 local function show()
@@ -1069,9 +1107,7 @@ local function show()
 	-- The scan's bar and the live answers, once a second while the window shows.
 	if not ticker then
 		ticker = C_Timer.NewTicker(1, function()
-			if windows.frame and windows.frame:IsShown() then
-				redraw()
-			end
+			ns.safely("auction house window", tick)
 		end)
 	end
 end
@@ -1106,6 +1142,10 @@ ns.AuctionHouseWindow = {
 	hide = hide,
 	refresh = refresh,
 	redraw = redraw,
+	-- What the ticker draws each second (the performance check calls it: tests/ahwindow_perf.lua).
+	tick = function()
+		ns.safely("auction house window", tick)
+	end,
 	open = open,
 	shown = function()
 		return windows.frame ~= nil and windows.frame:IsShown()
