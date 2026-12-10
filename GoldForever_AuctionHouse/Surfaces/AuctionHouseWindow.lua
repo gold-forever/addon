@@ -186,7 +186,9 @@ end
 
 local TREE, TREE_ROW, TREE_ROWS = 160, 16, 29
 local LIST_W, BROWSE_ROWS = 380, 17
-local LISTINGS = 6
+local LISTINGS = 5
+local DETAIL_W = 902 - (TREE + 8 + LIST_W + 12) -- the page's width less the tree and the list
+local CHART_W, CHART_H = DETAIL_W - 22, 104
 local FILTERS = 38 -- the search row's height and the gap under it
 
 local RARITY = { { -1, "All" }, { 0, "Poor" }, { 1, "Common" }, { 2, "Uncommon" }, { 3, "Rare" }, { 4, "Epic" } }
@@ -366,26 +368,27 @@ local function buildBrowse(page)
 		{ button = "Buy", width = 110 } }, LISTINGS, ROW, { icon = false })
 	d.listings:SetPoint("TOPLEFT", 0, -86)
 	d.listings:SetPoint("RIGHT", d, "RIGHT", -6, 0)
+	-- Market value, lowest buyout and vendor price, side by side.
 	d.facts = {}
+	local third = (DETAIL_W - 28) / 3
 	for i = 1, 3 do
-		local k = UI.Text(d, "", { size = "sm", tone = "accent" })
-		k:SetPoint("TOPLEFT", d.listings, "BOTTOMLEFT", 14, -10 - (i - 1) * 20)
-		local v = UI.Text(d, "", { size = "sm", align = "RIGHT" })
-		v:SetPoint("TOPRIGHT", d.listings, "BOTTOMRIGHT", -8, -10 - (i - 1) * 20)
-		v:SetWidth(240)
+		local k = UI.Text(d, "", { size = "xs", tone = "accent" })
+		k:SetPoint("TOPLEFT", d.listings, "BOTTOMLEFT", 14 + (i - 1) * third, -8)
+		local v = UI.Text(d, "", { size = "sm", medium = true })
+		v:SetPoint("TOPLEFT", k, "BOTTOMLEFT", 0, -3)
 		d.facts[i] = { k, v }
 	end
-	d.lineTitle = UI.Text(d, "Your scans", { size = "xs", tone = "faint" })
-	d.lineTitle:SetPoint("TOPLEFT", d.listings, "BOTTOMLEFT", 14, -78)
-	d.lineRange = UI.Text(d, "", { size = "xs", tone = "muted", align = "RIGHT" })
-	d.lineRange:SetPoint("TOPRIGHT", d.listings, "BOTTOMRIGHT", -8, -78)
-	d.lineBack = UI.solid(d, "BACKGROUND", Theme.color.surfaceSunken)
-	d.lineBack:SetPoint("TOPLEFT", d.listings, "BOTTOMLEFT", 14, -96)
-	d.lineBack:SetPoint("TOPRIGHT", d.listings, "BOTTOMRIGHT", -8, -96)
-	d.lineBack:SetHeight(64)
-	d.line = UI.Sparkline(d, {}, Theme.color.gold)
-	d.line:SetPoint("TOPLEFT", d.lineBack, "TOPLEFT", 6, -6)
-	d.line:SetPoint("BOTTOMRIGHT", d.lineBack, "BOTTOMRIGHT", -6, 6)
+	-- The last 14 days: the site's candles, else the player's own scans'.
+	d.chartTitle = UI.Text(d, "", { size = "xs", tone = "muted" })
+	d.chartTitle:SetPoint("TOPLEFT", d.listings, "BOTTOMLEFT", 14, -50)
+	d.chart = Kit.Candles(d, CHART_W, CHART_H, 14)
+	d.chart:SetPoint("TOPLEFT", d.listings, "BOTTOMLEFT", 14, -66)
+	d.chartFrom = UI.Text(d, "", { size = "xs", tone = "faint" })
+	d.chartFrom:SetPoint("TOPLEFT", d.chart, "BOTTOMLEFT", 0, -3)
+	d.chartTo = UI.Text(d, "", { size = "xs", tone = "faint", align = "RIGHT" })
+	d.chartTo:SetPoint("TOPRIGHT", d.chart, "BOTTOMRIGHT", 0, -3)
+	d.chartRange = UI.Text(d, "", { size = "xs", tone = "muted", align = "CENTER" })
+	d.chartRange:SetPoint("TOP", d.chart, "BOTTOM", 0, -3)
 	d.note = UI.Text(d, "", { size = "xs", wrap = true })
 	d.note:SetPoint("BOTTOMLEFT", 14, 12)
 	d.note:SetPoint("RIGHT", d, "RIGHT", -14, 0)
@@ -461,6 +464,39 @@ local function drawListings(d, id)
 	return list
 end
 
+-- An item's candles, worked out again only when the item, the scans or the companion's file change.
+local function candlesOf(id)
+	local scans, data = Client.scans() or {}, Client.siteData()
+	local newest = scans[#scans]
+	local stamp = table.concat({ id, #scans, tostring(newest and newest.t), tostring(state.scanAt), tostring(type(data) == "table" and data.candles) }, "|")
+	if state.candleStamp ~= stamp then
+		local now = ns.now()
+		local today = now - now % 86400
+		local site = View.siteCandles(data, ns.Prices.mine(), id, today)
+		local own = View.scanCandles(scans, function(s)
+			return state.scan ~= nil and s.market == state.scan.market
+		end, id, today)
+		state.candleStamp, state.candles = stamp, View.pickCandles(site, own)
+	end
+	return state.candles
+end
+
+local function day(t)
+	return date and date("!%d %b", t) or tostring(t)
+end
+
+local function drawCandles(d, id)
+	local c = candlesOf(id)
+	d.chart:Show()
+	d.chart:Draw(c)
+	local enough = c ~= nil and c.have >= 2
+	d.chartTitle:SetText("Last 14 days  " .. (c == nil and "" or c.source == "site" and Kit.tint(Theme.color.accent, "Gold Forever site")
+		or Kit.faint(string.format("from your scans · %d %s with data", c.have, c.have == 1 and "day" or "days"))))
+	d.chartRange:SetText(enough and string.format("low %s  ·  high %s", Kit.money(c.lo), Kit.money(c.hi)) or "")
+	d.chartFrom:SetText(enough and day(c.from) or "")
+	d.chartTo:SetText(enough and day(c.from + 13 * 86400) or "")
+end
+
 local function drawBrowse(page)
 	local items = scanItems()
 	showFilters(page)
@@ -507,8 +543,12 @@ local function drawBrowse(page)
 			pair[1]:SetText("")
 			pair[2]:SetText("")
 		end
-		d.line:Set({})
-		d.lineRange:SetText("")
+		d.chartTitle:SetText("")
+		d.chartRange:SetText("")
+		d.chartFrom:SetText("")
+		d.chartTo:SetText("")
+		d.chart:Draw(nil)
+		d.chart:Hide()
 		return
 	end
 	d.name:SetText(Kit.itemName(id))
@@ -522,26 +562,14 @@ local function drawBrowse(page)
 	local m, vendor = market(id), ns.price.vendor(id)
 	local facts = {
 		{ "Market value", money(m) },
-		{ "Lowest buyout", money(it and it.cheapest) .. (it and m and ("  " .. Kit.verdict(View.verdict(it.cheapest, m))) or "") },
+		{ "Lowest buyout", money(it and it.cheapest) },
 		{ "Vendor pays", money(vendor) },
 	}
 	for i, pair in ipairs(d.facts) do
 		pair[1]:SetText(facts[i][1])
 		pair[2]:SetText(facts[i][2])
 	end
-	local line = View.priceLine(Client.scans(), function(s)
-		return state.scan ~= nil and s.market == state.scan.market
-	end, id)
-	d.line:Set(line)
-	if #line >= 2 then
-		local lo, hi = math.huge, 0
-		for _, v in ipairs(line) do
-			lo, hi = math.min(lo, v), math.max(hi, v)
-		end
-		d.lineRange:SetText(string.format("%d scans  ·  low %s  ·  high %s", #line, Kit.money(lo), Kit.money(hi)))
-	else
-		d.lineRange:SetText(Kit.faint("a line after two scans"))
-	end
+	drawCandles(d, id)
 	d.note:SetText(Kit.note("shop"))
 end
 

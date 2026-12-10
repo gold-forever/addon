@@ -54,9 +54,11 @@ automating the game is against Blizzard's terms.
 | `batchOne` | Create of 1, half cast: the batch bar of one segment, "0 / 1 crafted" |
 | `batchForty` | Create all of 40, 12 crafted: 40 segments, their dividers kept (above 60 they drop) |
 | `enchant` | Enchanting at 225, Enchant Boots - Stamina chosen: an enchant's reagents (5 Vision Dust), Create all (2) from the bags, "-" for its sale and profit |
-| `ahBrowse` | Gold Forever: Auction House (a concept, turned on): Browse on three scans of the character's own, Black Lotus chosen with its live listings and price line |
+| `ahBrowse` | Gold Forever: Auction House (a concept, turned on): Browse on three scans of the character's own, Black Lotus chosen with its live listings and its candles |
 | `ahCategories` | Browse with the category tree open at Armor > Cloth, its slots under it |
 | `ahFiltered` | Browse filtered: Armor of levels 50 to 57, rare or better, grouped by subclass |
+| `ahCandlesSite` | Browse, Black Lotus's last 14 days as the site's candles (a made-up `GoldForeverData.candles`, `G.siteCandles`), one day missing |
+| `ahCandlesScans` | Browse, Black Lotus's candles built from the character's own scans: eleven days with data |
 | `ahSell` | the same on Sell: ten bag items priced by the selling rules, with their deposits |
 | `ahAuctions` | My auctions: five auctions checked, three undercut, the side panel turned off with `/gf ah` |
 | `ahShopping` | Shopping: the materials of four crafts on the Professions shopping list |

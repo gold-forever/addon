@@ -144,6 +144,12 @@ function Client.deposit(row, duration, quantity)
 	end
 end
 
+-- The companion's file of the site's figures for candles (GoldForeverData, gold-forever#444): whatever it
+-- holds, read defensively by AuctionHouseView.siteCandles; nil without it.
+function Client.siteData()
+	return GoldForeverData
+end
+
 -- The player's own scans as the save keeps them (Recording/Market.lua), for an item's price line.
 function Client.scans()
 	return ns.db().scans

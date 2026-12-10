@@ -299,3 +299,98 @@ function Kit.cancelNext()
 		ns.AuctionPanel.cancelNext()
 	end
 end
+
+-- An item's days as candles (AuctionHouseView's site or scan candles), `width` by `height`: a candle a day
+-- (open to close, green up and red down, a wick from low to high) over a row of amount bars. A hover shows
+-- the day's numbers. c:Draw(candles): with fewer than two days of data, `say` (a text) in their place.
+local AMOUNT = 22 -- the amount bars' height, under a 4-pixel gap
+function Kit.Candles(parent, width, height, days)
+	local c = CreateFrame("Frame", nil, parent)
+	c:SetSize(width, height)
+	c.back = UI.solid(c, "BACKGROUND", Theme.color.surfaceSunken)
+	c.back:SetAllPoints()
+	c.rule = UI.solid(c, "BORDER", Theme.color.border)
+	c.rule:SetHeight(1)
+	c.rule:SetPoint("BOTTOMLEFT", 4, AMOUNT + 4)
+	c.rule:SetPoint("BOTTOMRIGHT", -4, AMOUNT + 4)
+	c.say = UI.Text(c, "", { size = "xs", tone = "muted", wrap = true, align = "CENTER" })
+	c.say:SetPoint("LEFT", 16, 0)
+	c.say:SetPoint("RIGHT", -16, 0)
+	local step = (width - 8) / days
+	local priceH = height - AMOUNT - 4 - 12 -- room for the candles, 6 pixels clear above and below
+	c.cols = {}
+	for i = 1, days do
+		local col = CreateFrame("Button", nil, c)
+		col:SetSize(step, height)
+		col:SetPoint("BOTTOMLEFT", 4 + (i - 1) * step, 0)
+		col.hover = UI.solid(col, "BACKGROUND", Theme.color.surfaceHover)
+		col.hover:SetAllPoints()
+		col.hover:Hide()
+		col.wick = UI.solid(col, "ARTWORK", Theme.color.success)
+		col.wick:SetWidth(1)
+		col.body = UI.solid(col, "OVERLAY", Theme.color.success)
+		col.body:SetWidth(math.max(3, math.floor(step * 0.6)))
+		col.bar = UI.solid(col, "ARTWORK", Theme.color.chartMuted)
+		col.bar:SetWidth(math.max(3, math.floor(step * 0.6)))
+		col:SetScript("OnEnter", function(self)
+			local d = self.day
+			if not d then
+				return
+			end
+			self.hover:Show()
+			if GameTooltip then
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:AddLine(date and date("!%a %d %b", d.t) or tostring(d.t), 1, 1, 1)
+				for _, row in ipairs({ { "Open", d.o }, { "High", d.h }, { "Low", d.l }, { "Close", d.c } }) do
+					GameTooltip:AddDoubleLine(row[1], Kit.money(row[2]), 0.7, 0.7, 0.7, 1, 1, 1)
+				end
+				if d.amount then
+					GameTooltip:AddDoubleLine(d.amountKind == "sold" and "Sold" or "Listed", tostring(d.amount), 0.7, 0.7, 0.7, 1, 1, 1)
+				end
+				GameTooltip:Show()
+			end
+		end)
+		col:SetScript("OnLeave", function(self)
+			self.hover:Hide()
+			if GameTooltip then
+				GameTooltip:Hide()
+			end
+		end)
+		c.cols[i] = col
+	end
+	function c:Draw(candles)
+		local enough = candles ~= nil and candles.have >= 2
+		self.say:SetText(enough and "" or (candles and string.format("Not enough history yet: %d day with data. A candle a day once there are two.", candles.have)
+			or "No history of this item yet."))
+		self.rule:SetShown(enough)
+		local lo, hi = enough and candles.lo, enough and candles.hi
+		local span = enough and math.max(1, hi - lo) or 1
+		local function y(p)
+			return AMOUNT + 4 + 6 + (hi == lo and priceH / 2 or (p - lo) / span * priceH)
+		end
+		for i, col in ipairs(self.cols) do
+			local d = enough and candles.days[i] or false
+			col.day = d or nil
+			col.wick:SetShown(d ~= false)
+			col.body:SetShown(d ~= false)
+			col.bar:SetShown(d ~= false and (d.amount or 0) > 0)
+			if d then
+				local hex = d.c >= d.o and Theme.color.success or Theme.color.danger
+				for _, t in ipairs({ col.wick, col.body }) do
+					local r, g, b = Theme.rgb(hex)
+					t:SetVertexColor(r, g, b, 1)
+					t:ClearAllPoints()
+				end
+				local top, bottom = y(math.max(d.o, d.c)), y(math.min(d.o, d.c))
+				col.body:SetPoint("BOTTOM", col, "BOTTOM", 0, bottom)
+				col.body:SetHeight(math.max(2, top - bottom))
+				col.wick:SetPoint("BOTTOM", col, "BOTTOM", 0, y(d.l))
+				col.wick:SetHeight(math.max(1, y(d.h) - y(d.l)))
+				col.bar:ClearAllPoints()
+				col.bar:SetPoint("BOTTOM", col, "BOTTOM", 0, 2)
+				col.bar:SetHeight(math.max(1, (d.amount or 0) / math.max(1, candles.top) * (AMOUNT - 2)))
+			end
+		end
+	end
+	return c
+end

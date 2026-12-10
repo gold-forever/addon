@@ -495,6 +495,33 @@ S.ahFiltered = { title = "Auction House: Browse filtered, Armor of levels 50 to 
 	ns.AuctionHouseWindow.choose(18405)
 	G.wait(1)
 end }
+-- The item detail's candles: the site's when the companion wrote them; else built from the character's own
+-- scans, here eight days of them, two or three a day.
+S.ahCandlesSite = { title = "Auction House: Browse, Black Lotus's last 14 days from the site's candles", play = function(G, ns)
+	G.siteCandles(ns, { 13468, 14342 })
+	auctionHouse("browse")(G, ns)
+	ns.AuctionHouseWindow.choose(13468)
+	G.wait(1)
+end }
+local function ownScans(G, ns)
+	local today = GetServerTime() - GetServerTime() % 86400
+	local m = G.data.prices[13468].market
+	for _, day in ipairs({ 12, 11, 9, 8, 7, 5, 4, 3 }) do
+		for k, at in ipairs({ 3, 10, 19 }) do
+			if not (k == 3 and day % 2 == 0) then
+				local unit = math.floor(m * (0.92 + math.sin(day * 1.3 + k) * 0.08 + (day < 6 and 0.06 or 0)))
+				table.insert(ns.db().scans, { t = today - day * 86400 + at * 3600, kind = "targeted", market = ns.market(string.lower(ns.me().faction or "?")),
+					rows = { string.format("13468,%d,%d,1;13468,%d,%d,1", unit, 3 + (day * k) % 9, math.floor(unit * 1.1), 6 + day % 5) } })
+			end
+		end
+	end
+	table.sort(ns.db().scans, function(a, b) return a.t < b.t end)
+end
+S.ahCandlesScans = { title = "Auction House: Browse, Black Lotus's candles from the character's own scans", play = function(G, ns)
+	auctionHouse("browse", ownScans)(G, ns)
+	ns.AuctionHouseWindow.choose(13468)
+	G.wait(1)
+end }
 S.ahSell = { title = "Auction House: Sell, the bags priced by the selling rules", play = auctionHouse("sell") }
 -- The side panel turned off with /gf ah: the window builds it out of sight all the same.
 S.ahAuctions = { title = "Auction House: My auctions, checked, three undercut; the side panel turned off with /gf ah", play = auctionHouse("auctions", function(G, ns)
@@ -530,6 +557,6 @@ S.ahScanning = { title = "Auction House: a full scan being read", play = functio
 end }
 
 S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "batchBar", "batchOne", "batchForty", "enchant",
-	"ahBrowse", "ahSell", "ahAuctions", "ahShopping", "ahDeals", "ahScanning", "ahCategories", "ahFiltered" }
+	"ahBrowse", "ahSell", "ahAuctions", "ahShopping", "ahDeals", "ahScanning", "ahCategories", "ahFiltered", "ahCandlesSite", "ahCandlesScans" }
 
 return S

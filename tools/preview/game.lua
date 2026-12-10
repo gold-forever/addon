@@ -623,6 +623,35 @@ function G.seed(ns)
 	end
 end
 
+-- The site's candles as the companion will write them (gold-forever#444, not produced yet): GoldForeverData
+-- .candles[market][item] = { from, d = { { o, h, l, c, listed, sold } or false, ... } }, the last 14 UTC days up
+-- to today, for `ids`, around each item's fixture market value; made up, a steady wobble with a dip in the
+-- middle, and one day (five days ago) missing.
+function G.siteCandles(ns, ids)
+	local client = ns.db().client
+	local markets = ns.Prices.markets(ns.market(string.lower(ns.me().faction or "?")), client.interface, client.portal)
+	local today = NOW - NOW % 86400
+	local per = {}
+	for _, id in ipairs(ids) do
+		local m = DATA.prices[id].market
+		local d, close = {}, math.floor(m * 1.04)
+		for i = 1, 14 do
+			local open = close
+			local swing = math.sin(i * 1.7) * 0.06 - (i >= 6 and i <= 8 and 0.05 or 0) + (i >= 11 and 0.03 or 0)
+			close = math.floor(m * (1 + swing))
+			local high = math.floor(math.max(open, close) * (1.02 + (i % 3) * 0.01))
+			local low = math.floor(math.min(open, close) * (0.97 - (i % 2) * 0.015))
+			local listed = 80 + (i * 37) % 60
+			d[i] = i == 9 and false or { open, high, low, close, listed, math.floor(listed * (0.3 + (i % 4) * 0.08)) }
+		end
+		per[id] = { from = today - 13 * 86400, d = d }
+	end
+	GoldForeverData = { candles = {} }
+	for _, key in ipairs(markets) do
+		GoldForeverData.candles[key] = per
+	end
+end
+
 -- A slash command typed in the chat box, as the client hands it to the addon's handler.
 function G.slash(text)
 	local command, rest = text:match("^(%S+)%s*(.*)$")

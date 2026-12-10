@@ -1,6 +1,7 @@
 -- Gold Forever: Auction House (a concept), what the window reads out of the player's own scans: each item's
--- cheapest unit and market value in a scan, a listing's verdict against the market value, the Browse
--- groups, the deals of a scan and an item's price line over the scans. Pure: the client is not read here.
+-- cheapest unit and market value in a scan, a listing's verdict against the market value, Browse's filters
+-- and groups, the deals of a scan, and an item's last 14 days as candles (the site's, else the scans').
+-- Pure: the client is not read here.
 
 local _, ns = ...
 local Encode = ns.Encode
@@ -342,23 +343,120 @@ function View.deals(items, vendorOf, marketOf, scan)
 	return out
 end
 
--- An item's cheapest unit in each full scan `same(scan)` keeps, oldest first.
-function View.priceLine(scans, same, id)
+-- Candles: an item's last 14 days, a candle a day ---------------------------------------------------------
+-- Each: { days = 14 entries oldest first, a day { t, o, h, l, c, amount, amountKind ("sold" or "listed") } or
+-- false; from (the first day's start, UTC); have (days with data); lo, hi (the lowest low and highest high);
+-- top (the biggest amount); source ("site" or "scans") }. The window ends at the last day with data, today at
+-- the latest.
+
+local DAY, DAYS = 86400, 14
+local MAX = Encode.MAX_COPPER
+
+local function price(x)
+	return type(x) == "number" and x > 0 and x <= MAX and x or nil
+end
+local function count(x)
+	return type(x) == "number" and x >= 0 and x <= MAX and math.floor(x) or nil
+end
+
+-- byDay: day start -> a day; the 14 days up to the last with data (not after today); nil without one.
+local function window(byDay, today, source)
+	local last
+	for t in pairs(byDay) do
+		if t <= today and (not last or t > last) then
+			last = t
+		end
+	end
+	if not last then
+		return nil
+	end
+	local out = { days = {}, from = last - (DAYS - 1) * DAY, have = 0, top = 0, source = source }
+	for i = 1, DAYS do
+		local d = byDay[out.from + (i - 1) * DAY] or false
+		out.days[i] = d
+		if d then
+			out.have = out.have + 1
+			out.lo = math.min(out.lo or d.l, d.l)
+			out.hi = math.max(out.hi or d.h, d.h)
+			out.top = math.max(out.top, d.amount or 0)
+		end
+	end
+	return out
+end
+
+-- The site's candles when the companion wrote them: data.candles[market][item] = { from (UTC day start),
+-- d = { { o, h, l, c, listed, sold } or false, ... } } oldest first (gold-forever#444, not produced yet, so
+-- read defensively: anything unexpected is a missing day, or no candles at all). The first of `markets`
+-- (the server's keys) that has the item; amount: sold, else listed.
+function View.siteCandles(data, markets, id, today)
+	local all = type(data) == "table" and type(data.candles) == "table" and data.candles or nil
+	if not all or type(markets) ~= "table" then
+		return nil
+	end
+	for _, key in ipairs(markets) do
+		local market = all[key]
+		local e = type(market) == "table" and (market[id] or market[tostring(id)]) or nil
+		if type(e) == "table" and type(e.from) == "number" and type(e.d) == "table" then
+			local from = e.from - e.from % DAY
+			local byDay = {}
+			for i, x in ipairs(e.d) do
+				if type(x) == "table" then
+					local o, h, l, c = price(x[1]), price(x[2]), price(x[3]), price(x[4])
+					if o and h and l and c and h >= math.max(o, c) and l <= math.min(o, c) then
+						local sold, listed = count(x[6]), count(x[5])
+						local t = from + (i - 1) * DAY
+						byDay[t] = { t = t, o = o, h = h, l = l, c = c, amount = sold or listed, amountKind = sold and "sold" or "listed" }
+					end
+				end
+			end
+			return window(byDay, today, "site")
+		end
+	end
+	return nil
+end
+
+-- Candles from the player's own scans that `same(scan)` keeps (any kind that lists the item): each day's
+-- first, highest, lowest and last lowest buyout; amount: the units listed in its last scan.
+function View.scanCandles(scans, same, id, today)
 	local list = {}
 	for _, s in ipairs(scans or {}) do
-		if s.kind == "full" and same(s) then
-			local it = View.items(s)[id]
-			if it then
-				list[#list + 1] = { t = s.t, unit = it.cheapest }
+		if type(s.t) == "number" and same(s) then
+			local l = View.listings(s, id)
+			if l[1] then
+				local units = 0
+				for _, x in ipairs(l) do
+					units = units + x.units
+				end
+				list[#list + 1] = { t = s.t, unit = l[1].unit, units = units }
 			end
 		end
 	end
 	table.sort(list, function(a, b)
 		return a.t < b.t
 	end)
-	local out = {}
-	for i, p in ipairs(list) do
-		out[i] = p.unit
+	local byDay = {}
+	for _, p in ipairs(list) do
+		local t = p.t - p.t % DAY
+		local d = byDay[t]
+		if not d then
+			d = { t = t, o = p.unit, h = p.unit, l = p.unit, amountKind = "listed" }
+			byDay[t] = d
+		end
+		d.h, d.l, d.c, d.amount = math.max(d.h, p.unit), math.min(d.l, p.unit), p.unit, p.units
 	end
-	return out
+	return window(byDay, today, "scans")
+end
+
+-- The candles to show: the site's when it has two days or more, else the scans' when they have, else the
+-- one with more days (the site's on a tie); nil with neither.
+function View.pickCandles(site, scans)
+	if site and site.have >= 2 then
+		return site
+	elseif scans and scans.have >= 2 then
+		return scans
+	end
+	if site and scans then
+		return scans.have > site.have and scans or site
+	end
+	return site or scans
 end

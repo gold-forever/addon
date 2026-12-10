@@ -1,6 +1,6 @@
 -- Gold Forever: Auction House (a concept): what the window reads out of the player's own scans. An item's
 -- cheapest unit and market value in a scan, a listing's verdict against the market value, the Browse
--- groups, the deals of the latest scan, and an item's price line over the scans.
+-- groups and filters, the deals of the latest scan, and an item's candles (the site's, else the scans').
 
 local ns = {}
 loadEncode(ns)
@@ -89,21 +89,6 @@ local ordered = V.deals({ [1] = { cheapest = 50 }, [2] = { cheapest = 10 }, [3] 
 eq(ordered[1].id .. "," .. ordered[2].id .. "," .. ordered[3].id, "3,2,1", "by gain a unit, not by item")
 local none = V.deals(items, function() return nil end, function(id) return id == 10221 and 60000 or nil end)
 eq(#none, 0, "Arcane Sash at 5/6 of market is no deal")
-
--- The price line: an item's cheapest unit in each full scan of the market, oldest first --------------------
-
-local scans = {
-	scan(300, "m", { "2589,90,5,1,4" }),
-	scan(100, "m", { "2589,120,5,1,4" }),
-	scan(200, "other", { "2589,1,5,1,4" }),
-	{ t = 250, kind = "targeted", market = "m", rows = { "2589,5,5,1,4" } },
-	scan(150, "m", { "2447,5,5,1,4" }),
-	scan(400, "m", { "2589,100,5,1,4" }),
-}
-local line = V.priceLine(scans, function(x) return x.market == "m" end, 2589)
-eq(#line, 3, "three full scans of the market list it")
-eq(table.concat(line, ","), "120,90,100", "oldest first, the cheapest unit in each")
-eq(#V.priceLine(scans, function(x) return x.market == "m" end, 999), 0, "an item never listed: no line")
 
 -- Browse's filters, as the classic Browse has them: name, level range, rarity, usable items, the category tree -----
 
@@ -238,6 +223,84 @@ eq(same(V.pick({ class = 4, sub = 1 }, { class = 4, sub = 1 }), { class = 4 }), 
 eq(same(V.pick({ class = 4, sub = 1, slot = "INVTYPE_HEAD" }, { class = 4, sub = 1, slot = "INVTYPE_HEAD" }), { class = 4, sub = 1 }), true, "Head again: back to Cloth")
 eq(same(V.pick({ class = 4, sub = 1 }, { class = 4 }), { class = 4 }), true, "Armor from under it: Armor, closed down to it")
 eq(same(V.pick({ class = 4 }, nil), nil), true, "All picked")
+
+-- Candles in the item detail: the site's when the companion wrote them, else the player's own scans -------------
+
+local DAY = 86400
+local TODAY = 20000 * DAY -- a UTC day's start
+local function day(n) return TODAY - n * DAY end -- n days ago
+
+-- The site's: GoldForeverData.candles[market][item] = { from, d = { {o,h,l,c,listed,sold} or false, ... } }.
+local function siteData(from, d) return { candles = { ["eu-m"] = { [13468] = { from = from, d = d } } } } end
+local site = V.siteCandles(siteData(day(2), { { 100, 130, 90, 120, 40, 12 }, false, { 120, 125, 80, 85, 30 } }), { "eu-m" }, 13468, TODAY)
+eq(site.source, "site", "the site's")
+eq(#site.days, 14, "fourteen days")
+eq(site.have, 2, "two days with data, one missing")
+eq(site.from, day(13), "ending at the last day with data, today")
+local first, gap, last = site.days[12], site.days[13], site.days[14]
+eq(first.t .. ":" .. first.o .. "," .. first.h .. "," .. first.l .. "," .. first.c, day(2) .. ":100,130,90,120", "a day: open, high, low, close")
+eq(first.amount .. ":" .. first.amountKind, "12:sold", "its amount: sold")
+eq(gap, false, "a missing day: false")
+eq(last.amount .. ":" .. last.amountKind, "30:listed", "no sold: listed instead")
+eq(site.days[1], false, "days before `from`: missing")
+eq(site.lo .. ":" .. site.hi .. ":" .. site.top, "80:130:30", "the scale: lowest low, highest high, biggest amount")
+-- A zero sold is a sold of zero, not a missing one.
+eq(V.siteCandles(siteData(TODAY, { { 1, 1, 1, 1, 5, 0 } }), { "eu-m" }, 13468, TODAY).days[14].amount, 0, "sold 0 stays 0")
+-- Old data: the window ends at its last day, not today.
+local old = V.siteCandles(siteData(day(20), { { 5, 6, 4, 5, 1, 1 }, { 5, 7, 5, 6, 1, 1 } }), { "eu-m" }, 13468, TODAY)
+eq(old.from .. ":" .. old.days[14].t, day(32) .. ":" .. day(19), "data that stops 19 days ago: the window ends then")
+-- Days after today (a clock ahead) are left out.
+local ahead = V.siteCandles(siteData(TODAY, { { 5, 6, 4, 5, 1, 1 }, { 9, 9, 9, 9, 1, 1 } }), { "eu-m" }, 13468, TODAY)
+eq(ahead.days[14].t .. ":" .. ahead.have, TODAY .. ":1", "tomorrow's day: left out")
+-- The second market key when the first has none.
+eq(V.siteCandles(siteData(TODAY, { { 1, 2, 1, 2, 3, 4 } }), { "us-x", "eu-m" }, 13468, TODAY).have, 1, "the first market that has the item")
+-- Read defensively: the table is not produced yet (gold-forever#444).
+eq(V.siteCandles(nil, { "eu-m" }, 13468, TODAY), nil, "no data file: none")
+eq(V.siteCandles({}, { "eu-m" }, 13468, TODAY), nil, "no candles table: none")
+eq(V.siteCandles("junk", { "eu-m" }, 13468, TODAY), nil, "not a table: none")
+eq(V.siteCandles({ candles = { ["eu-m"] = { [13468] = { from = "x", d = {} } } } }, { "eu-m" }, 13468, TODAY), nil, "no start day: none")
+eq(V.siteCandles({ candles = { ["eu-m"] = { [13468] = { from = TODAY } } } }, { "eu-m" }, 13468, TODAY), nil, "no days: none")
+eq(V.siteCandles(siteData(TODAY, { { 1, 2, 1, 2 } }), nil, 13468, TODAY), nil, "no market keys: none")
+eq(V.siteCandles(siteData(TODAY, { false }), { "eu-m" }, 13468, TODAY), nil, "only missing days: none")
+local bad = V.siteCandles(siteData(day(3), { { 100, 90, 80, 95, 1, 1 }, { "a", 1, 1, 1 }, { -5, 1, 1, 1 }, { 10, 12, 9, 11, 1, 1 } }), { "eu-m" }, 13468, TODAY)
+eq(bad.have .. ":" .. tostring(bad.days[11]) .. ":" .. tostring(bad.days[12]) .. ":" .. tostring(bad.days[13]), "1:false:false:false",
+	"a high under the open, text, a negative price: each a missing day")
+local unbounded = V.siteCandles(siteData(day(2), { { -5, 1, -6, 1, 1, 1 }, { 1, 1e15, 1, 1, 1, 1 }, { 10, 12, 9, 11, 1, 1 } }), { "eu-m" }, 13468, TODAY)
+eq(unbounded.have .. ":" .. tostring(unbounded.days[12]) .. ":" .. tostring(unbounded.days[13]), "1:false:false",
+	"a price under zero or past a million gold, even with its high and low in order: a missing day")
+eq(V.siteCandles(siteData(TODAY + 3600, { { 1, 2, 1, 2, 3, 4 } }), { "eu-m" }, 13468, TODAY).days[14].t, TODAY, "a start inside a day: that day")
+
+-- The player's own scans: each day's scans of the market, oldest first; the item's lowest buyout in each.
+local own = {
+	scan(day(1) + 100, "m", { "13468,200,5,1,4" }),
+	scan(day(1) + 900, "m", { "13468,150,3,1,4", "13468,170,9,1,4" }),
+	scan(day(1) + 500, "m", { "13468,260,4,1,4" }),
+	scan(day(1) + 700, "other", { "13468,1,99,1,4" }),
+	{ t = TODAY + 50, kind = "targeted", market = "m", rows = { "13468,180,6,1,4" } },
+	scan(TODAY + 10, "m", { "2589,5,5,1,4" }),
+	scan(day(4) + 1, "m", { "13468,300,2,1,4" }),
+}
+local mine = V.scanCandles(own, function(x) return x.market == "m" end, 13468, TODAY)
+eq(mine.source .. ":" .. mine.have, "scans:3", "three days of the player's scans list it")
+local d1 = mine.days[13]
+eq(d1.o .. "," .. d1.h .. "," .. d1.l .. "," .. d1.c, "200,260,150,150", "a day of three scans: first, highest, lowest, last")
+eq(d1.amount .. ":" .. d1.amountKind, "12:listed", "its amount: the units listed in its last scan")
+eq(mine.days[14].o .. "," .. mine.days[14].c, "180,180", "a targeted scan counts: one scan, open and close the same")
+eq(mine.days[12], false, "a day without a scan of it: missing")
+eq(mine.days[10].c, 300, "four days ago")
+eq(mine.days[11], false, "and the day between")
+eq(V.scanCandles({}, function() return true end, 13468, TODAY), nil, "no scans: none")
+eq(V.scanCandles(own, function(x) return x.market == "m" end, 999, TODAY), nil, "an item never scanned: none")
+
+-- Which to show: the site's when it has two days or more, else the scans' when they have, else the one with more.
+local one = V.siteCandles(siteData(TODAY, { { 1, 2, 1, 2, 3, 4 } }), { "eu-m" }, 13468, TODAY)
+eq(V.pickCandles(site, mine).source, "site", "the site's first")
+eq(V.pickCandles(nil, mine).source, "scans", "no site candles: the scans'")
+eq(V.pickCandles(one, mine).source, "scans", "a single site day: the scans' three instead")
+local oneScan = V.scanCandles({ own[5] }, function() return true end, 13468, TODAY)
+eq(V.pickCandles(one, oneScan).source, "site", "both a single day: the site's")
+eq(V.pickCandles(nil, oneScan).have, 1, "one day only: still given, the window says there is not enough")
+eq(V.pickCandles(nil, nil), nil, "neither: none")
 
 -- The core loads it (Tools/AuctionState.lua): at the auction house after the panel, only while turned on -------
 
