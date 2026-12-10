@@ -216,6 +216,21 @@ eq(PV.clock(3600), "1:00:00", "an hour: h:mm:ss")
 eq(PV.clock(3723), "1:02:03", "over an hour")
 eq(PV.clock(nil), "", "no time: nothing")
 
+-- Create all's count (addon#107): the client's when above 0, else what the bags make.
+local fireOil = { { id = 3371, needed = 1 }, { id = 6359, needed = 2 } }
+local bags = function(held) return function(id) return held[id] or 0 end end
+eq(PV.craftable(3, fireOil, bags({})), 3, "the client's count when it gives one")
+eq(PV.craftable(0, fireOil, bags({ [3371] = 1, [6359] = 2 })), 1, "the client says 0: 1/1 vial and 2/2 snapper make one")
+eq(PV.craftable(nil, fireOil, bags({ [3371] = 5, [6359] = 7 })), 3, "the fewest crafts any reagent makes: floor(7 / 2)")
+eq(PV.craftable(0, fireOil, bags({ [3371] = 5 })), 0, "a reagent missing: none")
+eq(PV.craftable(0, nil, bags({})), 0, "no reagents known: none")
+eq(PV.craftable(0, {}, bags({})), 0, "an empty list makes none either")
+
+-- The list's tabs fitted to their row (addon#107): the padding each label gets.
+eq(PV.fitTabs({ 60, 70, 20, 30 }, 400, 4, 28, 8), 28, "room enough: the full padding")
+eq(PV.fitTabs({ 80, 90, 20, 30 }, 318, 4, 28, 8), 21, "too wide: the padding shrunk to fit (220 + 12 gaps, 86 left for 4)")
+eq(PV.fitTabs({ 120, 130, 40, 40 }, 318, 4, 28, 8), 8, "never under the least")
+
 -- The best craft today: learned, with a profit, not gear.
 local best = PV.best({ r(1, "A", "orange", 900), r(2, "B", "orange", 4000, false), r(3, "C", "grey", 1200), r(4, "D", "grey", 5000) }, function(x) return x.id == 4 end)
 eq(best and best.id, 3, "the most profitable learned recipe that is not gear")

@@ -14,14 +14,13 @@ local Theme, UI = ns.Theme, ns.UI
 local View, Client, Kit, Shopping, Path = ns.ProfessionsView, ns.ProfessionsClient, ns.ProfessionsKit, ns.ProfessionsShopping, ns.ProfessionsPath
 local F = ns.DataFormat.field
 
-local W, H = 860 + Kit.RAIL, 608
+local W, H = 860 + Kit.RAIL, 616
 local LIST_W, ROW, ROWS = 330, 22, 16
 local ICON, BIG_ICON = 18, 40
 local REAGENTS, REAGENT_ROW = 8, 22
-local TOP_OF_COLUMNS = 182
+local TOP_OF_COLUMNS = 190
 local STRIP = 28
-local CAST = 12 -- the batch bar's line, kept under the skill bar whether crafting or not
-local CLOCK_W = 40 -- room for the batch's time left, up to h:mm:ss
+local CAST = 20 -- the batch bar's line, kept under the skill bar whether crafting or not
 local LINGER = 1.5 -- seconds a batch's bar stays once it is done or stopped
 local HEAD_ROW = 16
 local TAB_PAD, TAB_PAD_LEAST, TAB_GAP = 28, 10, 4
@@ -179,23 +178,25 @@ local function build()
 	f.bar:SetPoint("TOPLEFT", 14, -84)
 	f.bar:SetPoint("TOPRIGHT", -14, -84)
 
-	-- The batch bar's line under it (addon#108), empty but while crafting: the batch's time left, a segment a
-	-- craft with the recipe's name and "23 / 33 crafted", the item's icon. A line of its own, so nothing moves.
+	-- The batch bar's line under it (addon#108), empty but while crafting: a segment a craft with the batch's
+	-- time left, the recipe's name and "23 / 33 crafted" on it, the item's icon at its end. A line of its own,
+	-- so nothing moves.
 	local cast = CreateFrame("Frame", nil, p)
 	cast:SetPoint("TOPLEFT", f.bar, "BOTTOMLEFT", 0, -4)
 	cast:SetPoint("RIGHT", f, "RIGHT", -14, 0)
 	cast:SetHeight(CAST)
 	cast.bar = UI.Bar(cast, 1, {}, CAST)
-	cast.bar:SetPoint("LEFT", CLOCK_W, 0)
+	cast.bar:SetPoint("LEFT")
 	cast.bar:SetPoint("RIGHT", -(CAST + 4), 0)
 	cast.dividers = {}
-	cast.clock = UI.Text(cast.bar, "", { size = "xs", medium = true, align = "RIGHT" })
-	cast.clock:SetPoint("RIGHT", cast.bar, "LEFT", -6, 0)
-	cast.name = UI.Text(cast.bar, "", { size = "xs", medium = true, outline = true })
-	cast.name:SetPoint("LEFT", 6, 0)
-	cast.count = UI.Text(cast.bar, "", { size = "xs", outline = true, align = "RIGHT" })
+	cast.clock = UI.Text(cast.bar, "", { size = "sm", medium = true, outline = true })
+	cast.clock:SetPoint("LEFT", 6, 0)
+	cast.name = UI.Text(cast.bar, "", { size = "sm", outline = true })
+	cast.name:SetPoint("LEFT", cast.clock, "RIGHT", 8, 0)
+	cast.count = UI.Text(cast.bar, "", { size = "sm", outline = true, align = "RIGHT" })
 	cast.count:SetPoint("RIGHT", -6, 0)
 	cast.name:SetPoint("RIGHT", cast.count, "LEFT", -6, 0)
+	-- The item's icon as tall as the bar (Kit.Icon adds its 1 px rim on each side).
 	cast.icon = Kit.Icon(cast.bar, CAST - 2)
 	cast.icon:SetPoint("LEFT", cast.bar, "RIGHT", 4, 0)
 	cast.bar:SetScript("OnUpdate", function()
