@@ -1119,7 +1119,6 @@ ns.Locale.source({
 	"%d%% a point",
 	"%s at %d",
 	"%s is turned off in the AddOns list: turn it on there to use the profession window.",
-	"%s · %d / %d crafted",
 	", %d without a price",
 	"Add to shopping list",
 	"All",

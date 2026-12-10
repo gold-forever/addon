@@ -1,6 +1,6 @@
 -- Gold Forever: Professions, what the profession window shows (design 018): a recipe's colour and its odds
 -- of a skill point, a craft's profit by route (the auction house after its cut, or a vendor: design 016
--- decision 20), the recipe list's groups and order in each mode and tab, the skill bar and a batch's count.
+-- decision 20), the recipe list's groups and order in each mode and tab, the skill bar, a craft's cast and Create all's count.
 -- Pure Lua with no game API, so it is unit-tested outside the client (tests/professions_test.lua).
 
 local _, ns = ...
@@ -273,12 +273,16 @@ function View.professionIcon(line, fromClient)
 	return View.PROFESSION_ICON[line]
 end
 
--- Ticks are drawn up to this many crafts; a bigger batch is a bar alone.
-local MAX_TICKS = 100
-
--- The same bar while a batch is crafted: `done` of `total`, a tick a craft.
-function View.batch(done, total)
-	return { value = math.min(done, total), max = total, ticks = total <= MAX_TICKS and total or 0 }
+-- The profession the window draws (addon#107): the client's read, but one it gives while it updates (none, or
+-- the same profession without a name) leaves the last read standing, so the header stays filled through a craft.
+function View.steady(last, read)
+	if not read then
+		return last
+	end
+	if last and read.line == last.line and (read.name or "") == "" then
+		return last
+	end
+	return read
 end
 
 -- How many crafts Create all makes (addon#107): the client's count when above 0; else what the bags make, the

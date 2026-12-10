@@ -1120,7 +1120,6 @@ ns.Locale.add("zhTW", {
 	["%d%% a point"] = "%d%% 機率加點",
 	["%s at %d"] = "%s（%d）",
 	["%s is turned off in the AddOns list: turn it on there to use the profession window."] = "%s 在插件列表中已停用：請在那裡啟用，才能使用專業技能視窗。",
-	["%s · %d / %d crafted"] = "%s · 已製作 %d / %d",
 	[", %d without a price"] = "，%d 個無價格",
 	["Add to shopping list"] = "加入購物清單",
 	["All"] = "全部",

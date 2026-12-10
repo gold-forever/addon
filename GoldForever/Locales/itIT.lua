@@ -1121,7 +1121,6 @@ ns.Locale.add("itIT", {
 	["%d%% a point"] = "%d%% di un punto",
 	["%s at %d"] = "%s a %d",
 	["%s is turned off in the AddOns list: turn it on there to use the profession window."] = "%s è disattivato nell'elenco degli AddOn: attivalo lì per usare la finestra della professione.",
-	["%s · %d / %d crafted"] = "%s · %d / %d creati",
 	[", %d without a price"] = ", %d senza prezzo",
 	["Add to shopping list"] = "Aggiungi alla lista della spesa",
 	["All"] = "Tutte",

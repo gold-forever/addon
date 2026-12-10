@@ -1120,7 +1120,6 @@ ns.Locale.add("zhCN", {
 	["%d%% a point"] = "%d%% 几率加点",
 	["%s at %d"] = "%s（%d）",
 	["%s is turned off in the AddOns list: turn it on there to use the profession window."] = "%s 已在插件列表中禁用：请在那里启用它，才能使用专业窗口。",
-	["%s · %d / %d crafted"] = "%s · 已制作 %d / %d",
 	[", %d without a price"] = "，%d 个无价格",
 	["Add to shopping list"] = "加入购物清单",
 	["All"] = "全部",

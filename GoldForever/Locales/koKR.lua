@@ -1120,7 +1120,6 @@ ns.Locale.add("koKR", {
 	["%d%% a point"] = "%d%% 확률로 1점",
 	["%s at %d"] = "%s (숙련도 %d)",
 	["%s is turned off in the AddOns list: turn it on there to use the profession window."] = "애드온 목록에서 %s 항목이 꺼져 있습니다. 전문 기술 창을 사용하려면 애드온 목록에서 켜십시오.",
-	["%s · %d / %d crafted"] = "%s · %d / %d 제작",
 	[", %d without a price"] = ", 가격 없음 %d",
 	["Add to shopping list"] = "구매 목록에 추가",
 	["All"] = "전체",

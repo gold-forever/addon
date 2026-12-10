@@ -1823,9 +1823,31 @@ do
     UnitCastingInfo = function() return "Bolt of Linen", nil, nil, GetTime() * 1000, GetTime() * 1000 + 2000, true, nil, nil, 2963 end
     fire("UNIT_SPELLCAST_START", "player", "Cast-1", 2963)
     local cast = PW.frame().cast
-    assert(cast:IsShown() and cast.text:GetText() == string.format(T("Creating %s"), "Bolt of Linen"), "the cast bar: " .. tostring(cast.text:GetText()))
+    assert(cast.bar:IsShown() and cast.text:GetText() == string.format(T("Creating %s"), "Bolt of Linen"), "the cast bar: " .. tostring(cast.text:GetText()))
     fire("UNIT_SPELLCAST_STOP", "player", "Cast-1", 2963)
-    assert(not cast:IsShown(), "gone when the cast stops")
+    assert(not cast.bar:IsShown(), "gone when the cast stops")
+    -- The header stays filled through a craft (addon#107): Create keeps the title, the skill bar and the strip as
+    -- they were, and a list update mid-craft that reads the profession nameless and its list empty (as the client
+    -- does while it updates) changes none of them.
+    local w = PW.frame()
+    local function header()
+      return table.concat({ w.heading:GetText(), w.bar.left:GetText(), tostring(w.strip:IsShown()), tostring(#PW.lines() > 0) }, " | ")
+    end
+    local steady = header()
+    C_TradeSkillUI.CraftRecipe = function() end
+    d.create:GetScript("OnClick")(d.create)
+    assert(header() == steady, "Create keeps the header: " .. header() .. " (was " .. steady .. ")")
+    local base, ids = C_TradeSkillUI.GetBaseProfessionInfo, C_TradeSkillUI.GetAllRecipeIDs
+    C_TradeSkillUI.GetBaseProfessionInfo = function() return { professionID = 197 } end
+    C_TradeSkillUI.GetAllRecipeIDs = function() return {} end
+    fire("TRADE_SKILL_LIST_UPDATE")
+    wait(1)
+    assert(header() == steady, "a list update mid-craft keeps the header: " .. header() .. " (was " .. steady .. ")")
+    C_TradeSkillUI.GetBaseProfessionInfo, C_TradeSkillUI.GetAllRecipeIDs = base, ids
+    -- Ended by an interrupt, which the ledger does not record (a craft would change the golden save).
+    fire("UNIT_SPELLCAST_INTERRUPTED", "player", "Cast-1", 2963)
+    assert(header() == steady, "and once the craft ends: " .. header())
+    C_TradeSkillUI.CraftRecipe = nil
     UnitCastingInfo = nil
     C_Item.GetItemCount = itemCount
     PW.redraw()

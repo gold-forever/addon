@@ -365,7 +365,8 @@ S.createAll = {
 	end,
 }
 
--- A batch of 5 mid-craft (addon#107): the first crafted, the second half cast; the cast bar over the strip.
+-- A batch of 5 mid-craft (addon#107): the first crafted, the second half cast; the cast bar on its line under the
+-- skill bar, the bar and the strip steady.
 S.castBar = {
 	title = "Alchemy at 77: Create all of 5, the second craft half cast",
 	play = function(G, ns)

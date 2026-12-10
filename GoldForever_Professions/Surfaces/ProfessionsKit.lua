@@ -188,8 +188,8 @@ function Kit.recipeName(r, mode)
 	return Theme.escape(hex or Theme.color.text) .. r.name .. "|r"
 end
 
--- The skill bar: the fill up to the rank's cap, a label on each side, and a tick a craft while a batch is
--- crafted. bar:Skill(model, left, right) or bar:Batch(model, left, right) (ProfessionsView).
+-- The skill bar: the fill up to the rank's cap, a label on each side. bar:Skill(model, left, right, marks)
+-- (ProfessionsView).
 function Kit.Bar(parent, height)
 	local f = UI.Bar(parent, 1, {}, height or 18)
 	-- The levelling path: its next stop as a gold band past the fill, each step's end a gold mark.
@@ -200,7 +200,6 @@ function Kit.Bar(parent, height)
 	f.left:SetPoint("LEFT", 6, 0)
 	f.right = UI.Text(f, "", { size = "xs", outline = true, align = "RIGHT" })
 	f.right:SetPoint("RIGHT", -6, 0)
-	f.ticks = {}
 	local function place(self, model, left, right)
 		self:Set(model.max > 0 and model.max or 1, { { value = model.value, color = Theme.color.accent } })
 		self.left:SetText(left or "")
@@ -237,33 +236,15 @@ function Kit.Bar(parent, height)
 		end
 	end
 	function f:Skill(model, left, right, marks)
-		self.last = { "Skill", model, left, right, marks }
+		self.last = { model, left, right, marks }
 		place(self, model, left, right)
 		path(self, model, marks)
-		for _, t in ipairs(self.ticks) do
-			t:Hide()
-		end
 	end
-	function f:Batch(model, left, right)
-		self.last = { "Batch", model, left, right }
-		place(self, model, left, right)
-		path(self, model, nil)
-		local width = self:GetWidth() or 0
-		for i = 1, math.max(#self.ticks, model.ticks - 1) do
-			local t = self.ticks[i] or UI.solid(self, "OVERLAY", Theme.color.bg, 0.6)
-			self.ticks[i] = t
-			t:SetWidth(1)
-			t:ClearAllPoints()
-			t:SetPoint("TOPLEFT", width * i / math.max(1, model.ticks), 0)
-			t:SetPoint("BOTTOMLEFT", width * i / math.max(1, model.ticks), 0)
-			t:SetShown(i < model.ticks)
-		end
-	end
-	-- The marks and the ticks placed again once the bar has its width.
+	-- The marks placed again once the bar has its width.
 	f:HookScript("OnSizeChanged", function(self)
 		local last = self.last
 		if last then
-			self[last[1]](self, last[2], last[3], last[4], last[5])
+			self:Skill(last[1], last[2], last[3], last[4])
 		end
 	end)
 	return f

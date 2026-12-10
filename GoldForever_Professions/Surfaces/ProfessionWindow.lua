@@ -1,5 +1,5 @@
 -- Gold Forever: Professions, the profession window (design 018 decisions 2 to 6): in place of the game's,
--- the skill bar along its top (it counts the crafts while a batch is made), Levelling or Crafting, the
+-- the skill bar along its top (steady while crafting: the cast bar under it counts the crafts), Levelling or Crafting, the
 -- Learned / Unlearned / All tabs, the recipes each with its profit, and the chosen recipe's details: its
 -- colour and odds of a point, its reagents (held, in the bags, in the bank, and their cost and source),
 -- what it costs, brings back and earns by route (the AH / vendor switch), an amount, Create and Create all.
@@ -18,8 +18,9 @@ local W, H = 860 + Kit.RAIL, 608
 local LIST_W, ROW, ROWS = 330, 22, 16
 local ICON, BIG_ICON = 18, 40
 local REAGENTS, REAGENT_ROW = 8, 22
-local TOP_OF_COLUMNS = 168
+local TOP_OF_COLUMNS = 182
 local STRIP = 28
+local CAST = 12 -- the cast bar's line, kept under the skill bar whether a craft is cast or not
 local HEAD_ROW = 16
 local TAB_PAD, TAB_PAD_LEAST, TAB_GAP = 28, 10, 4
 -- The font's width in game runs wider than GetStringWidth says on a label not yet drawn: room kept spare.
@@ -175,13 +176,31 @@ local function build()
 	f.bar = Kit.Bar(p, 18)
 	f.bar:SetPoint("TOPLEFT", 14, -84)
 	f.bar:SetPoint("TOPRIGHT", -14, -84)
+
+	-- The cast bar's line under it, empty but while a craft is cast: "Creating Fire Oil 2/5", filling over the
+	-- cast. A line of its own, so nothing above or below moves.
+	local cast = CreateFrame("Frame", nil, p)
+	cast:SetPoint("TOPLEFT", f.bar, "BOTTOMLEFT", 0, -4)
+	cast:SetPoint("RIGHT", f, "RIGHT", -14, 0)
+	cast:SetHeight(CAST)
+	cast.bar = UI.Bar(cast, 1, {}, CAST)
+	cast.bar:SetPoint("LEFT")
+	cast.bar:SetPoint("RIGHT")
+	cast.text = UI.Text(cast.bar, "", { size = "xs", medium = true, outline = true })
+	cast.text:SetPoint("LEFT", 6, 0)
+	cast.bar:SetScript("OnUpdate", function()
+		ns.ProfessionWindow.drawCast()
+	end)
+	cast.bar:Hide()
+	f.cast = cast
+
 	f.note = UI.Text(p, "", { size = "xs", tone = "muted" })
-	f.note:SetPoint("TOPLEFT", f.bar, "BOTTOMLEFT", 0, -8)
+	f.note:SetPoint("TOPLEFT", cast, "BOTTOMLEFT", 0, -8)
 	f.note:SetPoint("RIGHT", f, "RIGHT", -14, 0)
 
 	-- The path strip, in the note's place while levelling: what to do next, Show, + Next path step, Path.
 	local strip = UI.Panel(p, { color = Theme.color.accentSoft, borderColor = Theme.color.border })
-	strip:SetPoint("TOPLEFT", f.bar, "BOTTOMLEFT", 0, -6)
+	strip:SetPoint("TOPLEFT", cast, "BOTTOMLEFT", 0, -4)
 	strip:SetPoint("RIGHT", f, "RIGHT", -14, 0)
 	strip:SetHeight(STRIP)
 	f.strip = strip
@@ -206,25 +225,6 @@ local function build()
 	strip.text = UI.Text(strip, "", { size = "xs" })
 	strip.text:SetPoint("LEFT", 8, 0)
 	strip.text:SetPoint("RIGHT", strip.show, "LEFT", -8, 0)
-
-	-- The cast bar, over the strip while a craft is cast: "Creating Fire Oil 2/5", filling over the cast.
-	local cast = CreateFrame("Frame", nil, p)
-	cast:SetPoint("TOPLEFT", f.bar, "BOTTOMLEFT", 0, -6)
-	cast:SetPoint("RIGHT", f, "RIGHT", -14, 0)
-	cast:SetHeight(STRIP)
-	cast:SetFrameLevel(strip:GetFrameLevel() + 5)
-	cast.bg = UI.solid(cast, "BACKGROUND", Theme.color.bg)
-	cast.bg:SetAllPoints()
-	cast.bar = UI.Bar(cast, 1, {}, 14)
-	cast.bar:SetPoint("LEFT")
-	cast.bar:SetPoint("RIGHT")
-	cast.text = UI.Text(cast.bar, "", { size = "xs", medium = true, outline = true })
-	cast.text:SetPoint("LEFT", 6, 0)
-	cast:SetScript("OnUpdate", function()
-		ns.ProfessionWindow.drawCast()
-	end)
-	cast:Hide()
-	f.cast = cast
 
 	-- The list, on a sunken panel: tabs, search, the recipes in groups; the wheel scrolls it.
 	local list = UI.Panel(p, { color = Theme.color.surfaceSunken, borderColor = Theme.color.border })
@@ -564,13 +564,6 @@ local function drawDetail(f, prof, route)
 end
 
 local function drawBar(f, prof)
-	local batch = state.batch
-	if batch then
-		local model = View.batch(batch.done, batch.total)
-		f.bar:Batch(model, string.format(L["%s · %d / %d crafted"], batch.name, model.value, model.max))
-		f.note:SetText("")
-		return
-	end
 	local model = View.bar(prof.skill, prof.cap, prof.top)
 	local marks = state.placed and Path.marks(state.placed)
 	local right = model.maxed and L["maxed"] or model.cap and string.format(L["rank's cap %d"], model.cap) or ""
@@ -646,7 +639,7 @@ end
 
 -- The strip while levelling, in the note's place; hidden while crafting.
 local function drawStrip(f, prof)
-	local shown = state.mode == "level" and not state.batch
+	local shown = state.mode == "level"
 	f.strip:SetShown(shown)
 	if not shown then
 		return
@@ -674,6 +667,17 @@ local function drawOverview(f)
 	ns.ProfessionsTabRow.refresh()
 end
 
+-- The profession and its recipes read again. A read the client gives while it updates (during a craft: no
+-- profession, one without a name, or an empty list) leaves the last one standing, so the header stays filled.
+local function readProfession()
+	local prof = View.steady(state.prof, Client.profession())
+	local recipes = prof and Kit.recipes(prof.skill, settings().route) or {}
+	if #recipes == 0 and prof == state.prof then
+		recipes = state.recipes
+	end
+	state.prof, state.recipes = prof, recipes
+end
+
 -- Draws the window; reread: the profession and its recipes read and quoted again (a change in the game or
 -- the route), else those last read are grouped and drawn again (a tab, a search, the wheel, a choice).
 local function draw(reread)
@@ -689,8 +693,7 @@ local function draw(reread)
 	f.overviewPage:Hide()
 	f:SetHeight(H)
 	if reread or not state.prof then
-		state.prof = Client.profession()
-		state.recipes = state.prof and Kit.recipes(state.prof.skill, settings().route) or {}
+		readProfession()
 	end
 	local prof = state.prof
 	if not prof then
@@ -839,7 +842,7 @@ local function drawCast()
 		return
 	end
 	local c = state.cast
-	cast:SetShown(c ~= nil)
+	cast.bar:SetShown(c ~= nil)
 	if not c then
 		return
 	end
@@ -864,15 +867,18 @@ local function casting(spell)
 	drawCast()
 end
 
--- A cast ended, crafted or not: the cast bar hidden.
+-- A cast ended, crafted or not: the cast bar hidden, but between two crafts of a batch (stopped ends one).
 local function castEnded()
-	state.cast = nil
+	if not state.batch then
+		state.cast = nil
+	end
 	drawCast()
 end
 
 local function stopped(spell)
 	if state.batch and spell == state.batch.recipe then
-		state.batch = nil
+		state.batch, state.cast = nil, nil
+		drawCast()
 		redraw()
 	end
 end

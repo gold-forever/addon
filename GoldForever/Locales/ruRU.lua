@@ -1121,7 +1121,6 @@ ns.Locale.add("ruRU", {
 	["%d%% a point"] = "%d%% на очко",
 	["%s at %d"] = "%s на %d",
 	["%s is turned off in the AddOns list: turn it on there to use the profession window."] = "%s отключен в списке модификаций: включите его там, чтобы пользоваться окном профессии.",
-	["%s · %d / %d crafted"] = "%s · %d / %d создано",
 	[", %d without a price"] = ", %d без цены",
 	["Add to shopping list"] = "В список покупок",
 	["All"] = "Все",
