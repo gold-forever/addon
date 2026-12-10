@@ -68,6 +68,8 @@ automating the game is against Blizzard's terms.
 | `enchantSuggested` | Enchanting at 225, Enchant Chest - Superior Stamina chosen: the item to enchant under its reagents, the robe in the bags suggested (greyed) until clicked |
 | `enchantTarget` | the same with the vest that already has an enchant chosen from the bags: the warning that this replaces its enchant |
 | `enchantEmpty` | the same with no chest piece in the bags: the slot empty |
+| `maxIdle` | Enchanting at 300/300: no path strip, so the lists and the detail right under the skill bar, the window shorter (addon#112) |
+| `maxCrafting` | the same crafting 10 Enchant Boots - Stamina, 4 done and the 5th half cast: the batch bar in the skill bar's own row, nothing moved |
 
 Scenarios are in `scenarios.lua`: each sets the stand-in client (professions, recipes, bags and bank; for the
 auction house, bag slots, live books and the character's auctions) and plays the addon's own way there (a

@@ -1952,6 +1952,34 @@ do
       PW.refresh()
       PW.choose(2963)
     end
+    -- At the profession's maximum (addon#112): no strip, so the lists right under the skill bar and the window
+    -- shorter; a batch in the bar's own row, the bar out of its way, so nothing moves. Below it, as before.
+    do
+      local w, base, child = PW.frame(), C_TradeSkillUI.GetBaseProfessionInfo, C_TradeSkillUI.GetChildProfessionInfo
+      local function columnsTop() local a = anchor(w.listPanel, "TOPLEFT") return a and a[5] end
+      local below, belowHeight = columnsTop(), heights[w]
+      C_TradeSkillUI.GetBaseProfessionInfo = function() local b = base() b.skillLevel, b.maxSkillLevel = 300, 300 return b end
+      C_TradeSkillUI.GetChildProfessionInfo = function() return {} end
+      PW.refresh()
+      assert(columnsTop() > below and columnsTop() == anchor(w.detail, "TOPLEFT")[5], "at 300/300 the lists and the detail move up: " .. columnsTop() .. " (was " .. below .. ")")
+      assert(heights[w] == belowHeight - (columnsTop() - below), "the window shorter by as much: " .. tostring(heights[w]))
+      local inBar = anchor(w.cast, "TOPLEFT")
+      assert(inBar and inBar[2] == w.bar, "the batch bar in the skill bar's row")
+      local craft = C_TradeSkillUI.CraftRecipe
+      C_TradeSkillUI.CraftRecipe = function() end
+      d.create:GetScript("OnClick")(d.create)
+      PW.drawCast()
+      assert(w.cast.bar:IsShown() and not w.bar:IsShown(), "crafting: the batch bar where the skill bar was")
+      assert(columnsTop() == anchor(w.detail, "TOPLEFT")[5] and heights[w] == belowHeight - (columnsTop() - below), "nothing moved")
+      fireNow("UNIT_SPELLCAST_INTERRUPTED", "player", "Cast-1", 2963)
+      wait(2)
+      PW.drawCast()
+      assert(w.bar:IsShown() and not w.cast.bar:IsShown(), "done: the skill bar back")
+      C_TradeSkillUI.GetBaseProfessionInfo, C_TradeSkillUI.GetChildProfessionInfo, C_TradeSkillUI.CraftRecipe = base, child, craft
+      PW.refresh()
+      assert(columnsTop() == below and heights[w] == belowHeight, "below the maximum: the layout as before")
+      assert(anchor(w.cast, "TOPLEFT")[2] == w.bar and anchor(w.cast, "TOPLEFT")[3] == "BOTTOMLEFT", "the batch bar's line under the bar again")
+    end
     -- A path step's item not yet loaded by the client (addon#112: "item 11145" on the strip): the recipe's own name
     -- meanwhile, the item asked for, and the window drawn again when the client has it.
     do

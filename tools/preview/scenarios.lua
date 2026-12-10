@@ -618,7 +618,43 @@ S.enchantSuggested = { title = "Enchant Chest - Superior Stamina: the robe sugge
 S.enchantTarget = { title = "Enchant Chest - Superior Stamina onto the enchanted vest: it replaces its enchant", play = enchantTarget("set") }
 S.enchantEmpty = { title = "Enchant Chest - Superior Stamina: no chest piece in the bags", play = enchantTarget("empty") }
 
-S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "batchBar", "batchOne", "batchForty", "enchant", "enchantSuggested", "enchantTarget", "enchantEmpty",
+-- Enchanting at its maximum, 300/300 (addon#112): no path strip, so the lists right under the skill bar and the
+-- window shorter; crafting, the batch bar in the skill bar's own row (4 of 10 Enchant Boots - Stamina, the 5th
+-- half cast), so nothing moves.
+local function enchantMax(crafting)
+	return function(G, ns)
+		G.data.recipes[13836] = { name = "Enchant Boots - Stamina", profession = "Enchanting", icon = "Interface\\Icons\\Spell_Holy_GreaterHeal",
+			yield = 1, reagents = { { 11137, 5 } } }
+		G.bags, G.bank = { [11137] = 50 }, { [11137] = 4 }
+		local recipes = some("Enchanting", G.data)
+		local ench = { line = 333, name = "Enchanting", skill = 300, max = 300, recipes = recipes,
+			spells = { { id = 13920, name = "Enchanting", icon = 136244 }, { id = 13262, name = "Disenchant", icon = "Interface\\Icons\\INV_Enchant_Disenchant" } } }
+		professions(G, { ench })
+		G.openProfession(ench)
+		local PW = ns.ProfessionWindow
+		PW.choose(13836)
+		if not crafting then
+			return
+		end
+		PW.craft(10)
+		for i = 1, 4 do
+			local now = GetTime()
+			G.cast = { spell = 13836, start = now, finish = now + 3 }
+			G.fire("UNIT_SPELLCAST_START", "player", "Cast-" .. i, 13836)
+			G.wait(3)
+			G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-" .. i, 13836)
+			G.fire("UNIT_SPELLCAST_STOP", "player", "Cast-" .. i, 13836)
+		end
+		local now = GetTime()
+		G.cast = { spell = 13836, start = now - 1.5, finish = now + 1.5 }
+		G.fire("UNIT_SPELLCAST_START", "player", "Cast-next", 13836)
+	end
+end
+
+S.maxIdle = { title = "Enchanting at 300/300: no strip, the lists under the skill bar", play = enchantMax(false) }
+S.maxCrafting = { title = "Enchanting at 300/300 crafting: the batch bar in the skill bar's row, 4 of 10", play = enchantMax(true) }
+
+S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "batchBar", "batchOne", "batchForty", "enchant", "enchantSuggested", "enchantTarget", "enchantEmpty", "maxIdle", "maxCrafting",
 	"ahBrowse", "ahCategories", "ahFiltered", "ahCandlesSite", "ahCandlesScans", "ahSell", "ahAuctions", "ahShopping", "ahShoppingLists", "ahDeals", "ahScanning" }
 
 return S

@@ -22,7 +22,12 @@ local REAGENTS, REAGENT_ROW = 8, 22
 local TOP_OF_COLUMNS = 190
 local SEARCH_AIR = 8 -- between the list's tabs and its search
 local STRIP = 28
-local CAST = 20 -- the batch bar's line, kept under the skill bar whether crafting or not
+local CAST = 20 -- the batch bar's line, kept under the skill bar whether crafting or not (below the maximum)
+local BAR_TOP, BAR_H = 84, 18
+-- At the profession's maximum there is no strip (addon#112): the lists this far under the skill bar, the window
+-- shorter by what that saves.
+local MAXED_GAP = 8
+local MAXED_SAVES = (TOP_OF_COLUMNS - 26) - (BAR_TOP + BAR_H + MAXED_GAP)
 local LINGER = 1.5 -- seconds a batch's bar stays once it is done or stopped
 local HEAD_ROW = 16
 local TAB_PAD, TAB_PAD_LEAST, TAB_GAP = 28, 10, 4
@@ -138,6 +143,34 @@ local function listRow(parent, i, onClick)
 	return b
 end
 
+-- The layout below the profession's maximum, or at it (addon#112): below, the batch bar's line under the skill
+-- bar and the lists under the strip, steady whether crafting or not; at it, no strip, so the lists right under
+-- the skill bar and the batch bar in the bar's own row. Placed again only when that changes.
+local function lay(f, maxed)
+	if f.maxed == maxed then
+		return
+	end
+	f.maxed = maxed
+	local p, cast = f.content, f.cast
+	cast:ClearAllPoints()
+	if maxed then
+		cast:SetPoint("TOPLEFT", f.bar, "TOPLEFT")
+		cast:SetPoint("BOTTOMRIGHT", f.bar, "BOTTOMRIGHT")
+	else
+		cast:SetPoint("TOPLEFT", f.bar, "BOTTOMLEFT", 0, -4)
+		cast:SetPoint("RIGHT", f, "RIGHT", -14, 0)
+		cast:SetHeight(CAST)
+	end
+	local top = -(TOP_OF_COLUMNS - 26) + (maxed and MAXED_SAVES or 0)
+	for _, panel in ipairs({ f.listPanel, f.detail }) do
+		panel:ClearAllPoints()
+	end
+	f.listPanel:SetPoint("TOPLEFT", p, "TOPLEFT", 14, top)
+	f.listPanel:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 14, 14)
+	f.detail:SetPoint("TOPLEFT", p, "TOPLEFT", 14 + LIST_W + 16, top)
+	f.detail:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -14, 14)
+end
+
 local function build()
 	local f = UI.Dialog({ window = true, width = W, height = H, name = "GoldForeverProfessionWindow", strata = "HIGH", movable = true,
 		store = Kit.place("window"), at = { "CENTER", 0, 40 }, icon = "flask-conical", title = "", titleTone = "accent", close = function()
@@ -176,17 +209,14 @@ local function build()
 	f.list:SetPoint("RIGHT", f.blizzard, "LEFT", -8, 0)
 
 	-- The bar, and the line under it: the rank's cap, or the batch.
-	f.bar = Kit.Bar(p, 18)
-	f.bar:SetPoint("TOPLEFT", 14, -84)
-	f.bar:SetPoint("TOPRIGHT", -14, -84)
+	f.bar = Kit.Bar(p, BAR_H)
+	f.bar:SetPoint("TOPLEFT", 14, -BAR_TOP)
+	f.bar:SetPoint("TOPRIGHT", -14, -BAR_TOP)
 
 	-- The batch bar's line under it (addon#108), empty but while crafting: a segment a craft with the batch's
 	-- time left, the recipe's name and "23 / 33 crafted" on it, the item's icon at its end. A line of its own,
 	-- so nothing moves.
 	local cast = CreateFrame("Frame", nil, p)
-	cast:SetPoint("TOPLEFT", f.bar, "BOTTOMLEFT", 0, -4)
-	cast:SetPoint("RIGHT", f, "RIGHT", -14, 0)
-	cast:SetHeight(CAST)
 	cast.bar = UI.Bar(cast, 1, {}, CAST)
 	cast.bar:SetPoint("LEFT")
 	cast.bar:SetPoint("RIGHT", -(CAST + 4), 0)
@@ -241,9 +271,8 @@ local function build()
 
 	-- The list, on a sunken panel: tabs, search, the recipes in groups; the wheel scrolls it.
 	local list = UI.Panel(p, { color = Theme.color.surfaceSunken, borderColor = Theme.color.border })
-	list:SetPoint("TOPLEFT", 14, -TOP_OF_COLUMNS + 26)
-	list:SetPoint("BOTTOMLEFT", 14, 14)
 	list:SetWidth(LIST_W)
+	f.listPanel = list
 	f.tabs = UI.TabBar(list, { { key = "learned", label = L["Learned"] }, { key = "unlearned", label = L["Unlearned"] }, { key = "all", label = L["All"] },
 		{ key = "path", label = L["Path"] } },
 		function(key)
@@ -277,8 +306,6 @@ local function build()
 
 	-- The details.
 	local d = UI.Panel(p, { color = Theme.color.surfaceRaised, borderColor = Theme.color.border })
-	d:SetPoint("TOPLEFT", 14 + LIST_W + 16, -TOP_OF_COLUMNS + 26)
-	d:SetPoint("BOTTOMRIGHT", -14, 14)
 	f.detail = d
 	-- The head: what the recipe makes as a large icon, its name and the chips beside it.
 	d.icon = Kit.Icon(d, BIG_ICON)
@@ -358,6 +385,7 @@ local function build()
 		ns.ProfessionWindow.craft(state.available or 0)
 	end, { width = 110, height = 24 })
 	d.createAll:SetPoint("RIGHT", d.create, "LEFT", -8, 0)
+	lay(f, false)
 	return f
 end
 
@@ -735,14 +763,17 @@ local function draw(reread)
 	end
 	f.content:Show()
 	f.overviewPage:Hide()
-	fit(f, H)
 	if reread or not state.prof then
 		readProfession()
 	end
 	local prof = state.prof
 	if not prof then
+		fit(f, H)
 		return
 	end
+	local maxed = prof.skill >= prof.top
+	lay(f, maxed)
+	fit(f, maxed and H - MAXED_SAVES or H)
 	local s = settings()
 	local mode = View.mode(s.mode, prof.skill, prof.top)
 	state.mode = mode
@@ -933,6 +964,8 @@ local function drawCast()
 	local b = ended or shownBatch()
 	local model = ended and ended.model or b and View.batchBar(b, state.cast, GetTime() * 1000)
 	cast.bar:SetShown(model ~= nil)
+	-- At the maximum the batch bar takes the skill bar's row, the bar out of its way meanwhile.
+	f.bar:SetShown(not (f.maxed and model ~= nil))
 	if not model then
 		return
 	end
