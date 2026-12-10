@@ -481,8 +481,25 @@ S.ahBrowse = { title = "Auction House: Browse, Black Lotus chosen, its live list
 	ns.AuctionBooks.searchEntry({ itemId = 13468 })
 	G.wait(1)
 end }
+-- Browse's filters: the category tree open at Armor > Cloth, its slots under it; and a filtered result,
+-- Armor of levels 50 to 57, rare or better.
+S.ahCategories = { title = "Auction House: Browse, the category tree open at Armor > Cloth", play = function(G, ns)
+	auctionHouse("browse")(G, ns)
+	ns.AuctionHouseWindow.filter({ category = { class = 4, sub = 1 } })
+	ns.AuctionHouseWindow.choose(14136)
+	G.wait(1)
+end }
+S.ahFiltered = { title = "Auction House: Browse filtered, Armor of levels 50 to 57, rare or better", play = function(G, ns)
+	auctionHouse("browse")(G, ns)
+	ns.AuctionHouseWindow.filter({ category = { class = 4 }, minLevel = 50, maxLevel = 57, rarity = 3 })
+	ns.AuctionHouseWindow.choose(18405)
+	G.wait(1)
+end }
 S.ahSell = { title = "Auction House: Sell, the bags priced by the selling rules", play = auctionHouse("sell") }
-S.ahAuctions = { title = "Auction House: My auctions, checked, three undercut", play = auctionHouse("auctions") }
+-- The side panel turned off with /gf ah: the window builds it out of sight all the same.
+S.ahAuctions = { title = "Auction House: My auctions, checked, three undercut; the side panel turned off with /gf ah", play = auctionHouse("auctions", function(G, ns)
+	ns.auctionSettings().hidden = true
+end) }
 S.ahShopping = { title = "Auction House: Shopping, the Professions shopping list's materials", play = auctionHouse("shopping", function(G, ns)
 	local alch = alchemy(120)
 	professions(G, { alch })
@@ -513,6 +530,6 @@ S.ahScanning = { title = "Auction House: a full scan being read", play = functio
 end }
 
 S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "batchBar", "batchOne", "batchForty", "enchant",
-	"ahBrowse", "ahSell", "ahAuctions", "ahShopping", "ahDeals", "ahScanning" }
+	"ahBrowse", "ahSell", "ahAuctions", "ahShopping", "ahDeals", "ahScanning", "ahCategories", "ahFiltered" }
 
 return S

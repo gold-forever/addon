@@ -510,6 +510,14 @@ ns.AuctionPanel = {
 	panel = function()
 		return ah.panel
 	end,
+	-- Built out of sight without showing, for the auction house window (GoldForever_AuctionHouse) to drive
+	-- while /gf ah keeps the panel itself hidden (owner's answer, 2026-12-10).
+	build = function()
+		if not ah.panel then
+			ah.panel, ah.built = panels:get(), Theme.key
+		end
+		return ah.panel
+	end,
 	toggle = function()
 		return toggles[Theme.key]
 	end,

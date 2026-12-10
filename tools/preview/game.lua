@@ -236,18 +236,40 @@ local function count(id, withBank)
 	if withBank then n = n + (G.bank[id] or 0) end
 	return n
 end
+-- What the fixture does not say of an item and the auction house's Browse filters read: its subclass,
+-- required level and slot. Made up for the preview: the gear's here; a consumable's subclass by its name
+-- and its level ten under its item level; anything else of subclass 0, no level and no slot.
+local GEAR = {
+	[14136] = { 1, 52, "INVTYPE_ROBE" }, [14139] = { 1, 56, "INVTYPE_SHOULDER" }, [14146] = { 1, 57, "INVTYPE_HAND" },
+	[18405] = { 1, 57, "INVTYPE_WAIST" }, [18413] = { 1, 56, "INVTYPE_CLOAK" }, [19050] = { 2, 54, "INVTYPE_SHOULDER" },
+	[19059] = { 3, 58, "INVTYPE_SHOULDER" }, [254119] = { 1, 52, "INVTYPE_SHOULDER" },
+	[21341] = { 1, 0, "INVTYPE_BAG" }, [22251] = { 2, 0, "INVTYPE_BAG" },
+	[249144] = { 19, 37, "INVTYPE_RANGEDRIGHT" }, [249232] = { 19, 49, "INVTYPE_RANGEDRIGHT" }, [249234] = { 19, 43, "INVTYPE_RANGEDRIGHT" },
+}
+local function detail(id, i)
+	local g = GEAR[id]
+	if g then return g[1], g[2], g[3] end
+	if (i.class or 0) == 0 then
+		local sub = i.name:find("Flask") and 3 or i.name:find("Elixir") and 2 or i.name:find("Potion") and 1 or 0
+		return sub, math.max(0, i.ilvl - 10), ""
+	end
+	return 0, 0, ""
+end
+G.itemDetail = detail
 C_Item = {
 	GetItemInfo = function(id)
 		id = tonumber(id) or tonumber(tostring(id):match("item:(%d+)"))
 		local i = item(id)
 		if not i then return nil end
 		local link = string.format("|cffffffff|Hitem:%d::::::::40|h[%s]|h|r", id, i.name)
-		return i.name, link, i.quality, i.ilvl, 1, "", "", 20, "", ICONS .. i.icon, i.sell, i.class or 0, 0, 0
+		local sub, level, slot = detail(id, i)
+		return i.name, link, i.quality, i.ilvl, level, "", "", 20, slot, ICONS .. i.icon, i.sell, i.class or 0, sub, 0
 	end,
 	GetItemInfoInstant = function(id)
 		local i = item(tonumber(id))
 		if not i then return nil end
-		return id, "", "", "", ICONS .. i.icon, i.class or 0, 0
+		local sub, _, slot = detail(tonumber(id), i)
+		return id, "", "", slot, ICONS .. i.icon, i.class or 0, sub
 	end,
 	GetItemNameByID = function(id) local i = item(id) return i and i.name end,
 	GetItemQualityByID = function(id) local i = item(id) return i and i.quality end,

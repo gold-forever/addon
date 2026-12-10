@@ -119,6 +119,8 @@ ns.ah.refresh = function()
 end
 
 ns.AuctionHouseTakeover = {
+	-- The panel out of sight while ours shows (the window built it itself: AuctionHouseKit.panel).
+	panelAway = panelAway,
 	-- The game's window chosen (true) or ours (false), kept.
 	useBlizzard = function(on)
 		Kit.settings().blizzard = on

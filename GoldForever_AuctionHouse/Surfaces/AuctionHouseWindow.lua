@@ -10,7 +10,7 @@ local Theme, UI = ns.Theme, ns.UI
 local View, Client, Kit = ns.AuctionHouseView, ns.AuctionHouseClient, ns.AuctionHouseKit
 local Post = ns.Post
 
-local W, H = 980, 640
+local W, H = 1100, 640
 local NAV, NAV_ROW = 156, 34
 local TOP = 116 -- the pages' top, under the bar
 local PAD = 14
@@ -26,9 +26,27 @@ local PAGES = {
 
 local state = {
 	offset = 0, -- Browse's first line in view
-	query = "",
 	-- chosen: Browse's item ID; scanAt: the scan `items` was read from
 }
+
+-- Browse's filters, each character's own for the session (not saved): { query, category, minLevel,
+-- maxLevel, rarity, usable } (AuctionHouseView.match); `stamp` changes with them.
+local filtersOf = {}
+local function filters()
+	local who = (UnitName and UnitName("player") or "?") .. "-" .. (GetRealmName and GetRealmName() or "?")
+	local f = filtersOf[who]
+	if not f then
+		f = { query = "", usable = false, stamp = 0, resets = 0 }
+		filtersOf[who] = f
+	end
+	return f
+end
+local function filtersChanged()
+	local f = filters()
+	f.stamp = f.stamp + 1
+	state.offset = 0
+	ns.AuctionHouseWindow.redraw()
+end
 
 local function settings()
 	return Kit.settings()
@@ -166,32 +184,172 @@ end
 
 -- Browse ----------------------------------------------------------------------------------------------
 
-local LIST_W, BROWSE_ROWS = 420, 18
+local TREE, TREE_ROW, TREE_ROWS = 160, 16, 29
+local LIST_W, BROWSE_ROWS = 380, 17
 local LISTINGS = 6
+local FILTERS = 38 -- the search row's height and the gap under it
+
+local RARITY = { { -1, "All" }, { 0, "Poor" }, { 1, "Common" }, { 2, "Uncommon" }, { 3, "Rare" }, { 4, "Epic" } }
+
+-- The search row: the name, the level range, the rarity, usable items only, and Reset.
+local function buildFilters(page)
+	page.search = UI.SearchBox(page, "Search your scan's items", function(text)
+		if filters().query ~= text then
+			filters().query = text
+			filtersChanged()
+		end
+	end)
+	page.search:SetPoint("TOPLEFT", 0, -2)
+	page.search:SetWidth(TREE + 8 + 200)
+	page.levelLabel = UI.Text(page, "Level", { size = "xs", tone = "muted" })
+	page.levelLabel:SetPoint("LEFT", page.search, "RIGHT", 16, 0)
+	local function levelBox(field, hint)
+		local box = UI.SearchBox(page, hint, function(text)
+			local v = View.level(text)
+			if filters()[field] ~= v then
+				filters()[field] = v
+				filtersChanged()
+			end
+		end)
+		box:SetWidth(46)
+		if box.SetNumeric then
+			box:SetNumeric(true)
+		end
+		if box.SetMaxLetters then
+			box:SetMaxLetters(3)
+		end
+		return box
+	end
+	page.minLevel = levelBox("minLevel", "min")
+	page.minLevel:SetPoint("LEFT", page.levelLabel, "RIGHT", 6, 0)
+	page.dash = UI.Text(page, "-", { size = "sm", tone = "muted" })
+	page.dash:SetPoint("LEFT", page.minLevel, "RIGHT", 4, 0)
+	page.maxLevel = levelBox("maxLevel", "max")
+	page.maxLevel:SetPoint("LEFT", page.dash, "RIGHT", 4, 0)
+	page.rarityLabel = UI.Text(page, "Rarity", { size = "xs", tone = "muted" })
+	page.rarityLabel:SetPoint("LEFT", page.maxLevel, "RIGHT", 16, 0)
+	local options = {}
+	for i, r in ipairs(RARITY) do
+		local hex = r[1] >= 0 and Theme.quality[r[1]]
+		options[i] = { value = r[1], label = hex and Kit.tint(hex, r[2]) or r[2] }
+	end
+	page.rarity = UI.Dropdown(page, options, -1, function(v)
+		filters().rarity = v >= 0 and v or nil
+		filtersChanged()
+	end)
+	page.rarity:SetWidth(112)
+	page.rarity:SetPoint("LEFT", page.rarityLabel, "RIGHT", 6, 0)
+	page.usable = UI.Switch(page, false, function(on)
+		filters().usable = on
+		filtersChanged()
+	end)
+	page.usable:SetPoint("LEFT", page.rarity, "RIGHT", 16, 0)
+	page.usableLabel = UI.Text(page, "Usable items only", { size = "xs" })
+	page.usableLabel:SetPoint("LEFT", page.usable, "RIGHT", 6, 0)
+	page.reset = UI.Button(page, "Reset", function()
+		local f = filters()
+		f.query, f.category, f.minLevel, f.maxLevel, f.rarity, f.usable = "", nil, nil, nil, nil, false
+		f.resets = f.resets + 1 -- the controls set again from the filters
+		filtersChanged()
+	end, { kind = "ghost", height = 24 })
+	page.reset:SetPoint("TOPRIGHT", 0, -4)
+end
+
+-- The controls as the filters are: at a window's first draw (one per look), and after a reset.
+local function showFilters(page)
+	local f = filters()
+	if page.shown == f and page.resets == f.resets then
+		return
+	end
+	page.shown, page.resets = f, f.resets
+	-- Each box's hint shown as its text is, whether or not setting it calls OnTextChanged.
+	for box, text in pairs({ [page.search] = f.query or "", [page.minLevel] = f.minLevel and tostring(f.minLevel) or "",
+		[page.maxLevel] = f.maxLevel and tostring(f.maxLevel) or "" }) do
+		box:SetText(text)
+		box.hint:SetShown(text == "")
+	end
+	page.rarity:Set(f.rarity or -1)
+	page.usable:Set(f.usable)
+end
+
+-- The category column, as the classic Browse's: All, the ten categories, the chosen one open.
+local function buildTree(page)
+	local t = UI.Panel(page, { color = Theme.color.surfaceSunken, borderColor = Theme.color.border })
+	t:SetPoint("TOPLEFT", 0, -FILTERS)
+	t:SetPoint("BOTTOMLEFT")
+	t:SetWidth(TREE)
+	t.rows = {}
+	for i = 1, TREE_ROWS do
+		local b = CreateFrame("Button", nil, t)
+		b:SetHeight(TREE_ROW)
+		b:SetPoint("TOPLEFT", 4, -4 - (i - 1) * TREE_ROW)
+		b:SetPoint("RIGHT", t, "RIGHT", -4, 0)
+		b.on = UI.solid(b, "BACKGROUND", Theme.color.accentSoft)
+		b.on:SetAllPoints()
+		b.edge = UI.solid(b, "BORDER", Theme.color.accent)
+		b.edge:SetPoint("TOPLEFT")
+		b.edge:SetPoint("BOTTOMLEFT")
+		b.edge:SetWidth(2)
+		b.text = UI.Text(b, "", { size = "xs" })
+		b:SetScript("OnClick", function(self)
+			filters().category = View.pick(filters().category, self.path)
+			filtersChanged()
+		end)
+		t.rows[i] = b
+	end
+	page.tree = t
+end
+
+local function treeName(line)
+	local p = line.path
+	local client = p and (p.slot and Client.slotName(p.slot) or p.sub and Client.subclassName(p.class, p.sub) or not p.sub and Client.className(p.class))
+	return client or line.name
+end
+
+local function drawTree(page)
+	local lines = View.tree(filters().category)
+	for i, b in ipairs(page.tree.rows) do
+		local line = lines[i]
+		b:SetShown(line ~= nil)
+		if line then
+			b.path = line.path
+			b.on:SetShown(line.chosen)
+			b.edge:SetShown(line.chosen)
+			b.text:ClearAllPoints()
+			b.text:SetPoint("LEFT", 8 + line.depth * 12, 0)
+			b.text:SetPoint("RIGHT", -4, 0)
+			local name = treeName(line)
+			local hex = line.chosen and Theme.color.accent or (line.open and Theme.color.text) or (line.depth == 0 and Theme.color.text) or Theme.color.textMuted
+			b.text:SetText(Kit.tint(hex, name))
+		end
+	end
+end
 
 local function buildBrowse(page)
+	buildFilters(page)
+	buildTree(page)
 	local list = UI.Panel(page, { color = Theme.color.surfaceSunken, borderColor = Theme.color.border })
-	list:SetPoint("TOPLEFT")
-	list:SetPoint("BOTTOMLEFT")
+	list:SetPoint("TOPLEFT", TREE + 8, -FILTERS)
+	list:SetPoint("BOTTOMLEFT", TREE + 8, 0)
 	list:SetWidth(LIST_W)
-	page.search = UI.SearchBox(list, "Search the items of your scan", function(text)
-		state.query, state.offset = text, 0
-		ns.AuctionHouseWindow.redraw()
-	end)
-	page.search:SetPoint("TOPLEFT", 6, -6)
-	page.search:SetWidth(LIST_W - 12)
-	page.table = Kit.Table(list, { { title = "Item" }, { title = "Lowest", width = 92, align = "RIGHT" }, { title = "Market", width = 92, align = "RIGHT" },
-		{ title = "", width = 50, align = "RIGHT", size = "xs" } }, BROWSE_ROWS, ROW)
-	page.table:SetPoint("TOPLEFT", 0, -42)
+	page.table = Kit.Table(list, { { title = "Item" }, { title = "Lowest", width = 84, align = "RIGHT" }, { title = "Market", width = 84, align = "RIGHT" },
+		{ title = "", width = 44, align = "RIGHT", size = "xs" } }, BROWSE_ROWS, ROW)
+	page.table:SetPoint("TOPLEFT", 0, -2)
 	page.table:SetPoint("RIGHT", list, "RIGHT")
 	page.table:EnableMouseWheel(true)
 	page.table:SetScript("OnMouseWheel", function(_, delta)
 		state.offset = math.max(0, math.min(#(state.lines or {}) - BROWSE_ROWS, state.offset - delta * 3))
 		ns.AuctionHouseWindow.redraw()
 	end)
+	page.count = UI.Text(list, "", { size = "xs", tone = "faint" })
+	page.count:SetPoint("BOTTOMLEFT", 10, 6)
+	page.count:SetPoint("RIGHT", list, "RIGHT", -10, 0)
+	page.empty = UI.Text(list, "", { size = "sm", tone = "muted", wrap = true, align = "CENTER" })
+	page.empty:SetPoint("TOPLEFT", 20, -80)
+	page.empty:SetPoint("RIGHT", list, "RIGHT", -20, 0)
 	-- The chosen item.
 	local d = UI.Panel(page, { color = Theme.color.surfaceRaised, borderColor = Theme.color.border })
-	d:SetPoint("TOPLEFT", LIST_W + 12, 0)
+	d:SetPoint("TOPLEFT", TREE + 8 + LIST_W + 12, -FILTERS)
 	d:SetPoint("BOTTOMRIGHT")
 	page.detail = d
 	d.icon = Kit.Icon(d, 40)
@@ -233,16 +391,42 @@ local function buildBrowse(page)
 	d.note:SetPoint("RIGHT", d, "RIGHT", -14, 0)
 end
 
+-- Browse's lines: the scan's items that pass the filters, in groups (by subclass once a category is
+-- chosen, else by class), worked out again only when the scan, the filters or the client's answers change.
 local function browseLines(items)
+	local f, player = filters(), Client.player()
+	local stamp = table.concat({ tostring(state.scanAt), f.stamp, Client.infoVersion, player.level, tostring(player.class) }, "|")
+	if state.linesStamp == stamp and state.lines then
+		return state.lines, state.pending
+	end
+	local chosen = f.category
+	local class, className = Client.class, Client.className
+	if chosen then
+		class = function(id)
+			local i = Client.info(id)
+			return i and i.sub
+		end
+		className = function(sub)
+			for _, c in ipairs(View.CATEGORIES) do
+				for _, s in ipairs(c.class == chosen.class and c.subs or {}) do
+					if s.sub == sub then
+						return Client.subclassName(chosen.class, sub) or s.name
+					end
+				end
+			end
+			return Client.subclassName(chosen.class, sub)
+		end
+	end
+	local groups, pending = View.groups(items, { name = ns.itemName, class = class, className = className, filter = f, info = Client.info, player = player })
 	local out = {}
-	local groups = View.groups(items, { query = state.query, name = ns.itemName, class = Client.class, className = Client.className })
 	for _, g in ipairs(groups) do
 		out[#out + 1] = { header = string.format("%s (%d)", g.name or "Other", #g.items) }
 		for _, x in ipairs(g.items) do
 			out[#out + 1] = { id = x.id, item = x.item }
 		end
 	end
-	return out
+	state.linesStamp, state.lines, state.pending = stamp, out, pending
+	return out, pending
 end
 
 -- The chosen item's listings: the live book the last search brought (the panel's), else the scan's.
@@ -279,14 +463,25 @@ end
 
 local function drawBrowse(page)
 	local items = scanItems()
-	state.lines = browseLines(items)
-	state.offset = math.max(0, math.min(state.offset, #state.lines - BROWSE_ROWS))
-	if not state.chosen and state.lines[2] then
-		state.chosen = state.lines[2].id
+	showFilters(page)
+	drawTree(page)
+	local all, pending = browseLines(items)
+	state.offset = math.max(0, math.min(state.offset, #all - BROWSE_ROWS))
+	if not state.chosen and all[2] then
+		state.chosen = all[2].id
 	end
+	local shown = 0
+	for _, line in ipairs(all) do
+		shown = shown + (line.id and 1 or 0)
+	end
+	local f = filters()
+	page.reset:SetEnabled(View.active(f))
+	page.count:SetText(items and (string.format("%d %s", shown, shown == 1 and "item" or "items")
+		.. (pending > 0 and string.format("  ·  %d still loading", pending) or "")) or "")
+	page.empty:SetText(items and #all == 0 and (pending > 0 and "Reading what these items are..." or "Nothing in your scan matches these filters.") or "")
 	local lines = {}
 	for i = 1, BROWSE_ROWS do
-		local line = state.lines[state.offset + i]
+		local line = all[state.offset + i]
 		if line and line.header then
 			lines[i] = { header = line.header }
 		elseif line then
@@ -378,7 +573,7 @@ end
 local function drawSell(page, reread)
 	if not Kit.panel() then
 		page.table:Draw({})
-		page.note:SetText(Kit.tint(Theme.color.warning, "Sell posts through Gold Forever's auction panel, turned off here: /gf ah turns it on."))
+		page.note:SetText(Kit.tint(Theme.color.warning, "Sell posts through Gold Forever: Auctions, which is not loaded."))
 		return
 	end
 	local rows = Kit.sellRows(reread)
@@ -447,7 +642,7 @@ end
 local function drawAuctions(page)
 	if not Kit.panel() then
 		page.table:Draw({})
-		page.note:SetText(Kit.tint(Theme.color.warning, "My auctions checks through Gold Forever's auction panel, turned off here: /gf ah turns it on."))
+		page.note:SetText(Kit.tint(Theme.color.warning, "My auctions checks through Gold Forever: Auctions, which is not loaded."))
 		return
 	end
 	local owned, checking = Kit.owned()
@@ -567,7 +762,9 @@ local function drawDeals(page)
 		lines[i] = { icon = Client.itemIcon(x.id), cells = { Kit.itemName(x.id), money(x.unit), tostring(x.units), money(x.vendor), money(x.market), reason,
 			Kit.tint(Theme.color.success, "+") .. money(x.gain) },
 			onClick = function()
-				state.chosen, state.query = x.id, ""
+				local f = filters()
+				state.chosen, f.query = x.id, ""
+				f.stamp, f.resets = f.stamp + 1, f.resets + 1
 				ns.AuctionHouseWindow.open("browse")
 			end }
 	end
@@ -722,6 +919,8 @@ local function open(tab)
 end
 
 windows:onLook("auction house window", refresh)
+-- The client said what more items are: Browse's filters read them.
+ns.listen("auctionHouseItemInfo", "auction house window", redraw)
 
 ns.AuctionHouseWindow = {
 	show = show,
@@ -738,6 +937,15 @@ ns.AuctionHouseWindow = {
 	-- A new visit: My auctions reads them again at its first opening.
 	visit = function()
 		state.checked = nil
+	end,
+	-- For the preview: Browse's filters set ({ query, category, minLevel, maxLevel, rarity, usable }).
+	filter = function(set)
+		local f = filters()
+		for k, v in pairs(set) do
+			f[k] = v
+		end
+		f.stamp, f.resets = f.stamp + 1, f.resets + 1
+		redraw()
 	end,
 	-- For the preview: an item chosen in Browse.
 	choose = function(id)

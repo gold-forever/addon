@@ -105,6 +105,140 @@ eq(#line, 3, "three full scans of the market list it")
 eq(table.concat(line, ","), "120,90,100", "oldest first, the cheapest unit in each")
 eq(#V.priceLine(scans, function(x) return x.market == "m" end, 999), 0, "an item never listed: no line")
 
+-- Browse's filters, as the classic Browse has them: name, level range, rarity, usable items, the category tree -----
+
+-- An item as the client knows it: quality, required level, class, subclass and slot ("" for none); a field
+-- nil while the client has not said yet.
+local CLOTH_CHEST = { quality = 3, level = 52, class = 4, sub = 1, slot = "INVTYPE_ROBE" }
+local PLATE_HEAD = { quality = 4, level = 60, class = 4, sub = 4, slot = "INVTYPE_HEAD" }
+local WAND = { quality = 2, level = 40, class = 2, sub = 19, slot = "INVTYPE_RANGEDRIGHT" }
+local HERB = { quality = 1, level = 0, class = 7, sub = 9, slot = "" }
+local RING = { quality = 2, level = 30, class = 4, sub = 0, slot = "INVTYPE_FINGER" }
+local PRIEST40 = { level = 40, class = "PRIEST" }
+local WARRIOR60 = { level = 60, class = "WARRIOR" }
+local M = function(info, f, player) return V.match(info, f, player or PRIEST40) end
+
+eq(M(CLOTH_CHEST, {}), true, "no filter: everything")
+-- Level range: the required level, both ends kept.
+eq(M(CLOTH_CHEST, { minLevel = 52 }), true, "at the least level: kept")
+eq(M(CLOTH_CHEST, { minLevel = 53 }), false, "under it: not")
+eq(M(CLOTH_CHEST, { maxLevel = 52 }), true, "at the most level: kept")
+eq(M(CLOTH_CHEST, { maxLevel = 51 }), false, "over it: not")
+eq(M(CLOTH_CHEST, { minLevel = 60, maxLevel = 50 }), true, "the ends the wrong way round: read as 50 to 60")
+eq(M(HERB, { maxLevel = 10 }), true, "no required level counts as 0")
+-- Rarity: that quality or better, as the classic one is.
+eq(M(CLOTH_CHEST, { rarity = 3 }), true, "rare at rare: kept")
+eq(M(PLATE_HEAD, { rarity = 3 }), true, "epic at rare: kept, better")
+eq(M(WAND, { rarity = 3 }), false, "uncommon at rare: not")
+eq(M(HERB, { rarity = 0 }), true, "poor: everything")
+-- Category: the class, the subclass, the slot; a chest takes robes too.
+eq(M(CLOTH_CHEST, { category = { class = 4 } }), true, "armor in Armor")
+eq(M(WAND, { category = { class = 4 } }), false, "a weapon not in Armor")
+eq(M(CLOTH_CHEST, { category = { class = 4, sub = 1 } }), true, "cloth in Cloth")
+eq(M(PLATE_HEAD, { category = { class = 4, sub = 1 } }), false, "plate not in Cloth")
+eq(M(CLOTH_CHEST, { category = { class = 4, sub = 1, slot = "INVTYPE_CHEST" } }), true, "a robe in Chest")
+eq(M(CLOTH_CHEST, { category = { class = 4, sub = 1, slot = "INVTYPE_HEAD" } }), false, "a robe not in Head")
+eq(M(HERB, { category = { class = 4, sub = 0, slot = "INVTYPE_FINGER" } }), false, "an item of no slot in no slot")
+-- Usable: the level, and for armor and weapons the class's proficiency.
+eq(M(CLOTH_CHEST, { usable = true }), false, "level 52 for a level 40: not usable")
+eq(M(CLOTH_CHEST, { usable = true }, { level = 60, class = "PRIEST" }), true, "cloth for a priest of 60: usable")
+eq(M(PLATE_HEAD, { usable = true }, { level = 60, class = "PRIEST" }), false, "plate for a priest: not")
+eq(M(PLATE_HEAD, { usable = true }, WARRIOR60), true, "plate for a warrior: usable")
+eq(M(WAND, { usable = true }), true, "a wand for a priest of 40: usable")
+eq(M(WAND, { usable = true }, WARRIOR60), false, "a wand for a warrior: not")
+eq(M(RING, { usable = true }, WARRIOR60), true, "a ring (armor, miscellaneous) for anyone")
+eq(M(HERB, { usable = true }), true, "a trade good, no level: usable")
+eq(M(PLATE_HEAD, { usable = true }, { level = 60, class = "DEATHKNIGHT" }), true, "a class the table has not: the level only")
+-- Not known yet: nil, while a filter needs what is missing; known parts still rule an item out.
+local SHELL = { class = 4, sub = 1, slot = "INVTYPE_CHEST" } -- class and slot instant, quality and level not
+eq(M(SHELL, { category = { class = 4, sub = 1 } }), true, "the category needs no more than the instant info")
+eq(M(SHELL, { rarity = 2 }), nil, "rarity of an item not loaded yet: not known")
+eq(M(SHELL, { minLevel = 10 }), nil, "level of one not loaded: not known")
+eq(M(SHELL, { usable = true }), nil, "usable of one not loaded: not known")
+eq(M(SHELL, { category = { class = 2 }, rarity = 2 }), false, "but not a weapon, whatever its rarity")
+eq(M(nil, { category = { class = 2 } }), nil, "nothing known: not known")
+eq(M(nil, {}), true, "nothing known, no filter: kept")
+-- Combined: every filter at once.
+local ALL = { category = { class = 4, sub = 1 }, minLevel = 50, maxLevel = 55, rarity = 3, usable = true }
+eq(M(CLOTH_CHEST, ALL, { level = 60, class = "MAGE" }), true, "cloth, 52, rare, usable by a mage of 60: kept")
+eq(M(CLOTH_CHEST, ALL, { level = 60, class = "WARRIOR" }), true, "a warrior wears cloth too")
+eq(M(CLOTH_CHEST, ALL, { level = 51, class = "MAGE" }), false, "a mage of 51: not usable yet")
+local up = { category = ALL.category, minLevel = 53, maxLevel = 55, rarity = 3, usable = true }
+eq(M(CLOTH_CHEST, up, { level = 60, class = "MAGE" }), false, "one filter off (level): out")
+
+-- Level boxes: a whole level of 1 or more, else no bound.
+eq(V.level("42"), 42, "a level")
+eq(V.level(" 7 "), 7, "spaces round it")
+eq(V.level(""), nil, "empty: no bound")
+eq(V.level("abc"), nil, "not a number: no bound")
+eq(V.level("0"), nil, "0: no bound")
+eq(V.level("4.5"), 4, "a fraction: its whole part")
+
+-- Any filter set: Reset has something to clear.
+eq(V.active({ query = "" }), false, "nothing set")
+eq(V.active({ query = "lotus" }), true, "a name")
+eq(V.active({ usable = false, rarity = nil }), false, "usable off")
+eq(V.active({ category = { class = 2 } }), true, "a category")
+
+-- Browse with the filters: what matches, and how many are still loading.
+local INFO = { [2589] = HERB, [2447] = HERB, [10221] = CLOTH_CHEST }
+local function filtered(filter, info, player)
+	return V.groups(items, { name = function(id) return NAMES[id] end, class = function(id) return CLASS[id] end,
+		className = function(c) return c == 7 and "Trade Goods" or c == 4 and "Armor" or nil end,
+		filter = filter, info = function(id) return (info or INFO)[id] end, player = player or PRIEST40 })
+end
+local fg, pending = filtered({ category = { class = 4 } })
+eq(#fg .. ":" .. fg[1].items[1].id .. ":" .. pending, "1:10221:0", "Armor: the sash alone, none loading")
+fg, pending = filtered({ rarity = 1 }, { [2589] = HERB, [10221] = CLOTH_CHEST })
+eq(#fg[1].items + #fg[2].items .. ":" .. pending, "2:1", "rarity: Peacebloom not loaded yet, counted as loading")
+fg = filtered({ query = "linen", category = { class = 7 }, usable = true })
+eq(#fg .. ":" .. fg[1].items[1].id, "1:2589", "name, category and usable together")
+fg, pending = filtered({ query = "sash", usable = true })
+eq(#fg .. ":" .. pending, "0:0", "the sash by name, not usable at 40: none")
+eq(filtered({})[1].name, "Armor", "no filter: as before")
+
+-- The category tree, as the classic Browse has it.
+local TOP = {}
+for _, c in ipairs(V.CATEGORIES) do
+	TOP[#TOP + 1] = c.name
+end
+eq(table.concat(TOP, ", "), "Weapon, Armor, Container, Consumable, Trade Goods, Projectile, Quiver, Recipe, Reagent, Miscellaneous",
+	"its ten categories, in the classic order")
+local function names(lines)
+	local out = {}
+	for _, l in ipairs(lines) do
+		out[#out + 1] = string.rep(">", l.depth) .. l.name .. (l.chosen and "*" or "")
+	end
+	return table.concat(out, ",")
+end
+local closed = V.tree(nil)
+eq(#closed .. ":" .. closed[1].name .. ":" .. tostring(closed[1].chosen), "11:All:true", "closed: All, chosen, and the ten")
+local armor = V.tree({ class = 4 })
+eq(names(armor):match("Armor%*,[^W]*Container") ~= nil, true, "Armor chosen: its subclasses under it")
+eq(names(armor):find(">Cloth,", 1, true) ~= nil and names(armor):find(">>", 1, true) == nil, true, "Cloth shown, no slots yet")
+local cloth = V.tree({ class = 4, sub = 1 })
+eq(names(cloth):find(">Cloth*,>>Head,", 1, true) ~= nil, true, "Cloth chosen: its slots under it")
+eq(names(cloth):find(">>Back,", 1, true) ~= nil, true, "cloth has Back, a cloak")
+eq(names(V.tree({ class = 4, sub = 4 })):find(">>Back,", 1, true), nil, "plate has none")
+local chest = V.tree({ class = 4, sub = 1, slot = "INVTYPE_CHEST" })
+eq(names(chest):find(">>Chest*", 1, true) ~= nil, true, "a slot chosen")
+eq(names(V.tree({ class = 2 })):find(">Wands,", 1, true) ~= nil, true, "Weapon's subclasses: Wands among them")
+eq(names(V.tree({ class = 5 })):find(">", 1, true), nil, "Reagent has none")
+eq(#V.tree({ class = 4, sub = 1 }) <= 29, true, "the longest tree fits the column: 29 lines at most")
+for _, c in ipairs(V.CATEGORIES) do
+	eq(#V.tree({ class = c.class, sub = c.subs and c.subs[1] and c.subs[1].sub }) <= 29, true, c.name .. "'s tree fits too")
+end
+-- Picking: a node chosen; the chosen one again closes it, back to its parent.
+local function same(a, b)
+	return (a and a.class) == (b and b.class) and (a and a.sub) == (b and b.sub) and (a and a.slot) == (b and b.slot)
+end
+eq(same(V.pick(nil, { class = 4 }), { class = 4 }), true, "Armor picked")
+eq(same(V.pick({ class = 4 }, { class = 4 }), nil), true, "Armor again: back to All")
+eq(same(V.pick({ class = 4, sub = 1 }, { class = 4, sub = 1 }), { class = 4 }), true, "Cloth again: back to Armor")
+eq(same(V.pick({ class = 4, sub = 1, slot = "INVTYPE_HEAD" }, { class = 4, sub = 1, slot = "INVTYPE_HEAD" }), { class = 4, sub = 1 }), true, "Head again: back to Cloth")
+eq(same(V.pick({ class = 4, sub = 1 }, { class = 4 }), { class = 4 }), true, "Armor from under it: Armor, closed down to it")
+eq(same(V.pick({ class = 4 }, nil), nil), true, "All picked")
+
 -- The core loads it (Tools/AuctionState.lua): at the auction house after the panel, only while turned on -------
 
 local function core(settings)

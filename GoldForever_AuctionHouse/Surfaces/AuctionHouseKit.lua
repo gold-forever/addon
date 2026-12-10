@@ -213,10 +213,17 @@ function Kit.Table(parent, columns, count, height, opts)
 	return t
 end
 
--- The auction panel (GoldForever_Auctions) and one of its pages, built if it was not; nil while the panel
--- was never shown at this visit (turned off with /gf ah).
+-- The auction panel (GoldForever_Auctions) and one of its pages, built if it was not: out of sight while
+-- /gf ah keeps it hidden, and only while this window is turned on (owner's answer, 2026-12-10). nil without
+-- the panel's addon.
 function Kit.panel(page)
-	local p = ns.AuctionPanel and ns.AuctionPanel.panel()
+	local api = ns.AuctionPanel
+	local p = api and api.panel()
+	if not p and api and api.build and Kit.on() then
+		p = api.build()
+		-- Kept out of sight while ours shows, should /gf ah show it.
+		ns.AuctionHouseTakeover.panelAway()
+	end
 	if p and page then
 		p.ensure(page)
 	end
