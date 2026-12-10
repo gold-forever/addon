@@ -1,6 +1,6 @@
--- Gold Forever: Professions, the tabs along the window's left edge (design 018 decision 14): the Overview first,
--- then a tab a profession spell the character knows: the spells that open a profession, then the others
--- (Disenchant), then the tracking spells (Find Minerals); the one shown marked, a tracking on marked active.
+-- Gold Forever: Professions, the tabs along the window's left edge (design 018 decision 14, addon#109): the
+-- Overview first, then a tab a profession with a recipe window, the one shown marked; the profession's other
+-- spells (Disenchant, Fishing, Find Minerals) are buttons on the Overview, a tracking on marked active.
 -- The tabs are secure buttons, which change only out of combat: plan says what a change asks of them.
 -- Pure Lua with no game API, so it is unit-tested outside the client (tests/professiontabs_test.lua).
 
@@ -65,13 +65,9 @@ function Tabs.fromBook(spells, recorded)
 	return out
 end
 
--- The tabs: { key = "overview", current } first, then { key, spell, name, icon, kind ("open", "spell" or
--- "tracking"), line, profession, skill, max, current, active }. professions: the spellbook's, in the game's
--- order, each { line, name, skill, max, abilities = { { id, name, icon, tracking, passive } } }. opts.page:
--- "overview" or "profession"; opts.open: the open profession's skill line; opts.tracking: { [spell] = true }
--- for the tracking on.
-function Tabs.list(professions, opts)
-	opts = opts or {}
+-- Every profession spell the character knows, each { key, spell, name, icon, kind ("open", "spell" or "tracking"),
+-- line, profession, skill, max, current, active }, ordered by kind, then in the game's order.
+local function allSpells(professions, opts)
 	local spells = {}
 	for p, prof in ipairs(professions or {}) do
 		local opener = prof.line ~= FISHING
@@ -94,10 +90,36 @@ function Tabs.list(professions, opts)
 		end
 		return a.order < b.order
 	end)
-	local out = { { key = "overview", current = opts.page ~= "profession" } }
 	for _, t in ipairs(spells) do
 		t.order = nil
-		out[#out + 1] = t
+	end
+	return spells
+end
+
+-- The tabs, as the game's own window (K) has them (addon#109): { key = "overview", current } first, then a tab a
+-- profession with a recipe window (its spell of kind "open"). professions: the spellbook's, in the game's order,
+-- each { line, name, skill, max, abilities = { { id, name, icon, tracking, passive } } }. opts.page: "overview"
+-- or "profession"; opts.open: the open profession's skill line; opts.tracking: { [spell] = true } for the
+-- tracking on.
+function Tabs.list(professions, opts)
+	opts = opts or {}
+	local out = { { key = "overview", current = opts.page ~= "profession" } }
+	for _, t in ipairs(allSpells(professions, opts)) do
+		if t.kind == "open" then
+			out[#out + 1] = t
+		end
+	end
+	return out
+end
+
+-- The Overview's buttons: the other profession spells (Disenchant, Fishing), then the tracking (Find Minerals),
+-- shaped as list's tabs; a tracking on is active.
+function Tabs.spells(professions, opts)
+	local out = {}
+	for _, t in ipairs(allSpells(professions, opts or {})) do
+		if t.kind ~= "open" then
+			out[#out + 1] = t
+		end
 	end
 	return out
 end
@@ -134,4 +156,17 @@ function Tabs.plan(built, wanted, inCombat)
 		return { build = false, marks = built ~= nil, wait = true }
 	end
 	return { build = true, marks = false, wait = false }
+end
+
+-- Where the column goes (addon#109): the window's top left and scale now, as { left, top, scale }, when the column
+-- `placed` there last is elsewhere; nil when it is there, the window is not laid out yet, or in combat (it waits
+-- for the fight's end). Called each frame: nothing is made while nothing moves.
+function Tabs.follow(placed, left, top, scale, inCombat)
+	if inCombat or type(left) ~= "number" or type(top) ~= "number" then
+		return nil
+	end
+	if placed and placed.left == left and placed.top == top and placed.scale == scale then
+		return nil
+	end
+	return { left = left, top = top, scale = scale }
 end

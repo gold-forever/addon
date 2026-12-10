@@ -2,7 +2,8 @@
 -- of the character's own opens ours and puts the game's out of sight (still open, so crafting works); the
 -- "Blizzard window" button switches back to the game's, and a button over the game's window switches to
 -- ours again; the choice is kept. Ours has the column of tabs (ProfessionsTabRow); the game's never does. Someone else's profession, a guild's or an NPC's crafting order stays in
--- the game's window. Turned off in Settings > Modules, nothing of it shows; after a reload it is not loaded.
+-- the game's window. K, the game's window with no profession open, opens ours on the Overview (addon#109).
+-- Turned off in Settings > Modules, nothing of it shows; after a reload it is not loaded.
 
 local _, ns = ...
 local L = ns.L
@@ -37,10 +38,11 @@ local function ours()
 	return Kit.on() and not Kit.settings().blizzard and Client.own()
 end
 
--- A profession opened (or the one open changed): ours, or the game's with the button back to ours.
+-- A profession opened (or the one open changed): ours, or the game's with the button back to ours. The game's
+-- window shown by K, no profession open, is not one (book).
 local function opened()
 	local host = Client.host()
-	if not Kit.on() or not (host and host:IsShown()) then
+	if not Kit.on() or not (host and host:IsShown()) or not ns.tradeSkillOpen() then
 		return
 	end
 	if ours() then
@@ -105,6 +107,24 @@ for _, event in ipairs({ "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "U
 		Window.castEnded()
 	end, "player")
 end
+-- K (addon#109): the game's window shown with no profession open, a frame ago (the profession's own show has
+-- been heard by then). Ours on the Overview in its place, out of combat while ours is chosen; the game's when the
+-- Overview asked for it (bypass).
+local bypass = false
+local function book()
+	local host = Client.host()
+	if bypass or not (host and host:IsShown()) or ns.tradeSkillOpen() or ns.inCombat() or not Kit.on() or Kit.settings().blizzard then
+		return
+	end
+	Client.hideBook()
+	Window.overview()
+end
+ns.listen("professionsBook", "professions", function()
+	C_Timer.After(0, function()
+		ns.safely("professions book", book)
+	end)
+end)
+
 ns.listen("professionsOverview", "professions", function()
 	ns.ProfessionsOverview.toggle()
 end)
@@ -114,6 +134,14 @@ ns.ProfessionsTakeover = {
 	useBlizzard = function(on)
 		Kit.settings().blizzard = on
 		opened()
+	end,
+	-- The game's window from the Overview, where a profession is unlearned: as it is, this once.
+	openBook = function()
+		bypass = true
+		Client.showBook()
+		C_Timer.After(0, function()
+			bypass = false
+		end)
 	end,
 	-- Turned off or on in Settings > Modules: off, the game's window comes back at once.
 	switched = function(on)

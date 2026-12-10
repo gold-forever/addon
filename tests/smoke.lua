@@ -1762,39 +1762,65 @@ do
     fire("TRADE_SKILL_SHOW")
     local PW = ns.ProfessionWindow
     assert(PW and PW.shown(), "a profession opens our window")
-    -- The bottom tabs (addon#106): the Overview, the professions that open a window, then Disenchant; the
-    -- open one marked.
+    -- The column of tabs (addon#106, #109): the Overview, then the professions that open a window, the open one
+    -- marked; Disenchant is a button on the Overview, not a tab.
     local Row = ns.ProfessionsTabRow
     local function tabs()
       local k = {}
       for _, t in ipairs(Row.built() or {}) do k[#k + 1] = tostring(t.key) .. (t.current and "*" or "") end
       return table.concat(k, " ")
     end
-    assert(tabs() == "overview 3908* 7411 13262", "the tabs, Tailoring shown: " .. tabs())
+    local function spells()
+      local k = {}
+      for _, t in ipairs(Row.spellsBuilt() or {}) do k[#k + 1] = tostring(t.key) end
+      return table.concat(k, " ")
+    end
+    assert(tabs() == "overview 3908* 7411", "the tabs, Tailoring shown: " .. tabs())
+    assert(spells() == "13262" and not Row.spellsFrame():IsShown(), "Disenchant's button, not on the profession's page: " .. spells())
     assert(Row.frame():IsShown(), "the row under the window")
     -- The Overview tab: the overview in the window, the row still there; Tailoring's tab back to it, not cast
     -- again (which would close it).
     local buttons = Row.buttons()
     buttons[1]:GetScript("OnClick")(buttons[1])
-    assert(ns.ProfessionsOverview.shown() and tabs() == "overview* 3908 7411 13262", "the Overview tab: " .. tabs())
+    assert(ns.ProfessionsOverview.shown() and tabs() == "overview* 3908 7411", "the Overview tab: " .. tabs())
+    assert(Row.spellsFrame():IsShown(), "Disenchant's button on the Overview")
     assert(not PW.frame().content:IsShown() and PW.frame().overviewPage:IsShown(), "the overview's page in place of the profession's")
     buttons[2]:GetScript("PreClick")(buttons[2])
     buttons[2]:GetScript("PostClick")(buttons[2])
-    assert(PW.page() == "profession" and tabs() == "overview 3908* 7411 13262", "the open profession's tab shows it again: " .. tabs())
+    assert(PW.page() == "profession" and tabs() == "overview 3908* 7411", "the open profession's tab shows it again: " .. tabs())
+    assert(not Row.spellsFrame():IsShown(), "the Overview's buttons go with it")
     -- The tabs a column inside the window's left edge (addon#107), one under the other; the window's pages
     -- right of it.
     local second = anchor(buttons[2], "TOPLEFT")
     assert(second and second[2] == 0 and second[3] < 0, "the second tab under the first: " .. tostring(second and second[3]))
     local content = anchor(PW.frame().content, "TOPLEFT")
     assert(content and content[2] == ns.ProfessionsKit.RAIL, "the profession's page right of the column")
-    -- A spell learned in combat: the buttons stay as they were until the fight ends, then are built again.
+    -- The window is not dragged in combat, when the column over it could not follow it (addon#109).
+    local win, moved = PW.frame(), 0
+    win.StartMoving = function() moved = moved + 1 end
     InCombatLockdown = function() return true end
-    SPELLBOOK.general = { 6603, 3908, 13262, 7411, 2580 }
-    fire("SPELLS_CHANGED")
-    assert(tabs() == "overview 3908* 7411 13262", "in combat the buttons stay: " .. tabs())
+    win:GetScript("OnDragStart")(win)
+    assert(moved == 0, "not dragged in combat")
     InCombatLockdown = nil
     fireNow("PLAYER_REGEN_ENABLED")
-    assert(tabs() == "overview 3908* 7411 13262 2580", "built again when the fight ends, Find Minerals last: " .. tabs())
+    win:GetScript("OnDragStart")(win)
+    assert(moved == 1, "dragged out of combat")
+    local stopped = 0
+    win.StopMovingOrSizing = function() stopped = stopped + 1 end
+    fireNow("PLAYER_REGEN_DISABLED")
+    assert(stopped == 1, "a drag the fight starts during ends there")
+    fireNow("PLAYER_REGEN_ENABLED")
+    win.StartMoving, win.StopMovingOrSizing = nil, nil
+    ns.settings("professions").places.window.point = nil -- where the stand-in "dropped" it: not the golden save's
+    -- A spell learned in combat: the buttons stay as they were until the fight ends, then are built again.
+    InCombatLockdown = function() return true end
+    SPELLBOOK.general = { 6603, 3908, 13262, 7411, 2580, 2259 }
+    fire("SPELLS_CHANGED")
+    assert(tabs() == "overview 3908* 7411" and spells() == "13262", "in combat the buttons stay: " .. tabs() .. "; " .. spells())
+    InCombatLockdown = nil
+    fireNow("PLAYER_REGEN_ENABLED")
+    assert(tabs() == "overview 3908* 7411 2259", "built again when the fight ends, Alchemy a tab: " .. tabs())
+    assert(spells() == "13262 2580", "Find Minerals a button on the Overview, last: " .. spells())
     assert(alpha == 0, "the game's window out of sight: " .. tostring(alpha))
     assert(not ns.CraftingStrip.shown(), "the strip stands aside")
     local names = {}
@@ -1819,6 +1845,31 @@ do
     C_Item.GetItemCount = function(id, bank) if id == 2589 then return 5 end return itemCount(id, bank) end
     PW.redraw()
     assert(createAll() == string.format(T("Create all (%d)"), 2), "5 Linen in the bags make 2: " .. createAll())
+    -- An enchant (addon#109) makes no item: the catalogue records no output. Its reagents, their cost and Create
+    -- all as any recipe's; "-" for the sale and the profit it has none of.
+    do
+      local values = { strsplit(",", GoldForeverDB.catalogue.recipes[2963]) }
+      local cols = ns.Encode.columns(GoldForeverDB.fields.recipe)
+      values[cols.output], values[cols.reagents] = "", "2589*2"
+      GoldForeverDB.catalogue.recipes[13836] = table.concat(values, ",")
+      local api = C_TradeSkillUI
+      C_TradeSkillUI = setmetatable({ GetAllRecipeIDs = function() return { 2963, 13836 } end,
+        GetRecipeInfo = function(id) return { learned = true, name = id == 13836 and "Enchant Boots - Stamina" or "Bolt of Linen" } end }, { __index = api })
+      PW.refresh()
+      PW.choose(13836)
+      local plain = function(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+      assert(plain(d.reagents[1][1]:GetText()) == plain(ns.itemName(2589)) and plain(d.reagents[1][2]:GetText()) == "2/2",
+        "the enchant's reagent, held of needed: " .. d.reagents[1][1]:GetText() .. " " .. d.reagents[1][2]:GetText())
+      assert(d.reagents[1][3]:GetText() == "5" and d.reagents[1][4]:GetText() == "0", "in the bags and the bank")
+      assert(not plain(d.sums[1][2]:GetText()):find(T("unknown"), 1, true) and d.sums[1][2]:GetText() ~= "", "its cost: " .. d.sums[1][2]:GetText())
+      assert(plain(d.sums[2][2]:GetText()) == "-" and plain(d.sums[3][2]:GetText()) == "-",
+        "no item to sell: - for the sale and the profit: " .. d.sums[2][2]:GetText() .. " / " .. d.sums[3][2]:GetText())
+      assert(createAll() == string.format(T("Create all (%d)"), 2), "Create all from the bags: " .. createAll())
+      C_TradeSkillUI = api
+      GoldForeverDB.catalogue.recipes[13836] = nil
+      PW.refresh()
+      PW.choose(2963)
+    end
     -- A craft cast outside a batch (addon#108): the batch bar as one of one, from its start to its stop.
     UnitCastingInfo = function() return "Bolt of Linen", nil, nil, GetTime() * 1000, GetTime() * 1000 + 2000, true, nil, nil, 2963 end
     fire("UNIT_SPELLCAST_START", "player", "Cast-1", 2963)
@@ -1964,16 +2015,67 @@ do
     -- /gf prof with no profession open: the window on the Overview, the tabs under it, none open.
     ns.commands.prof()
     assert(ns.ProfessionsOverview.shown() and Row.frame():IsShown(), "/gf prof alone: the Overview and its tabs")
-    assert(tabs() == "overview* 3908 7411 13262 2580", "the Overview marked: " .. tabs())
+    assert(tabs() == "overview* 3908 7411 2259", "the Overview marked: " .. tabs())
     -- A profession opened from it, the Overview tab again, the profession closed in the game: the Overview stays.
     fire("TRADE_SKILL_SHOW")
-    assert(PW.page() == "profession" and tabs() == "overview 3908* 7411 13262 2580", "the profession opened: " .. tabs())
+    assert(PW.page() == "profession" and tabs() == "overview 3908* 7411 2259", "the profession opened: " .. tabs())
     buttons[1]:GetScript("OnClick")(buttons[1])
     fire("TRADE_SKILL_CLOSE")
     assert(ns.ProfessionsOverview.shown() and PW.openLine() == nil, "closed behind the Overview: the Overview stays")
     ns.ProfessionsOverview.toggle()
     assert(not PW.shown() and not Row.frame():IsShown(), "/gf prof again closes it")
     SPELLBOOK.general = general
+  end
+  -- K (addon#109): the game's profession book, ProfessionsFrame shown with no profession open, opens ours on the
+  -- Overview instead, out of combat, while ours is chosen; in combat, or with the game's window chosen, the game's.
+  do
+    local PW = ns.ProfessionWindow
+    local book = CreateFrame("Frame", "ProfessionsFrame", UIParent)
+    book:Hide()
+    ProfessionsFrame = book
+    fire("ADDON_LOADED", "Blizzard_Professions") -- where the client makes it, if not at login
+    ns.settings("professions").blizzard = false
+    book:Show()
+    wait(1)
+    assert(not book:IsShown() and PW.shown() and ns.ProfessionsOverview.shown(), "K opens ours on the Overview, the game's hidden")
+    PW.close()
+    InCombatLockdown = function() return true end
+    book:Show()
+    wait(1)
+    assert(book:IsShown() and not PW.shown(), "in combat, K opens the game's as it does")
+    InCombatLockdown = nil
+    fireNow("PLAYER_REGEN_ENABLED")
+    wait(1)
+    assert(book:IsShown() and not PW.shown(), "and ours does not open when the fight ends")
+    -- With no profession open, the game's window is K's, never taken for a profession's (as when Gold Forever:
+    -- Professions is first loaded by K, or turned on while K shows).
+    ns.ProfessionsTakeover.switched(true)
+    assert(book:IsShown() and not PW.shown(), "no profession open: K's window stays as it is")
+    book:Hide()
+    ns.settings("professions").blizzard = true
+    book:Show()
+    wait(1)
+    assert(book:IsShown() and not PW.shown(), "the game's window chosen: K opens it")
+    book:Hide()
+    ns.settings("professions").blizzard = false
+    -- The Overview keeps a way to the game's, where a profession is unlearned: it opens, ours stays.
+    ns.commands.prof()
+    local button = PW.frame().overviewPage.blizzard
+    button:GetScript("OnClick")(button)
+    wait(1)
+    assert(book:IsShown() and PW.shown(), "the Overview's Blizzard window button opens the game's")
+    book:Hide()
+    book:Show()
+    wait(1)
+    assert(not book:IsShown(), "only that once: K again opens ours")
+    PW.close()
+    -- A profession opened shows the same frame: it stays the profession's, out of sight behind ours.
+    book:Show()
+    fire("TRADE_SKILL_SHOW")
+    wait(1)
+    assert(book:IsShown() and PW.shown() and PW.page() == "profession", "a profession opened is not K: ours on its page")
+    fire("TRADE_SKILL_CLOSE")
+    book:Hide()
   end
   ProfessionsFrame = nil
 end

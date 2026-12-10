@@ -340,6 +340,32 @@ function Client.close()
 	end
 end
 
+-- The game's profession window as K shows it, with no profession open (addon#109): hidden, as its close does;
+-- shown again, from the Overview, where a profession is unlearned. ASSUMED for Forever: K's function is
+-- retail's ToggleProfessionsBook, else the window is shown as a panel.
+function Client.hideBook()
+	local host = Client.host()
+	if not host then
+		return
+	end
+	if HideUIPanel then
+		HideUIPanel(host)
+	else
+		host:Hide()
+	end
+end
+
+function Client.showBook()
+	local host = Client.host()
+	if type(ToggleProfessionsBook) == "function" then
+		ToggleProfessionsBook()
+	elseif host and ShowUIPanel then
+		ShowUIPanel(host)
+	elseif host then
+		host:Show()
+	end
+end
+
 -- The game's window out of sight, still open (closing it would end the profession session, and crafting
 -- with it): see-through, taking no click and moved off the screen, at its own scale (a layout worked out at
 -- a tiny scale does not come back, gold-forever/addon#104). Back: what was changed, as it was, and the

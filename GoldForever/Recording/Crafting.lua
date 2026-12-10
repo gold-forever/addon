@@ -86,7 +86,7 @@ function Crafting.quote(recipe, price, stock, cut)
 		cash = plus(cash, line.cash)
 		ownedValue = plus(ownedValue, line.ownedValue)
 	end
-	local output = price.market(recipe.output)
+	local output = recipe.output and price.market(recipe.output) -- none for an enchant, which makes no item
 	local revenue = output and math.floor(output * recipe.yield * (1 - cut) + 0.5) or nil
 	return {
 		revenue = revenue,

@@ -344,7 +344,7 @@ C_TradeSkillUI = {
 		if not r or not d then return nil end
 		local output = item(d.output)
 		return { recipeID = id, name = d.name, learned = r.learned, relativeDifficulty = r.difficulty, categoryID = r.category,
-			icon = output and (ICONS .. output.icon), numAvailable = r.available or 0, hiddenUnlessLearned = false }
+			icon = d.icon or output and (ICONS .. output.icon), numAvailable = r.available or 0, hiddenUnlessLearned = false }
 	end,
 	GetRecipeSchematic = function(id)
 		local d = DATA.recipes[id]

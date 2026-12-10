@@ -11,6 +11,9 @@ local View, Client, Kit = ns.ProfessionsView, ns.ProfessionsClient, ns.Professio
 
 local CARD, CARDS = 76, 6
 local ICON = 40
+-- The page's top line, under the title: the profession spells' buttons on the left (ProfessionsTabRow lays them
+-- over it), the game's window on the right; the cards under it.
+local TOP = 80
 
 -- The page, under the window's title: a card a profession, the cooldowns under them. Hidden until shown.
 local function build(window)
@@ -22,7 +25,7 @@ local function build(window)
 	for i = 1, CARDS do
 		-- A card on a raised panel: the profession's icon, its name and rank, its bar and its line.
 		local c = UI.Panel(f, { color = Theme.color.surfaceRaised, borderColor = Theme.color.border })
-		c:SetPoint("TOPLEFT", 16, -44 - (i - 1) * CARD)
+		c:SetPoint("TOPLEFT", 16, -TOP - (i - 1) * CARD)
 		c:SetPoint("RIGHT", f, "RIGHT", -16, 0)
 		c:SetHeight(CARD - 8)
 		c.icon = Kit.Icon(c, ICON)
@@ -48,19 +51,25 @@ local function build(window)
 	cd.lines:SetPoint("TOPLEFT", 10, -30)
 	cd.lines:SetPoint("RIGHT", cd, "RIGHT", -10, 0)
 	f.cooldowns = cd
+	-- The game's own window (K), where a profession is unlearned (addon#109).
+	f.blizzard = UI.Button(f, L["Blizzard window"], function()
+		ns.ProfessionsTakeover.openBook()
+	end, { kind = "ghost", height = 24 })
+	f.blizzard:SetPoint("TOPRIGHT", -14, -44)
 	f.empty = UI.Text(f, L["No profession read yet: open each of yours once with Gold Forever on."], { size = "sm", tone = "faint", wrap = true })
-	f.empty:SetPoint("TOPLEFT", 16, -48)
+	f.empty:SetPoint("TOPLEFT", 16, -TOP - 4)
 	f.empty:SetPoint("RIGHT", f, "RIGHT", -16, 0)
 	return f
 end
 
--- The learned recipes of a profession, as the best craft is picked from them: each quoted by route.
+-- The learned recipes of a profession, as the best craft is picked from them: each quoted by route; an enchant,
+-- which makes no item to sell, is none.
 local function learned(prof, route)
 	local out = {}
 	for id in string.gmatch(prof.recipes or "", "%d+") do
 		id = tonumber(id)
 		local q = Kit.quote(id, route)
-		if q then
+		if q and not q.noItem then
 			out[#out + 1] = { id = id, name = ns.itemName(q.recipe.output), learned = true, profit = q.profit, gear = q.gear }
 		end
 	end
@@ -159,8 +168,8 @@ local function draw(f)
 		end
 	end
 	local shown = math.min(#list, CARDS)
-	local cooldowns = drawCooldowns(f, -44 - shown * CARD - (#list == 0 and 30 or 0))
-	return 52 + shown * CARD + cooldowns + (#list == 0 and 30 or 0)
+	local cooldowns = drawCooldowns(f, -TOP - shown * CARD - (#list == 0 and 30 or 0))
+	return TOP + 8 + shown * CARD + cooldowns + (#list == 0 and 30 or 0)
 end
 
 local function shown()

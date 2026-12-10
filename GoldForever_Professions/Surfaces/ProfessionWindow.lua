@@ -485,6 +485,10 @@ local function drawReagents(d, q)
 	end
 end
 
+-- What a recipe that makes no item (an enchant) sells for and earns: nothing to sell (addon#109). A hyphen: the
+-- em dash is beyond what the fonts draw in every locale (tests/glyphs_test.lua).
+local NONE = "-"
+
 -- What a craft costs, brings back by route and earns.
 local function drawSums(d, q, route)
 	local s = d.sums
@@ -498,6 +502,11 @@ local function drawSums(d, q, route)
 		return
 	end
 	s[1][2]:SetText(q.cost and Kit.money(q.cost) or Kit.faint(L["unknown"]))
+	if q.noItem then
+		s[2][2]:SetText(Kit.faint(NONE))
+		s[3][2]:SetText(Kit.faint(NONE))
+		return
+	end
 	if q.random then
 		s[2][2]:SetText(Kit.faint(L["random, can fail"]))
 		s[3][2]:SetText("")

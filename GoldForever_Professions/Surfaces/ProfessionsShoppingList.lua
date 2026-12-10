@@ -94,14 +94,18 @@ local lists = UI.perLook(build, function(f)
 	place(f)
 end)
 
--- A craft's name, in its quality's colour, and its icon: what it makes, as the catalogue names it.
+-- A craft's name, in its quality's colour, and its icon: what it makes, as the catalogue names it; an enchant,
+-- which makes no item, by its recipe's name.
 local function craftName(recipe)
-	local r = ns.recipeOf(recipe)
-	return r and Kit.itemName(r.output) or string.format(L["recipe %d"], recipe)
+	local r = ns.catalogueRecipe(recipe)
+	if r and r.output then
+		return Kit.itemName(r.output)
+	end
+	return Client.spellName(recipe) or Client.recipeName(recipe) or string.format(L["recipe %d"], recipe)
 end
 
 local function craftIcon(recipe)
-	local r = ns.recipeOf(recipe)
+	local r = ns.catalogueRecipe(recipe)
 	return r and Client.itemIcon(r.output)
 end
 
@@ -158,7 +162,7 @@ local function refresh()
 	end
 	local list = ns.queueList()
 	drawCrafts(f, list)
-	drawMaterials(f, Shopping.materials(list, ns.recipeOf, ns.price, Client.stock, ns.price.cut))
+	drawMaterials(f, Shopping.materials(list, ns.catalogueRecipe, ns.price, Client.stock, ns.price.cut))
 	f.next:SetShown(ns.ProfessionWindow.nextCrafts() ~= nil)
 end
 

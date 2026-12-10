@@ -61,12 +61,17 @@ function Kit.profit(copper)
 	return Theme.escape(Theme.color.danger) .. "-|r" .. Kit.money(-copper)
 end
 
--- A recipe's quote by route, with what the character holds (bags and bank); nil for one the catalogue
--- lacks or one that makes no item (an enchant). q.random: its result is random or can fail.
+-- A recipe's quote by route, with what the character holds (bags and bank); nil for one the catalogue lacks.
+-- q.random: its result is random or can fail; q.noItem: it makes no item (an enchant), so no sale or profit.
 function Kit.quote(id, route)
-	local recipe = ns.recipeOf(id)
+	local recipe = ns.catalogueRecipe(id)
 	if not recipe then
 		return nil
+	end
+	if not recipe.output then
+		local q = View.quote(recipe, ns.price, Client.stock, ns.price.cut, route, true)
+		q.recipe, q.noItem = recipe, true
+		return q
 	end
 	local _, _, class = ns.price.itemInfo(recipe.output)
 	local random = ns.Crafting.randomResult(class, ns.price.market(recipe.output))

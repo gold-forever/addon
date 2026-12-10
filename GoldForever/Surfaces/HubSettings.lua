@@ -191,7 +191,38 @@ end
 local function professionsOn()
 	return professionsSettings().on ~= false
 end
+-- A profession open in the game (TRADE_SKILL_SHOW until TRADE_SKILL_CLOSE): heard before the load below, so
+-- Gold Forever: Professions, loaded by it, knows it at once.
+local tradeSkill = false
+ns.on("TRADE_SKILL_SHOW", "professions", function()
+	tradeSkill = true
+end)
+ns.on("TRADE_SKILL_CLOSE", "professions", function()
+	tradeSkill = false
+end)
+function ns.tradeSkillOpen()
+	return tradeSkill
+end
 ns.loadOnDemandAt("TRADE_SKILL_SHOW", PROFESSIONS, professionsOn)
+-- K, the game's profession window shown (addon#109): out of combat, while on, Gold Forever: Professions loaded
+-- and told ("professionsBook"); it answers with its own window when no profession is open and ours is chosen.
+-- ProfessionsFrame is made with the game's interface or by the Blizzard addon that holds it: hooked at the first
+-- ADDON_LOADED after it exists (this addon's own, or that one's), once each.
+local hookedBooks = {}
+local function hookBook()
+	local book = ProfessionsFrame
+	if type(book) ~= "table" or hookedBooks[book] or type(book.HookScript) ~= "function" then
+		return
+	end
+	hookedBooks[book] = true
+	book:HookScript("OnShow", function()
+		if professionsOn() and not ns.inCombat() then
+			ns.loadOnDemand(PROFESSIONS)
+			ns.emit("professionsBook")
+		end
+	end)
+end
+ns.on("ADDON_LOADED", "professions book", hookBook)
 local function overview()
 	ns.emit("professionsOverview")
 end

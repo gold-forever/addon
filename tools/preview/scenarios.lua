@@ -394,6 +394,26 @@ S.batchBar = { title = "Alchemy at 77: 23 of 33 crafted, the 24th half cast", pl
 S.batchOne = { title = "Alchemy at 77: Create of 1, half cast", play = batch(1, 0) }
 S.batchForty = { title = "Alchemy at 77: Create all of 40, 12 crafted", play = batch(40, 12) }
 
-S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "batchBar", "batchOne", "batchForty" }
+-- An enchant (addon#109): Enchanting at 225, Enchant Boots - Stamina chosen. It makes no item: its reagents, what
+-- the bags make and the cost, "—" for the sale and the profit. The recipe is the client's, not in the site's
+-- crafts list (it lists those that make an item): 5 Vision Dust, as the game asks (Classic's).
+S.enchant = {
+	title = "Enchanting at 225: Enchant Boots - Stamina, an enchant's reagents",
+	play = function(G, ns)
+		G.data.recipes[13836] = { name = "Enchant Boots - Stamina", profession = "Enchanting", icon = "Interface\\Icons\\Spell_Holy_GreaterHeal",
+			yield = 1, reagents = { { 11137, 5 } } }
+		G.bags, G.bank = { [11137] = 12 }, { [11137] = 4 }
+		local recipes = some("Enchanting", G.data)
+		recipes[13836].difficulty = 0
+		local ench = { line = 333, name = "Enchanting", skill = 225, max = 300, recipes = recipes,
+			spells = { { id = 13920, name = "Enchanting", icon = 136244 }, { id = 13262, name = "Disenchant", icon = "Interface\\Icons\\INV_Enchant_Disenchant" } } }
+		professions(G, { ench })
+		ns.settings("professions", {}).mode = "level"
+		G.openProfession(ench)
+		ns.ProfessionWindow.choose(13836)
+	end,
+}
+
+S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "batchBar", "batchOne", "batchForty", "enchant" }
 
 return S

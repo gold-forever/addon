@@ -46,12 +46,13 @@ automating the game is against Blizzard's terms.
 | `overviewCooldowns` | `/gf prof` with the account's cooldowns on this realm: one ready, this character's transmute, one in four days; another realm's left out |
 | `cap150` | Alchemy 150 at Expert's cap 150: the bar full, train the next rank |
 | `cap225` | Alchemy 150 with Artisan bought (cap 225): the bar two thirds full |
-| `tabs` | Alchemy at 77 with the column of tabs along the left edge: Overview, Alchemy (shown), Smelting, Cooking, Find Minerals (on) |
-| `overviewTab` | `/gf prof` with no profession open: the window on its Overview tab, the same tabs along its left edge |
+| `tabs` | Alchemy at 77 with the column of tabs along the left edge: Overview, Alchemy (shown: full brightness, the accent bar on its right edge), Smelting, Cooking (dimmed) |
+| `overviewTab` | `/gf prof` with no profession open: the window on its Overview tab, the same tabs along its left edge; Find Minerals (on) a button on the page, the game's window on the right |
 | `createAll` | Alchemy at 77, the client's count 0: Create all (4), what the bags make |
 | `batchBar` | Create all of 33 on Elixir of Minor Fortitude, 23 crafted and the 24th half cast: the batch bar under the skill bar (time left, a segment a craft, "23 / 33 crafted", the icon), the bar and the path strip as they were |
 | `batchOne` | Create of 1, half cast: the batch bar of one segment, "0 / 1 crafted" |
 | `batchForty` | Create all of 40, 12 crafted: 40 segments, their dividers kept (above 60 they drop) |
+| `enchant` | Enchanting at 225, Enchant Boots - Stamina chosen: an enchant's reagents (5 Vision Dust), Create all (2) from the bags, "-" for its sale and profit |
 
 Scenarios are in `scenarios.lua`: each sets the stand-in client (professions, recipes, bags and bank) and
 plays the addon's own way there (a profession opened, `/gf prof` typed, crafts queued).

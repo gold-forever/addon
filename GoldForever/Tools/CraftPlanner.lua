@@ -25,19 +25,22 @@ local function stock()
 	return held
 end
 
-local function recipe(id, cols)
+-- A recipe's catalogue row: its output nil for one that makes no item (an enchant on gear).
+local function recipeRow(id, cols)
 	local row = ns.db().catalogue.recipes[id]
 	if not row then
 		return nil
 	end
 	local values = { strsplit(",", row) }
-	local output = tonumber(values[cols.output] or "")
-	if not output then
-		return nil -- enchants on gear make no item
-	end
 	local min = tonumber(values[cols.min] or "") or 1
 	local max = tonumber(values[cols.max] or "") or min
-	return { id = id, output = output, yield = (min + max) / 2, reagents = Encode.parseReagents(values[cols.reagents]) }
+	return { id = id, output = tonumber(values[cols.output] or ""), yield = (min + max) / 2, reagents = Encode.parseReagents(values[cols.reagents]) }
+end
+
+-- A recipe that makes an item; nil for an enchant, which these quotes have nothing to sell for.
+local function recipe(id, cols)
+	local r = recipeRow(id, cols)
+	return r and r.output and r or nil
 end
 
 -- Whether a recipe makes gear (a weapon or armor): its price is one for every quality and item level,
@@ -149,7 +152,8 @@ function ns.queueNeeds()
 	local have = function(id)
 		return held[id] or 0
 	end
-	return ns.Crafting.queueReagents(queue(), ns.recipeOf, function(slot)
+	-- An enchant's reagents too: it makes no item, but takes them (addon#109).
+	return ns.Crafting.queueReagents(queue(), ns.catalogueRecipe, function(slot)
 		return ns.Crafting.choice(slot, ns.price, have, ns.price.cut).id
 	end)
 end
@@ -157,6 +161,12 @@ end
 -- A recipe from the catalogue (output, yield, reagents), for the craft queue.
 function ns.recipeOf(id)
 	return recipe(id, columns("recipe"))
+end
+
+-- A recipe from the catalogue, one that makes no item (an enchant) too, its output nil: for the profession
+-- window, which shows every recipe's reagents (addon#109).
+function ns.catalogueRecipe(id)
+	return recipeRow(id, columns("recipe"))
 end
 
 -- For the hub's Home page: the best crafts now.
