@@ -223,12 +223,18 @@ function View.mode(wanted, skill, top)
 	return wanted or "level"
 end
 
--- The skill bar: the skill out of the profession's maximum, the rank's cap marked below the maximum.
+-- The skill bar: the skill out of the rank's cap the game reports (150/150 is full, 150/225 two thirds),
+-- out of the profession's maximum without one. cap: the rank's, named while below the maximum.
 function View.bar(skill, cap, top)
 	skill = skill or 0
-	local maxed = skill >= top
-	local marked = cap and cap < top and cap or nil
-	return { value = skill, max = top, cap = marked, maxed = maxed, atCap = marked ~= nil and skill >= marked }
+	local rank = cap and cap > 0 and math.min(cap, top) or top
+	local named = rank < top and rank or nil
+	return { value = math.min(skill, rank), max = rank, cap = named, maxed = skill >= top, atCap = named ~= nil and skill >= named }
+end
+
+-- Whether a path mark at skill `at` is drawn on the bar (View.bar): still ahead, and not past the rank's cap.
+function View.markOnBar(at, bar)
+	return at > bar.value and at <= bar.max
 end
 
 -- How a recipe's name is coloured: ("skill", its skill-up colour) while levelling, ("quality", its item's

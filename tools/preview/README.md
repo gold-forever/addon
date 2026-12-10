@@ -44,6 +44,8 @@ automating the game is against Blizzard's terms.
 | `cooldownLevel` | Alchemy at 290 in Levelling, Transmute: Elemental Fire 9h 35m from ready and chosen: its row dimmed with the clock, its details in red |
 | `cooldownCraft` | the same at 300 in Crafting |
 | `overviewCooldowns` | `/gf prof` with the account's cooldowns on this realm: one ready, this character's transmute, one in four days; another realm's left out |
+| `cap150` | Alchemy 150 at Expert's cap 150: the bar full, train the next rank |
+| `cap225` | Alchemy 150 with Artisan bought (cap 225): the bar two thirds full |
 
 Scenarios are in `scenarios.lua`: each sets the stand-in client (professions, recipes, bags and bank) and
 plays the addon's own way there (a profession opened, `/gf prof` typed, crafts queued).

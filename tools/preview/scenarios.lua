@@ -150,6 +150,10 @@ S.pathTab = { title = "Alchemy at 112, the Path tab", play = levellingPath("auct
 -- At 150, Expert's cap, the next step's recipe not learned: train Expert and buy the recipe first.
 S.pathTrain = { title = "Alchemy at its cap 150: train, buy the recipe, then the step", play = levellingPath("auction", "learned", 150, { [6624] = true }, 150) }
 
+-- The bar filled to the rank's cap (gold-forever/addon#105): Alchemy 150/150 full, to train; 150/225 two thirds.
+S.cap150 = { title = "Alchemy 150 at Expert's cap 150: the bar full", play = levellingPath("auction", "learned", 150, nil, 150) }
+S.cap225 = { title = "Alchemy 150 with Artisan bought (225): two thirds", play = levellingPath("auction", "learned", 150, nil, 225) }
+
 -- Plans in the file, none for this character: the strip says the companion brings it.
 S.noPlan = {
 	title = "Alchemy at 77, no plan for this character",
@@ -306,6 +310,6 @@ S.overviewCooldowns = {
 	end,
 }
 
-S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns" }
+S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225" }
 
 return S

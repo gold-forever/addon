@@ -184,12 +184,10 @@ function Kit.recipeName(r, mode)
 	return Theme.escape(hex or Theme.color.text) .. r.name .. "|r"
 end
 
--- The skill bar: the fill, the rank's cap as a red line, a label on each side, and a tick a craft while a
--- batch is crafted. bar:Skill(model, left, right) or bar:Batch(model, left, right) (ProfessionsView).
+-- The skill bar: the fill up to the rank's cap, a label on each side, and a tick a craft while a batch is
+-- crafted. bar:Skill(model, left, right) or bar:Batch(model, left, right) (ProfessionsView).
 function Kit.Bar(parent, height)
 	local f = UI.Bar(parent, 1, {}, height or 18)
-	f.cap = UI.solid(f, "OVERLAY", Theme.color.danger)
-	f.cap:SetWidth(2)
 	-- The levelling path: its next stop as a gold band past the fill, each step's end a gold mark.
 	f.target = UI.solid(f, "ARTWORK", Theme.color.gold, 0.35)
 	f.target:Hide()
@@ -224,7 +222,7 @@ function Kit.Bar(parent, height)
 			local t = self.stops[i] or UI.solid(self, "OVERLAY", Theme.color.gold)
 			self.stops[i] = t
 			local at = stops[i]
-			t:SetShown(at ~= nil and at > model.value and at < model.max
+			t:SetShown(at ~= nil and View.markOnBar(at, model)
 				and View.markClear(x(at), width, self.left:GetStringWidth(), self.right:GetStringWidth()))
 			if at then
 				t:SetWidth(2)
@@ -238,13 +236,6 @@ function Kit.Bar(parent, height)
 		self.last = { "Skill", model, left, right, marks }
 		place(self, model, left, right)
 		path(self, model, marks)
-		local width = self:GetWidth() or 0
-		self.cap:SetShown(model.cap ~= nil)
-		if model.cap then
-			self.cap:ClearAllPoints()
-			self.cap:SetPoint("TOPLEFT", width * model.cap / model.max - 1, 0)
-			self.cap:SetPoint("BOTTOMLEFT", width * model.cap / model.max - 1, 0)
-		end
 		for _, t in ipairs(self.ticks) do
 			t:Hide()
 		end
@@ -253,7 +244,6 @@ function Kit.Bar(parent, height)
 		self.last = { "Batch", model, left, right }
 		place(self, model, left, right)
 		path(self, model, nil)
-		self.cap:Hide()
 		local width = self:GetWidth() or 0
 		for i = 1, math.max(#self.ticks, model.ticks - 1) do
 			local t = self.ticks[i] or UI.solid(self, "OVERLAY", Theme.color.bg, 0.6)
@@ -265,7 +255,7 @@ function Kit.Bar(parent, height)
 			t:SetShown(i < model.ticks)
 		end
 	end
-	-- The cap and the ticks placed again once the bar has its width.
+	-- The marks and the ticks placed again once the bar has its width.
 	f:HookScript("OnSizeChanged", function(self)
 		local last = self.last
 		if last then

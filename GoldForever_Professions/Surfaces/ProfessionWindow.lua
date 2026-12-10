@@ -538,7 +538,7 @@ local function drawBar(f, prof)
 	if marks and marks.target then
 		right = string.format(L["next stop %d"], marks.target) .. "   " .. right
 	end
-	f.bar:Skill(model, string.format("%s %d / %d", prof.name or "", model.value, model.max), right, marks)
+	f.bar:Skill(model, string.format("%s %d / %d", prof.name or "", prof.skill, model.max), right, marks)
 	f.note:SetText(model.atCap and (Theme.escape(Theme.color.warning) .. L["At your rank's cap: train the next rank to go on."] .. "|r") or "")
 end
 

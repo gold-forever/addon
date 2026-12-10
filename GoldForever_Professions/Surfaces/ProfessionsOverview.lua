@@ -158,7 +158,7 @@ local function refresh()
 			c.icon:SetIcon(Kit.professionIcon(prof.line))
 			c.name:SetText(prof.name)
 			c.rank:SetText(model.maxed and L["maxed"] or model.cap and string.format(L["rank's cap %d"], model.cap) or "")
-			c.bar:Skill(model, string.format("%d / %d", model.value, model.max))
+			c.bar:Skill(model, string.format("%d / %d", prof.skill, model.max))
 			c.line:SetText(line(prof, model, route))
 		end
 	end
