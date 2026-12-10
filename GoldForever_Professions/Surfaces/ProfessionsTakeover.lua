@@ -88,6 +88,12 @@ end)
 ns.on("TRADE_SKILL_LIST_UPDATE", "professions", refresh)
 ns.on("BAG_UPDATE_DELAYED", "professions", refresh)
 ns.listen("queueChanged", "professions", refresh)
+-- A path step's item name the client was loading has come (addon#112).
+ns.on("GET_ITEM_INFO_RECEIVED", "professions", function(id, ok)
+	if ok ~= false and Kit.arrived(id) and Window.shown() then
+		Window.redraw()
+	end
+end)
 -- A path the addon worked out (ProfessionsPlanning) is ready.
 ns.listen("professionsPlanned", "professions", refresh)
 ns.on("UNIT_SPELLCAST_SUCCEEDED", "professions", function(_, _, spell)

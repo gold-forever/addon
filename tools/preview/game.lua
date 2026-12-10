@@ -229,6 +229,9 @@ local ICONS = "Interface\\Icons\\"
 local function item(id) return DATA.items[id] end
 G.item = item
 
+-- Items the fixture lacks that the client loads when asked (C_Item.RequestLoadItemDataByID), and those loaded.
+G.late, G.loaded = { [11145] = "Runed Truesilver Rod" }, {}
+
 -- Bags and bank: what the scenario says the character holds.
 G.bags, G.bank = {}, {}
 local function count(id, withBank)
@@ -271,13 +274,22 @@ C_Item = {
 		local sub, _, slot = detail(tonumber(id), i)
 		return id, "", "", slot, ICONS .. i.icon, i.class or 0, sub
 	end,
-	GetItemNameByID = function(id) local i = item(id) return i and i.name end,
+	GetItemNameByID = function(id) local i = item(id) return i and i.name or G.loaded[id] end,
 	GetItemQualityByID = function(id) local i = item(id) return i and i.quality end,
 	GetItemIconByID = function(id) local i = item(id) return i and (ICONS .. i.icon) end,
 	GetItemCount = function(id, withBank) return count(id, withBank) end,
 	IsEquippableItem = function(id) local i = item(id) return i ~= nil and (i.class == 2 or i.class == 4) end,
 	GetItemMaxStackSizeByID = function() return 20 end,
-	RequestLoadItemDataByID = function() end,
+	-- An item the fixture lacks but the client knows (G.late): its name a moment after it is asked for, as the
+	-- client loads an item not yet seen, with GET_ITEM_INFO_RECEIVED.
+	RequestLoadItemDataByID = function(id)
+		if G.late[id] and not G.loaded[id] then
+			C_Timer.After(0.1, function()
+				G.loaded[id] = G.late[id]
+				W.fire("GET_ITEM_INFO_RECEIVED", id, true)
+			end)
+		end
+	end,
 	IsItemDataCachedByID = function(id) return item(id) ~= nil end,
 }
 GetItemInfo = C_Item.GetItemInfo

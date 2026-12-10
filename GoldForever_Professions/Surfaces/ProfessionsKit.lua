@@ -121,14 +121,36 @@ function Kit.route(prof, route, recipes)
 	return nil, ownWhy or why or "none"
 end
 
--- A path step's name: the recipe's as the client lists it, else what it makes, else the client's recipe name.
+-- The items whose names the client was asked to load, for a redraw when one arrives (GET_ITEM_INFO_RECEIVED).
+local awaited = {}
+
+-- An item's name as the catalogue or the client has it; nil while the client has not loaded it.
+local function knownName(id)
+	local name = select(5, ns.price.itemInfo(id))
+	return name or (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)) or nil
+end
+
+-- A path step's name: the recipe's as the client lists it, else what it makes, else its recipe's or spell's name
+-- (addon#112: not "item 11145" while the client loads the item, which it is asked to).
 function Kit.stepName(recipeId, itemId, recipes)
 	for _, r in ipairs(recipes or {}) do
 		if r.id == recipeId then
 			return r.name
 		end
 	end
-	return itemId and ns.itemName(itemId) or Client.recipeName(recipeId) or string.format(L["recipe %d"], recipeId)
+	local name = itemId and knownName(itemId)
+	if itemId and not name and C_Item and C_Item.RequestLoadItemDataByID then
+		awaited[itemId] = true
+		C_Item.RequestLoadItemDataByID(itemId)
+	end
+	return name or Client.recipeName(recipeId) or Client.spellName(recipeId) or string.format(L["recipe %d"], recipeId)
+end
+
+-- Whether an item that arrived from the client is one a step's name waited for.
+function Kit.arrived(id)
+	local waited = awaited[id] == true
+	awaited[id] = nil
+	return waited
 end
 
 -- A cooldown still running: the clock mark and the time left ("9h 35m"); nil when there is none or it is ready.

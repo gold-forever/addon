@@ -1952,6 +1952,29 @@ do
       PW.refresh()
       PW.choose(2963)
     end
+    -- A path step's item not yet loaded by the client (addon#112: "item 11145" on the strip): the recipe's own name
+    -- meanwhile, the item asked for, and the window drawn again when the client has it.
+    do
+      local Kit, keep = ns.ProfessionsKit, { C_Item.GetItemNameByID, C_Item.RequestLoadItemDataByID, C_Spell, PW.redraw, C_Item.GetItemInfo }
+      local asked, loaded, redrawn = {}, false, 0
+      C_Item.GetItemNameByID = function(id) return id == 11145 and loaded and "Runed Truesilver Rod" or nil end
+      C_Item.GetItemInfo = function(id) if id ~= 11145 then return keep[5](id) end end
+      local recipeInfo = C_TradeSkillUI.GetRecipeInfo
+      C_TradeSkillUI.GetRecipeInfo = function(id) if id ~= 13702 then return recipeInfo(id) end end
+      C_Item.RequestLoadItemDataByID = function(id) asked[#asked + 1] = id end
+      C_Spell = setmetatable({ GetSpellName = function(id) return id == 13702 and "Runed Truesilver Rod" or nil end }, { __index = keep[3] })
+      assert(Kit.stepName(13702, 11145, {}) == "Runed Truesilver Rod", "not loaded: the recipe's name: " .. Kit.stepName(13702, 11145, {}))
+      assert(asked[1] == 11145, "the item asked for: " .. tostring(asked[1]))
+      PW.redraw = function() redrawn = redrawn + 1 end
+      fire("GET_ITEM_INFO_RECEIVED", 2589, true)
+      assert(redrawn == 0, "another item's arrival draws nothing")
+      loaded = true
+      fire("GET_ITEM_INFO_RECEIVED", 11145, true)
+      assert(redrawn == 1, "drawn again when it arrives: " .. redrawn)
+      assert(Kit.stepName(13702, 11145, {}) == "Runed Truesilver Rod", "then its own name")
+      C_Item.GetItemNameByID, C_Item.RequestLoadItemDataByID, C_Spell, PW.redraw, C_Item.GetItemInfo = keep[1], keep[2], keep[3], keep[4], keep[5]
+      C_TradeSkillUI.GetRecipeInfo = recipeInfo
+    end
     -- A craft cast outside a batch (addon#108): the batch bar as one of one, from its start to its stop.
     UnitCastingInfo = function() return "Bolt of Linen", nil, nil, GetTime() * 1000, GetTime() * 1000 + 2000, true, nil, nil, 2963 end
     fire("UNIT_SPELLCAST_START", "player", "Cast-1", 2963)

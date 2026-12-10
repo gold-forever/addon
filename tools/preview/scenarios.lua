@@ -411,6 +411,7 @@ S.enchant = {
 		ns.settings("professions", {}).mode = "level"
 		G.openProfession(ench)
 		ns.ProfessionWindow.choose(13836)
+		G.wait(0.5) -- the path's rod named once the client has loaded it
 	end,
 }
 
@@ -609,6 +610,7 @@ local function enchantTarget(step)
 			local pick = PW.frame().detail.target.pick
 			pick.menu.rows[1]:GetScript("OnClick")(pick.menu.rows[1])
 		end
+		G.wait(0.5) -- the path's rod named once the client has loaded it
 	end
 end
 
