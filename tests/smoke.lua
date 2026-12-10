@@ -1755,9 +1755,40 @@ do
     local alpha = 1
     ProfessionsFrame = widget({ SetAlpha = function(_, a) alpha = a end, GetAlpha = function() return alpha end })
     ns.settings("professions", {}).blizzard = false
+    -- The client lists the professions' spells under General (GetProfessionInfo gives none): Tailoring,
+    -- Disenchant and Enchanting, by their known IDs.
+    local general = SPELLBOOK.general
+    SPELLBOOK.general = { 6603, 3908, 13262, 7411 }
     fire("TRADE_SKILL_SHOW")
     local PW = ns.ProfessionWindow
     assert(PW and PW.shown(), "a profession opens our window")
+    -- The bottom tabs (addon#106): the Overview, the professions that open a window, then Disenchant; the
+    -- open one marked.
+    local Row = ns.ProfessionsTabRow
+    local function tabs()
+      local k = {}
+      for _, t in ipairs(Row.built() or {}) do k[#k + 1] = tostring(t.key) .. (t.current and "*" or "") end
+      return table.concat(k, " ")
+    end
+    assert(tabs() == "overview 3908* 7411 13262", "the tabs, Tailoring shown: " .. tabs())
+    assert(Row.frame():IsShown(), "the row under the window")
+    -- The Overview tab: the overview in the window, the row still there; Tailoring's tab back to it, not cast
+    -- again (which would close it).
+    local buttons = Row.buttons()
+    buttons[1]:GetScript("OnClick")(buttons[1])
+    assert(ns.ProfessionsOverview.shown() and tabs() == "overview* 3908 7411 13262", "the Overview tab: " .. tabs())
+    assert(not PW.frame().content:IsShown() and PW.frame().overviewPage:IsShown(), "the overview's page in place of the profession's")
+    buttons[2]:GetScript("PreClick")(buttons[2])
+    buttons[2]:GetScript("PostClick")(buttons[2])
+    assert(PW.page() == "profession" and tabs() == "overview 3908* 7411 13262", "the open profession's tab shows it again: " .. tabs())
+    -- A spell learned in combat: the buttons stay as they were until the fight ends, then are built again.
+    InCombatLockdown = function() return true end
+    SPELLBOOK.general = { 6603, 3908, 13262, 7411, 2580 }
+    fire("SPELLS_CHANGED")
+    assert(tabs() == "overview 3908* 7411 13262", "in combat the buttons stay: " .. tabs())
+    InCombatLockdown = nil
+    fireNow("PLAYER_REGEN_ENABLED")
+    assert(tabs() == "overview 3908* 7411 13262 2580", "built again when the fight ends, Find Minerals last: " .. tabs())
     assert(alpha == 0, "the game's window out of sight: " .. tostring(alpha))
     assert(not ns.CraftingStrip.shown(), "the strip stands aside")
     local names = {}
@@ -1861,13 +1892,15 @@ do
     ns.settings("professions").route, ns.settings("professions").tab = "auction", "learned"
     GoldForever_Prices = nil
     PW.refresh()
-    -- The overview of every profession, /gf prof.
+    -- The overview of every profession, /gf prof: the window's Overview tab; again, back to the profession.
     ns.commands.prof()
     assert(ns.ProfessionsOverview.shown(), "/gf prof opens the overview")
     ns.ProfessionsOverview.toggle()
-    -- The game's window back, and kept.
+    assert(PW.shown() and PW.page() == "profession", "/gf prof again: back to the open profession")
+    -- The game's window back, and kept; our tabs go with ours.
     PW.frame().blizzard:GetScript("OnClick")(PW.frame().blizzard)
     assert(alpha == 1 and not PW.shown(), "the Blizzard window button brings the game's back: " .. tostring(alpha))
+    assert(not Row.frame():IsShown(), "no tabs on the game's window")
     assert(ns.settings("professions").blizzard == true, "and the choice is kept")
     fire("TRADE_SKILL_CLOSE")
     ns.settings("professions").blizzard = false
@@ -1875,6 +1908,19 @@ do
     assert(PW.shown(), "ours again when chosen")
     fire("TRADE_SKILL_CLOSE")
     assert(not PW.shown() and alpha == 1, "closed with the profession, the game's window as it was")
+    -- /gf prof with no profession open: the window on the Overview, the tabs under it, none open.
+    ns.commands.prof()
+    assert(ns.ProfessionsOverview.shown() and Row.frame():IsShown(), "/gf prof alone: the Overview and its tabs")
+    assert(tabs() == "overview* 3908 7411 13262 2580", "the Overview marked: " .. tabs())
+    -- A profession opened from it, the Overview tab again, the profession closed in the game: the Overview stays.
+    fire("TRADE_SKILL_SHOW")
+    assert(PW.page() == "profession" and tabs() == "overview 3908* 7411 13262 2580", "the profession opened: " .. tabs())
+    buttons[1]:GetScript("OnClick")(buttons[1])
+    fire("TRADE_SKILL_CLOSE")
+    assert(ns.ProfessionsOverview.shown() and PW.openLine() == nil, "closed behind the Overview: the Overview stays")
+    ns.ProfessionsOverview.toggle()
+    assert(not PW.shown() and not Row.frame():IsShown(), "/gf prof again closes it")
+    SPELLBOOK.general = general
   end
   ProfessionsFrame = nil
 end

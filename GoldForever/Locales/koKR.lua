@@ -1140,6 +1140,8 @@ ns.Locale.add("koKR", {
 	["ready in %s"] = "%s 후 준비됨",
 	["Cooldown: ready"] = "재사용 대기시간: 준비됨",
 	["Cooldown: ready in %s"] = "재사용 대기시간: %s 후 준비됨",
+	["%s: %d / %d"] = "%s: %d / %d",
+	["Tracking on"] = "추적 켜짐",
 	["Gold Forever: Professions"] = "Gold Forever: 전문 기술",
 	["Gold Forever: Professions is off: turn it on in Settings > Modules."] = "Gold Forever: 전문 기술이 꺼져 있습니다. 설정 > 모듈에서 켜십시오.",
 	["Green: sometimes a point"] = "초록: 가끔 1점",

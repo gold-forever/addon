@@ -1,19 +1,21 @@
 -- Gold Forever: Professions, the overview (design 018 decision 8): every profession the character has, with
 -- its bar, its rank's cap and one line: at the maximum, today's best craft; at the rank's cap, to train;
 -- else what it takes to go on. The levelling path's next step joins that line in phase 2. Under them, the
--- account's cooldowns on this realm. /gf prof opens it.
+-- account's cooldowns on this realm. It is the profession window's first bottom tab (decision 14): /gf prof
+-- and the minimap menu open the window on it.
 
 local _, ns = ...
 local L = ns.L
 local Theme, UI = ns.Theme, ns.UI
 local View, Client, Kit = ns.ProfessionsView, ns.ProfessionsClient, ns.ProfessionsKit
 
-local W, CARD, CARDS = 560, 76, 6
+local CARD, CARDS = 76, 6
 local ICON = 40
 
-local function build()
-	local f = UI.Dialog({ window = true, width = W, height = 60 + CARDS * CARD, name = "GoldForeverProfessionsOverview", strata = "HIGH", movable = true,
-		store = Kit.place("overview"), at = { "CENTER", -300, 40 }, icon = "book-open", title = L["Professions"], titleTone = "accent", close = true })
+-- The page, under the window's title: a card a profession, the cooldowns under them. Hidden until shown.
+local function build(window)
+	local f = CreateFrame("Frame", nil, window)
+	f:SetAllPoints()
 	f:Hide()
 	f.cards = {}
 	for i = 1, CARDS do
@@ -47,13 +49,9 @@ local function build()
 	f.cooldowns = cd
 	f.empty = UI.Text(f, L["No profession read yet: open each of yours once with Gold Forever on."], { size = "sm", tone = "faint", wrap = true })
 	f.empty:SetPoint("TOPLEFT", 16, -48)
-	f.empty:SetWidth(W - 32)
+	f.empty:SetPoint("RIGHT", f, "RIGHT", -16, 0)
 	return f
 end
-
-local overviews = UI.perLook(build, function(f)
-	f:Restore()
-end)
 
 -- The learned recipes of a profession, as the best craft is picked from them: each quoted by route.
 local function learned(prof, route)
@@ -142,11 +140,8 @@ local function drawCooldowns(f, top)
 	return height + 8
 end
 
-local function refresh()
-	local f = overviews.frame
-	if not f or not f:IsShown() then
-		return
-	end
+-- The page drawn; the window's height it needs.
+local function draw(f)
 	local route = Kit.settings().route
 	local list = professions()
 	f.empty:SetShown(#list == 0)
@@ -164,31 +159,39 @@ local function refresh()
 	end
 	local shown = math.min(#list, CARDS)
 	local cooldowns = drawCooldowns(f, -44 - shown * CARD - (#list == 0 and 30 or 0))
-	f:SetHeight(math.max(60 + CARDS * CARD, 52 + shown * CARD + cooldowns + (#list == 0 and 30 or 0)))
+	return 52 + shown * CARD + cooldowns + (#list == 0 and 30 or 0)
 end
 
+local function shown()
+	local W = ns.ProfessionWindow
+	return W.shown() and W.page() == "overview"
+end
+
+-- /gf prof and the minimap menu: the window on the Overview; on it already, back to the profession open in
+-- it, else closed.
 local function toggle()
-	local f = overviews.frame
-	if f and f:IsShown() then
-		f:Hide()
-		return
+	local W = ns.ProfessionWindow
+	if shown() and W.openLine() then
+		W.profession()
+	elseif shown() then
+		W.close()
+	else
+		ns.ProfessionWindow.overview()
 	end
-	f = overviews:get()
-	f:Restore()
-	f:Show()
-	refresh()
 end
-
-overviews:onLook("professions overview", refresh)
 
 ns.ProfessionsOverview = {
+	build = build,
+	draw = draw,
 	toggle = toggle,
-	refresh = refresh,
-	shown = function()
-		return overviews.frame ~= nil and overviews.frame:IsShown()
+	shown = shown,
+	refresh = function()
+		if shown() then
+			ns.ProfessionWindow.redraw()
+		end
 	end,
 	-- For the smoke test: a card's line.
 	line = function(i)
-		return overviews.frame.cards[i].line:GetText()
+		return ns.ProfessionWindow.frame().overviewPage.cards[i].line:GetText()
 	end,
 }

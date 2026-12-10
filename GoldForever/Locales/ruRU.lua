@@ -1141,6 +1141,8 @@ ns.Locale.add("ruRU", {
 	["ready in %s"] = "готово через %s",
 	["Cooldown: ready"] = "Восстановление: готово",
 	["Cooldown: ready in %s"] = "Восстановление: готово через %s",
+	["%s: %d / %d"] = "%s: %d / %d",
+	["Tracking on"] = "Отслеживание включено",
 	["Gold Forever: Professions"] = "Gold Forever: Профессии",
 	["Gold Forever: Professions is off: turn it on in Settings > Modules."] = "Gold Forever: Профессии выключен: включите в Настройки > Модули.",
 	["Green: sometimes a point"] = "Зелёные: иногда очко",

@@ -173,6 +173,140 @@ function Client.professionIcon(line)
 	end
 end
 
+-- The bottom tabs' spells (design 018 decision 14) ------------------------------------------------------------
+
+-- A spell's name and icon as the client gives them.
+local function spellInfo(id)
+	if C_Spell and C_Spell.GetSpellInfo then
+		local info = C_Spell.GetSpellInfo(id)
+		if type(info) == "table" then
+			return info.name, info.iconID
+		end
+	end
+	if GetSpellInfo then
+		local name, _, icon = GetSpellInfo(id)
+		return name, icon
+	end
+end
+
+-- The spell in a spellbook slot: { id, name, icon, passive }; nil for none, or one still to learn.
+local PROFESSION_BOOK = "professions" -- BOOKTYPE_PROFESSION
+local function bookSpell(slot, book)
+	local id, passive
+	if C_SpellBook and C_SpellBook.GetSpellBookItemInfo and Enum and Enum.SpellBookSpellBank then
+		local item = C_SpellBook.GetSpellBookItemInfo(slot, Enum.SpellBookSpellBank.Player)
+		if type(item) ~= "table" or item.itemType ~= (Enum.SpellBookItemType and Enum.SpellBookItemType.Spell or 1) then
+			return nil
+		end
+		id, passive = item.spellID, item.isPassive
+	elseif GetSpellBookItemInfo then
+		local kind, spell = GetSpellBookItemInfo(slot, book)
+		if kind ~= "SPELL" then
+			return nil
+		end
+		id, passive = spell, IsPassiveSpell and IsPassiveSpell(slot, book)
+	end
+	if not id then
+		return nil
+	end
+	local name, icon = spellInfo(id)
+	return { id = id, name = name or tostring(id), icon = icon, passive = passive and true or nil }
+end
+
+-- What the minimap's tracking menu lists: { name, texture, active, spell }.
+local function trackingList()
+	local out = {}
+	local m = type(C_Minimap) == "table" and C_Minimap or nil
+	local count = m and m.GetNumTrackingTypes or GetNumTrackingTypes
+	local info = m and m.GetTrackingInfo or GetTrackingInfo
+	if not (count and info) then
+		return out
+	end
+	for i = 1, count() or 0 do
+		local name, texture, active, _, _, spell = info(i)
+		if type(name) == "table" then
+			name, texture, active, spell = name.name, name.texture, name.active, name.spellID
+		end
+		out[#out + 1] = { name = name, texture = texture, active = active and true or false, spell = spell }
+	end
+	return out
+end
+
+local function listed(list, ability)
+	for _, t in ipairs(list) do
+		if (t.spell and t.spell == ability.id) or (t.name and t.name == ability.name) then
+			return t
+		end
+	end
+end
+
+-- The General tab's spells, where an older client lists the professions' own.
+local function generalSpells()
+	local out = {}
+	local first, count
+	if C_SpellBook and C_SpellBook.GetSpellBookSkillLineInfo then
+		local info = C_SpellBook.GetSpellBookSkillLineInfo(1)
+		first, count = info and info.itemIndexOffset, info and info.numSpellBookItems
+	elseif GetSpellTabInfo then
+		first, count = select(3, GetSpellTabInfo(1))
+	end
+	for slot = (first or 0) + 1, (first or 0) + (count or 0) do
+		out[#out + 1] = bookSpell(slot, "spell")
+	end
+	return out
+end
+
+-- The character's professions with their spells, as ProfessionsTabs.list takes them: from the spellbook's
+-- professions (GetProfessions), else the known ones on its General tab. Each spell the tracking menu
+-- lists, or known to track, is tracking.
+function Client.professionSpells()
+	local Tabs = ns.ProfessionsTabs
+	local tracking = trackingList()
+	local out, spells = {}, 0
+	if GetProfessions and GetProfessionInfo then
+		for _, index in pairs({ GetProfessions() }) do
+			local name, _, skill, max, abilities, offset, line = GetProfessionInfo(index)
+			local prof = { line = line, name = name, skill = skill, max = max, abilities = {} }
+			for i = 1, abilities or 0 do
+				local spell = bookSpell((offset or 0) + i, PROFESSION_BOOK)
+				if spell then
+					prof.abilities[#prof.abilities + 1] = spell
+					spells = spells + 1
+				end
+			end
+			out[#out + 1] = prof
+		end
+	end
+	if spells == 0 then
+		local me = ns.me()
+		out = Tabs.fromBook(generalSpells(), me and me.prof)
+	end
+	for _, prof in ipairs(out) do
+		for _, ability in ipairs(prof.abilities) do
+			local known = Tabs.KNOWN[ability.id]
+			ability.tracking = ability.tracking or (known and known.kind == "tracking") or listed(tracking, ability) ~= nil
+		end
+	end
+	return out
+end
+
+-- The tracking on, { [spell] = true }, of the spells given: as the tracking menu says, else the one tracking
+-- texture an older client shows.
+function Client.trackingOn(professions)
+	local on = {}
+	local list = trackingList()
+	local texture = GetTrackingTexture and GetTrackingTexture()
+	for _, prof in ipairs(professions) do
+		for _, ability in ipairs(prof.abilities) do
+			if ability.tracking then
+				local t = listed(list, ability)
+				on[ability.id] = (t and t.active) or (texture ~= nil and texture == ability.icon) or nil
+			end
+		end
+	end
+	return on
+end
+
 -- Crafts `n` of a recipe; false when the client cannot.
 function Client.craft(id, n)
 	local craft = has("CraftRecipe")

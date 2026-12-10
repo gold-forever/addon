@@ -14,6 +14,7 @@
 Kernel\ProfessionsNamespace.lua
 ReadModels\ProfessionsData.lua
 ReadModels\ProfessionsView.lua
+ReadModels\ProfessionsTabs.lua
 ReadModels\ProfessionsShopping.lua
 ReadModels\ProfessionsPath.lua
 ReadModels\ProfessionsPlanPricing.lua
@@ -26,4 +27,5 @@ Surfaces\ProfessionsKit.lua
 Surfaces\ProfessionWindow.lua
 Surfaces\ProfessionsShoppingList.lua
 Surfaces\ProfessionsOverview.lua
+Surfaces\ProfessionsTabRow.lua
 Surfaces\ProfessionsTakeover.lua

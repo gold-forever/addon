@@ -57633,7 +57633,6 @@ settings.prices.staleWarned = 1792517540
 settings.professions.blizzard = false
 settings.professions.mode = "level"
 settings.professions.on = true
-settings.professions.places.overview = {}
 settings.professions.places.shopping = {}
 settings.professions.places.window = {}
 settings.professions.route = "auction"

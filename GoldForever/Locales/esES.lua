@@ -1141,6 +1141,8 @@ ns.Locale.add("esES", {
 	["ready in %s"] = "listo en %s",
 	["Cooldown: ready"] = "Reutilización: lista",
 	["Cooldown: ready in %s"] = "Reutilización: lista en %s",
+	["%s: %d / %d"] = "%s: %d / %d",
+	["Tracking on"] = "Rastreo activado",
 	["Gold Forever: Professions"] = "Gold Forever: Profesiones",
 	["Gold Forever: Professions is off: turn it on in Settings > Modules."] = "Gold Forever: Profesiones está desactivado: actívalo en Ajustes > Módulos.",
 	["Green: sometimes a point"] = "Verde: a veces un punto",

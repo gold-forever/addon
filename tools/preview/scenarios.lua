@@ -53,7 +53,7 @@ local ICON = { [171] = 136240, [197] = 136249, [333] = 136244 }
 local function professions(G, list)
 	G.professions = {}
 	for _, p in ipairs(list) do
-		G.professions[#G.professions + 1] = { line = p.line, name = p.name, skill = p.skill, max = p.max, icon = ICON[p.line] }
+		G.professions[#G.professions + 1] = { line = p.line, name = p.name, skill = p.skill, max = p.max, icon = ICON[p.line], spells = p.spells }
 	end
 end
 
@@ -310,6 +310,47 @@ S.overviewCooldowns = {
 	end,
 }
 
-S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225" }
+-- The bottom tabs (gold-forever/addon#106): an alchemist and miner who cooks, with Find Minerals on. Their
+-- spells as the professions' spellbook lists them; icons as the client gives them (a file ID, or a path the preview draws).
+local function tabbed(G, alch)
+	alch.spells = { { id = 11611, name = "Alchemy", icon = 136240 } }
+	local mining = { line = 186, name = "Mining", skill = 120, max = 150, recipes = {}, spells = {
+		{ id = 2656, name = "Smelting", icon = "Interface\\Icons\\Spell_Fire_FlameBlades" }, { id = 2580, name = "Find Minerals", icon = "Interface\\Icons\\Spell_Nature_Earthquake", tracking = true } } }
+	local cooking = { line = 185, name = "Cooking", skill = 60, max = 75, recipes = {}, spells = { { id = 2550, name = "Cooking", icon = "Interface\\Icons\\INV_Misc_Food_15" } } }
+	professions(G, { alch, mining, cooking })
+	G.tracking[2580] = true
+	return mining, cooking
+end
+
+S.tabs = {
+	title = "Alchemy at 77 with the bottom tabs: Alchemy shown, Find Minerals on",
+	play = function(G, ns)
+		stock(G)
+		local alch = alchemy(77, nil, { [2334] = 4 })
+		tabbed(G, alch)
+		ns.settings("professions", {}).mode = "level"
+		G.openProfession(alch)
+		ns.ProfessionWindow.choose(2334)
+	end,
+}
+
+-- /gf prof with no profession open: the window on its Overview tab, the tabs under it.
+S.overviewTab = {
+	title = "/gf prof: the window on the Overview tab",
+	play = function(G, ns)
+		stock(G)
+		local alch = alchemy(300)
+		local mining, cooking = tabbed(G, alch)
+		for _, p in ipairs({ mining, cooking, alch }) do
+			G.openProfession(p)
+			G.closeProfession()
+		end
+		G.fire("SKILL_LINES_CHANGED") -- the skills of every profession the game lists, recorded
+		G.wait(3)
+		G.slash("/gf prof")
+	end,
+}
+
+S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab" }
 
 return S

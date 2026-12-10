@@ -1140,6 +1140,8 @@ ns.Locale.add("zhTW", {
 	["ready in %s"] = "%s後就緒",
 	["Cooldown: ready"] = "冷卻：已就緒",
 	["Cooldown: ready in %s"] = "冷卻：%s後就緒",
+	["%s: %d / %d"] = "%s：%d / %d",
+	["Tracking on"] = "追蹤已開啟",
 	["Gold Forever: Professions"] = "Gold Forever：專業技能",
 	["Gold Forever: Professions is off: turn it on in Settings > Modules."] = "Gold Forever：專業技能已關閉：請在 設定 > 模組 中開啟。",
 	["Green: sometimes a point"] = "綠色：有時加點",

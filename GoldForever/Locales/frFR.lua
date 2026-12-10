@@ -1140,6 +1140,8 @@ ns.Locale.add("frFR", {
 	["ready in %s"] = "prêt dans %s",
 	["Cooldown: ready"] = "Recharge : prêt",
 	["Cooldown: ready in %s"] = "Recharge : prêt dans %s",
+	["%s: %d / %d"] = "%s : %d / %d",
+	["Tracking on"] = "Repérage activé",
 	["Gold Forever: Professions"] = "Gold Forever : Métiers",
 	["Gold Forever: Professions is off: turn it on in Settings > Modules."] = "Gold Forever : Métiers est désactivé : activez-le dans Paramètres > Modules.",
 	["Green: sometimes a point"] = "Vert : parfois un point",

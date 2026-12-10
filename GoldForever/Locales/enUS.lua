@@ -1139,6 +1139,8 @@ ns.Locale.source({
 	"ready in %s",
 	"Cooldown: ready",
 	"Cooldown: ready in %s",
+	"%s: %d / %d",
+	"Tracking on",
 	"Gold Forever: Professions",
 	"Gold Forever: Professions is off: turn it on in Settings > Modules.",
 	"Green: sometimes a point",

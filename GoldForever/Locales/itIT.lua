@@ -1141,6 +1141,8 @@ ns.Locale.add("itIT", {
 	["ready in %s"] = "pronto tra %s",
 	["Cooldown: ready"] = "Recupero: pronto",
 	["Cooldown: ready in %s"] = "Recupero: pronto tra %s",
+	["%s: %d / %d"] = "%s: %d / %d",
+	["Tracking on"] = "Tracciamento attivo",
 	["Gold Forever: Professions"] = "Gold Forever: Professioni",
 	["Gold Forever: Professions is off: turn it on in Settings > Modules."] = "Gold Forever: Professioni è disattivato: attivalo in Impostazioni > Moduli.",
 	["Green: sometimes a point"] = "Verde: a volte un punto",

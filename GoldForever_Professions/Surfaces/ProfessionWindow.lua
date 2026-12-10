@@ -5,6 +5,8 @@
 -- what it costs, brings back and earns by route (the AH / vendor switch), an amount, Create and Create all.
 -- While levelling, the character's own path (gf#435): a strip under the bar with the next step and what
 -- comes first, the path's marks on the bar, the current step's recipe pinned and marked, a Path tab.
+-- Under it the bottom tabs (decision 14, ProfessionsTabRow): the Overview (ProfessionsOverview) is its first
+-- page, then a tab a profession spell.
 
 local _, ns = ...
 local L = ns.L
@@ -26,6 +28,8 @@ local state = {
 	offset = 0, -- the first line the list shows
 	query = "",
 	amount = 1,
+	page = "profession", -- the bottom tab shown: "overview" or "profession"
+	open = false, -- a profession of the character's own is open in the window (TRADE_SKILL_SHOW to its close)
 	-- route: the path on the chosen route while levelling, nil without one (why: "absent", "none", "noScan" or
 	-- "working"); own: it is the addon's own (ProfessionsPlanning), not the companion's; placed: it at the
 	-- character's skill (ProfessionsPath.place)
@@ -123,46 +127,48 @@ end
 local function build()
 	local f = UI.Dialog({ window = true, width = W, height = H, name = "GoldForeverProfessionWindow", strata = "HIGH", movable = true,
 		store = Kit.place("window"), at = { "CENTER", 0, 40 }, icon = "flask-conical", title = "", titleTone = "accent", close = function()
-			Client.close()
+			ns.ProfessionWindow.close()
 		end })
 	f:Hide()
 	f.sub = UI.Text(f, L["Gold Forever: Professions"], { size = "xs", tone = "faint" })
 	f.sub:SetPoint("LEFT", f.heading, "RIGHT", 10, 0)
 
-	-- The controls under the title: the mode, the route, the shopping list, the overview, the game's window.
-	f.mode = UI.TabBar(f, { { key = "level", label = L["Levelling"] }, { key = "craft", label = L["Crafting"] } }, function(key)
+	-- The Overview tab's page (ProfessionsOverview), and the open profession's: all under the title.
+	f.overviewPage = ns.ProfessionsOverview.build(f)
+	local p = CreateFrame("Frame", nil, f)
+	p:SetAllPoints()
+	f.content = p
+
+	-- The controls under the title: the mode, the route, the shopping list, the game's window.
+	f.mode = UI.TabBar(p, { { key = "level", label = L["Levelling"] }, { key = "craft", label = L["Crafting"] } }, function(key)
 		settings().mode = key
 		ns.ProfessionWindow.redraw()
 	end)
 	f.mode:SetPoint("TOPLEFT", 14, -42)
-	f.route = UI.TabBar(f, { { key = "auction", label = L["Sell on the AH"] }, { key = "vendor", label = L["Sell to a vendor"] } }, function(key)
+	f.route = UI.TabBar(p, { { key = "auction", label = L["Sell on the AH"] }, { key = "vendor", label = L["Sell to a vendor"] } }, function(key)
 		settings().route = key
 		ns.ProfessionWindow.refresh()
 	end)
 	f.route:SetPoint("LEFT", f.mode, "RIGHT", 12, 0)
-	f.blizzard = UI.Button(f, L["Blizzard window"], function()
+	f.blizzard = UI.Button(p, L["Blizzard window"], function()
 		ns.ProfessionsTakeover.useBlizzard(true)
 	end, { kind = "ghost", height = 24 })
 	f.blizzard:SetPoint("TOPRIGHT", -14, -44)
-	f.list = UI.Button(f, L["Shopping list"], function()
+	f.list = UI.Button(p, L["Shopping list"], function()
 		ns.ProfessionsShoppingList.toggle()
 	end, { width = 140, height = 24 })
 	f.list:SetPoint("RIGHT", f.blizzard, "LEFT", -8, 0)
-	f.overview = UI.Button(f, L["All professions"], function()
-		ns.ProfessionsOverview.toggle()
-	end, { kind = "ghost", height = 24 })
-	f.overview:SetPoint("RIGHT", f.list, "LEFT", -8, 0)
 
 	-- The bar, and the line under it: the rank's cap, or the batch.
-	f.bar = Kit.Bar(f, 18)
+	f.bar = Kit.Bar(p, 18)
 	f.bar:SetPoint("TOPLEFT", 14, -84)
 	f.bar:SetPoint("TOPRIGHT", -14, -84)
-	f.note = UI.Text(f, "", { size = "xs", tone = "muted" })
+	f.note = UI.Text(p, "", { size = "xs", tone = "muted" })
 	f.note:SetPoint("TOPLEFT", f.bar, "BOTTOMLEFT", 0, -8)
 	f.note:SetPoint("RIGHT", f, "RIGHT", -14, 0)
 
 	-- The path strip, in the note's place while levelling: what to do next, Show, + Next path step, Path.
-	local strip = UI.Panel(f, { color = Theme.color.accentSoft, borderColor = Theme.color.border })
+	local strip = UI.Panel(p, { color = Theme.color.accentSoft, borderColor = Theme.color.border })
 	strip:SetPoint("TOPLEFT", f.bar, "BOTTOMLEFT", 0, -6)
 	strip:SetPoint("RIGHT", f, "RIGHT", -14, 0)
 	strip:SetHeight(STRIP)
@@ -190,7 +196,7 @@ local function build()
 	strip.text:SetPoint("RIGHT", strip.show, "LEFT", -8, 0)
 
 	-- The list, on a sunken panel: tabs, search, the recipes in groups; the wheel scrolls it.
-	local list = UI.Panel(f, { color = Theme.color.surfaceSunken, borderColor = Theme.color.border })
+	local list = UI.Panel(p, { color = Theme.color.surfaceSunken, borderColor = Theme.color.border })
 	list:SetPoint("TOPLEFT", 14, -TOP_OF_COLUMNS + 26)
 	list:SetPoint("BOTTOMLEFT", 14, 14)
 	list:SetWidth(LIST_W)
@@ -225,7 +231,7 @@ local function build()
 	end
 
 	-- The details.
-	local d = UI.Panel(f, { color = Theme.color.surfaceRaised, borderColor = Theme.color.border })
+	local d = UI.Panel(p, { color = Theme.color.surfaceRaised, borderColor = Theme.color.border })
 	d:SetPoint("TOPLEFT", 14 + LIST_W + 16, -TOP_OF_COLUMNS + 26)
 	d:SetPoint("BOTTOMRIGHT", -14, 14)
 	f.detail = d
@@ -623,6 +629,18 @@ local function drawStrip(f, prof)
 	end
 end
 
+-- The Overview tab: every profession on its page, the open profession's controls out of sight; the window as
+-- tall as the page needs.
+local function drawOverview(f)
+	f.content:Hide()
+	f.overviewPage:Show()
+	f.heading:SetText(Theme.skin.titleCaps and ns.upper(L["Professions"]) or L["Professions"])
+	f.sub:SetText(L["Gold Forever: Professions"])
+	Kit.mark(f, nil, "book-open")
+	f:SetHeight(math.max(H, ns.ProfessionsOverview.draw(f.overviewPage)))
+	ns.ProfessionsTabRow.refresh()
+end
+
 -- Draws the window; reread: the profession and its recipes read and quoted again (a change in the game or
 -- the route), else those last read are grouped and drawn again (a tab, a search, the wheel, a choice).
 local function draw(reread)
@@ -630,6 +648,13 @@ local function draw(reread)
 	if not f or not f:IsShown() then
 		return
 	end
+	if state.page == "overview" or not state.open then
+		drawOverview(f)
+		return
+	end
+	f.content:Show()
+	f.overviewPage:Hide()
+	f:SetHeight(H)
 	if reread or not state.prof then
 		state.prof = Client.profession()
 		state.recipes = state.prof and Kit.recipes(state.prof.skill, settings().route) or {}
@@ -679,6 +704,7 @@ local function draw(reread)
 	drawStrip(f, prof)
 	drawList(f)
 	drawDetail(f, prof, s.route)
+	ns.ProfessionsTabRow.refresh()
 end
 
 local function refresh()
@@ -703,18 +729,48 @@ local function redraw()
 	draw(false)
 end
 
-local function show()
-	local f = windows:get()
-	f:Restore()
-	f:Show()
+-- The window on `page`, shown (where it was left) if it was not, the row of tabs under it.
+local function open(page)
+	state.page = page
+	local f = windows.frame
+	if not (f and f:IsShown()) then
+		f = windows:get()
+		f:Restore()
+		f:Show()
+	end
+	ns.ProfessionsTabRow.attach(f)
 	refresh()
+end
+
+-- A profession of the character's own opened: the window on its page.
+local function show()
+	state.open = true
+	open("profession")
 end
 
 local function hide()
 	if windows.frame then
 		windows.frame:Hide()
 	end
-	state.batch, state.prof = nil, nil
+	state.batch, state.prof, state.open = nil, nil, false
+end
+
+-- The profession closed in the game: the window goes with it, but for one on the Overview, which stays.
+local function professionClosed()
+	if state.page == "overview" and windows.frame and windows.frame:IsShown() then
+		state.batch, state.prof, state.open = nil, nil, false
+		refresh()
+		return
+	end
+	hide()
+end
+
+-- The window's X (and /gf prof on the Overview): the profession open in it closed with it.
+local function close()
+	if state.open then
+		Client.close()
+	end
+	hide()
 end
 
 -- Crafts `n` of the chosen recipe; the bar counts them (a batch of one too).
@@ -753,6 +809,25 @@ windows:onLook("profession window", refresh)
 ns.ProfessionWindow = {
 	show = show,
 	hide = hide,
+	close = close,
+	professionClosed = professionClosed,
+	-- The Overview tab, and the open profession's tab again.
+	overview = function()
+		open("overview")
+	end,
+	profession = function()
+		if state.open then
+			open("profession")
+		end
+	end,
+	-- The bottom tab shown: "overview" or "profession".
+	page = function()
+		return (state.page == "overview" or not state.open) and "overview" or "profession"
+	end,
+	-- The skill line of the profession open in the window, nil without one.
+	openLine = function()
+		return state.open and state.prof and state.prof.line or nil
+	end,
 	refresh = refresh,
 	redraw = redraw,
 	craft = craft,

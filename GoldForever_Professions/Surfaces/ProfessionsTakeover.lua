@@ -1,7 +1,7 @@
 -- Gold Forever: Professions in place of the game's profession window (design 018 decision 2). A profession
 -- of the character's own opens ours and puts the game's out of sight (still open, so crafting works); the
 -- "Blizzard window" button switches back to the game's, and a button over the game's window switches to
--- ours again; the choice is kept. Someone else's profession, a guild's or an NPC's crafting order stays in
+-- ours again; the choice is kept. Ours has the bottom tabs (ProfessionsTabRow); the game's never does. Someone else's profession, a guild's or an NPC's crafting order stays in
 -- the game's window. Turned off in Settings > Modules, nothing of it shows; after a reload it is not loaded.
 
 local _, ns = ...
@@ -60,9 +60,10 @@ local function opened()
 	end
 end
 
+-- The profession closed: the game's window as it was; ours goes too, but for one on the Overview tab.
 local function closed()
 	Client.reveal()
-	Window.hide()
+	Window.professionClosed()
 	if back then
 		back:Hide()
 	end
@@ -109,6 +110,7 @@ ns.ProfessionsTakeover = {
 	switched = function(on)
 		if not on then
 			closed()
+			Window.hide()
 		else
 			opened()
 		end

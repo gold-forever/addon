@@ -1141,6 +1141,8 @@ ns.Locale.add("deDE", {
 	["ready in %s"] = "bereit in %s",
 	["Cooldown: ready"] = "Abklingzeit: bereit",
 	["Cooldown: ready in %s"] = "Abklingzeit: bereit in %s",
+	["%s: %d / %d"] = "%s: %d / %d",
+	["Tracking on"] = "Aufspüren aktiv",
 	["Gold Forever: Professions"] = "Gold Forever: Berufe",
 	["Gold Forever: Professions is off: turn it on in Settings > Modules."] = "Gold Forever: Berufe ist aus: schaltet es unter Einstellungen > Module ein.",
 	["Green: sometimes a point"] = "Grün: manchmal ein Punkt",

@@ -1140,6 +1140,8 @@ ns.Locale.add("zhCN", {
 	["ready in %s"] = "%s后就绪",
 	["Cooldown: ready"] = "冷却：已就绪",
 	["Cooldown: ready in %s"] = "冷却：%s后就绪",
+	["%s: %d / %d"] = "%s：%d / %d",
+	["Tracking on"] = "追踪已开启",
 	["Gold Forever: Professions"] = "Gold Forever：专业",
 	["Gold Forever: Professions is off: turn it on in Settings > Modules."] = "Gold Forever：专业已关闭：请在 设置 > 模块 中开启。",
 	["Green: sometimes a point"] = "绿色：有时加点",

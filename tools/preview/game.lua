@@ -267,20 +267,68 @@ C_Container = { GetContainerNumSlots = function() return 0 end, GetContainerNumF
 
 -- Professions: the scenario's, through retail's C_TradeSkillUI as Forever's client reads it ---------------
 
--- The professions the character has: { line, name, skill, max, icon (a file ID, as GetProfessionInfo gives) }.
+-- The professions the character has: { line, name, skill, max, icon (a file ID, as GetProfessionInfo gives),
+-- spells = { { id, name, icon } } in its part of the spellbook }, in GetProfessions' places.
 G.professions = {}
+-- The tracking on, { [spell] = true }, of the profession spells that track.
+G.tracking = {}
 -- The profession window open now: { line, name, skill, max, recipes = { [id] = { learned, difficulty, source } } }.
 G.open = nil
 
 function GetProfessions()
 	local p = G.professions
-	return p[1] and 1 or nil, p[2] and 2 or nil, nil, nil, nil
+	return p[1] and 1 or nil, p[2] and 2 or nil, p[3] and 3 or nil, p[4] and 4 or nil, p[5] and 5 or nil
+end
+-- Each profession's spells in the professions' spellbook, one after another.
+local function spellOffset(i)
+	local offset = 0
+	for j = 1, i - 1 do offset = offset + #(G.professions[j].spells or {}) end
+	return offset
 end
 function GetProfessionInfo(i)
 	local p = G.professions[i]
 	if not p then return nil end
-	return p.name, p.icon or 0, p.skill, p.max, 0, 0, p.line
+	return p.name, p.icon or 0, p.skill, p.max, #(p.spells or {}), spellOffset(i), p.line
 end
+local function bookSpell(slot)
+	for _, p in ipairs(G.professions) do
+		for _, spell in ipairs(p.spells or {}) do
+			slot = slot - 1
+			if slot == 0 then return spell end
+		end
+	end
+end
+function GetSpellBookItemInfo(slot, book)
+	local spell = book == "professions" and bookSpell(slot)
+	if spell then return "SPELL", spell.id end
+end
+local function spellById(id)
+	for _, p in ipairs(G.professions) do
+		for _, spell in ipairs(p.spells or {}) do
+			if spell.id == id then return spell end
+		end
+	end
+end
+-- The minimap's tracking menu: the profession spells that track, each on or off.
+C_Minimap = {
+	GetNumTrackingTypes = function()
+		local n = 0
+		for _, p in ipairs(G.professions) do
+			for _, spell in ipairs(p.spells or {}) do n = n + (spell.tracking and 1 or 0) end
+		end
+		return n
+	end,
+	GetTrackingInfo = function(i)
+		for _, p in ipairs(G.professions) do
+			for _, spell in ipairs(p.spells or {}) do
+				if spell.tracking then
+					i = i - 1
+					if i == 0 then return { name = spell.name, texture = spell.icon, active = G.tracking[spell.id] == true, spellID = spell.id } end
+				end
+			end
+		end
+	end,
+}
 
 local function openRecipes()
 	local ids = {}
@@ -327,7 +375,8 @@ C_TradeSkillUI = {
 
 -- A spell's name: a recipe's from the fixture, else one the scenario names (G.spells).
 G.spells = {}
-C_Spell = { GetSpellName = function(id) local d = DATA.recipes[id] return d and d.name or G.spells[id] end }
+C_Spell = { GetSpellName = function(id) local d = DATA.recipes[id] return d and d.name or G.spells[id] end,
+	GetSpellInfo = function(id) local spell = spellById(id) return spell and { name = spell.name, iconID = spell.icon, spellID = id } end }
 
 -- The game's own profession window, which the addon puts out of sight while its own shows.
 G.host = nil
