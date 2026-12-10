@@ -46,8 +46,10 @@ automating the game is against Blizzard's terms.
 | `overviewCooldowns` | `/gf prof` with the account's cooldowns on this realm: one ready, this character's transmute, one in four days; another realm's left out |
 | `cap150` | Alchemy 150 at Expert's cap 150: the bar full, train the next rank |
 | `cap225` | Alchemy 150 with Artisan bought (cap 225): the bar two thirds full |
-| `tabs` | Alchemy at 77 with the bottom tabs: Overview, Alchemy (shown), Smelting, Cooking, Find Minerals (on) |
-| `overviewTab` | `/gf prof` with no profession open: the window on its Overview tab, the same tabs under it |
+| `tabs` | Alchemy at 77 with the column of tabs along the left edge: Overview, Alchemy (shown), Smelting, Cooking, Find Minerals (on) |
+| `overviewTab` | `/gf prof` with no profession open: the window on its Overview tab, the same tabs along its left edge |
+| `createAll` | Alchemy at 77, the client's count 0: Create all (4), what the bags make |
+| `castBar` | Create all of 5 on Elixir of Minor Fortitude, the second craft half cast: "Creating … 2/5" over the strip |
 
 Scenarios are in `scenarios.lua`: each sets the stand-in client (professions, recipes, bags and bank) and
 plays the addon's own way there (a profession opened, `/gf prof` typed, crafts queued).

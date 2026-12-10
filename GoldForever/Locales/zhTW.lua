@@ -1209,5 +1209,7 @@ ns.Locale.add("zhTW", {
 	["sometimes a point"] = "有時加點",
 	["too low"] = "太低",
 	["yellow"] = "黃色",
-	["~%s sold a day"] = "每天約售出 %s",
+	["~%s/day"] = "約%s/天",
+	["Creating %s"] = "正在製作%s",
+	["Creating %s %d/%d"] = "正在製作%s %d/%d",
 })

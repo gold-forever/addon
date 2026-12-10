@@ -1,7 +1,7 @@
 -- Gold Forever: Professions in place of the game's profession window (design 018 decision 2). A profession
 -- of the character's own opens ours and puts the game's out of sight (still open, so crafting works); the
 -- "Blizzard window" button switches back to the game's, and a button over the game's window switches to
--- ours again; the choice is kept. Ours has the bottom tabs (ProfessionsTabRow); the game's never does. Someone else's profession, a guild's or an NPC's crafting order stays in
+-- ours again; the choice is kept. Ours has the column of tabs (ProfessionsTabRow); the game's never does. Someone else's profession, a guild's or an NPC's crafting order stays in
 -- the game's window. Turned off in Settings > Modules, nothing of it shows; after a reload it is not loaded.
 
 local _, ns = ...
@@ -94,6 +94,15 @@ end, "player")
 for _, event in ipairs({ "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED" }) do
 	ns.on(event, "professions", function(_, _, spell)
 		Window.stopped(spell)
+	end, "player")
+end
+-- The cast bar: a craft's cast shown from its start to its end, crafted or not.
+ns.on("UNIT_SPELLCAST_START", "professions", function(_, _, spell)
+	Window.casting(spell)
+end, "player")
+for _, event in ipairs({ "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED" }) do
+	ns.on(event, "professions", function()
+		Window.castEnded()
 	end, "player")
 end
 ns.listen("professionsOverview", "professions", function()

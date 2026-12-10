@@ -281,6 +281,43 @@ function View.batch(done, total)
 	return { value = math.min(done, total), max = total, ticks = total <= MAX_TICKS and total or 0 }
 end
 
+-- How many crafts Create all makes (addon#107): the client's count when above 0; else what the bags make, the
+-- fewest crafts any reagent ({ id, needed }) covers. Forever's client can give 0 or a stale count with the
+-- reagents in the bags. held(id): the bags' count.
+function View.craftable(available, reagents, held)
+	if available and available > 0 then
+		return available
+	end
+	local fewest
+	for _, r in ipairs(reagents or {}) do
+		local n = math.floor((held(r.id) or 0) / r.needed)
+		fewest = math.min(fewest or n, n)
+	end
+	return fewest or 0
+end
+
+-- A craft's cast (addon#107): fill, how far it is (0 to 1), from its start and end at `now` (any one clock);
+-- at of total, which craft of the batch ({ done, total }) it is, nil outside one.
+function View.cast(start, finish, now, batch)
+	local fill = finish > start and (now - start) / (finish - start) or 1
+	local out = { fill = math.max(0, math.min(1, fill)) }
+	if batch then
+		out.at, out.total = math.min(batch.done + 1, batch.total), batch.total
+	end
+	return out
+end
+
+-- The padding each of a row of tabs gets (labels `widths` wide, `gap` apart) to fit `room`: `pad` where it
+-- fits, less where not, never under `least`.
+function View.fitTabs(widths, room, gap, pad, least)
+	local labels = 0
+	for _, w in ipairs(widths) do
+		labels = labels + w
+	end
+	local spare = room - labels - gap * math.max(0, #widths - 1)
+	return math.max(least, math.min(pad, math.floor(spare / math.max(1, #widths))))
+end
+
 -- Today's best craft: the learned recipe with the most profit; gear(recipe) leaves gear out, its price
 -- one for every quality. Nil without a profitable one.
 function View.best(recipes, gear)

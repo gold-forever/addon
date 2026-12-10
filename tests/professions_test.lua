@@ -185,6 +185,32 @@ eq(b.ticks, 24, "a tick a craft")
 eq(PV.batch(3, 200).ticks, 0, "too many crafts for ticks: none")
 eq(PV.batch(30, 24).value, 24, "never past the batch")
 
+-- Create all's count (addon#107): the client's when above 0, else what the bags make.
+local fireOil = { { id = 3371, needed = 1 }, { id = 6359, needed = 2 } }
+local bags = function(held) return function(id) return held[id] or 0 end end
+eq(PV.craftable(3, fireOil, bags({})), 3, "the client's count when it gives one")
+eq(PV.craftable(0, fireOil, bags({ [3371] = 1, [6359] = 2 })), 1, "the client says 0: 1/1 vial and 2/2 snapper make one")
+eq(PV.craftable(nil, fireOil, bags({ [3371] = 5, [6359] = 7 })), 3, "the fewest crafts any reagent makes: floor(7 / 2)")
+eq(PV.craftable(0, fireOil, bags({ [3371] = 5 })), 0, "a reagent missing: none")
+eq(PV.craftable(0, nil, bags({})), 0, "no reagents known: none")
+eq(PV.craftable(0, {}, bags({})), 0, "an empty list makes none either")
+
+-- A craft's cast (addon#107): how far it is, and which of the batch it is.
+local c = PV.cast(1000, 3000, 2500, { done = 1, total = 5 })
+near(c.fill, 0.75, "three quarters through the cast")
+eq(c.at, 2, "the second of the batch")
+eq(c.total, 5, "of five")
+eq(PV.cast(1000, 3000, 4000).fill, 1, "never past full")
+eq(PV.cast(1000, 3000, 500).fill, 0, "never under empty")
+eq(PV.cast(1000, 1000, 1000).fill, 1, "an instant cast is full")
+eq(PV.cast(1000, 3000, 2000).total, nil, "a cast outside a batch has no count")
+eq(PV.cast(1000, 3000, 2000, { done = 5, total = 5 }).at, 5, "never past the batch")
+
+-- The list's tabs fitted to their row (addon#107): the padding each label gets.
+eq(PV.fitTabs({ 60, 70, 20, 30 }, 400, 4, 28, 8), 28, "room enough: the full padding")
+eq(PV.fitTabs({ 80, 90, 20, 30 }, 318, 4, 28, 8), 21, "too wide: the padding shrunk to fit (220 + 12 gaps, 86 left for 4)")
+eq(PV.fitTabs({ 120, 130, 40, 40 }, 318, 4, 28, 8), 8, "never under the least")
+
 -- The best craft today: learned, with a profit, not gear.
 local best = PV.best({ r(1, "A", "orange", 900), r(2, "B", "orange", 4000, false), r(3, "C", "grey", 1200), r(4, "D", "grey", 5000) }, function(x) return x.id == 4 end)
 eq(best and best.id, 3, "the most profitable learned recipe that is not gear")

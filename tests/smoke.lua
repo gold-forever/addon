@@ -1781,6 +1781,12 @@ do
     buttons[2]:GetScript("PreClick")(buttons[2])
     buttons[2]:GetScript("PostClick")(buttons[2])
     assert(PW.page() == "profession" and tabs() == "overview 3908* 7411 13262", "the open profession's tab shows it again: " .. tabs())
+    -- The tabs a column inside the window's left edge (addon#107), one under the other; the window's pages
+    -- right of it.
+    local second = anchor(buttons[2], "TOPLEFT")
+    assert(second and second[2] == 0 and second[3] < 0, "the second tab under the first: " .. tostring(second and second[3]))
+    local content = anchor(PW.frame().content, "TOPLEFT")
+    assert(content and content[2] == ns.ProfessionsKit.RAIL, "the profession's page right of the column")
     -- A spell learned in combat: the buttons stay as they were until the fight ends, then are built again.
     InCombatLockdown = function() return true end
     SPELLBOOK.general = { 6603, 3908, 13262, 7411, 2580 }
@@ -1805,6 +1811,23 @@ do
     PW.redraw()
     assert(d.reagents[1].icon:IsShown() and d.icon:IsShown(), "the reagent's icon and the craft's from the client")
     C_Item.GetItemIconByID = nil
+    PW.redraw()
+    -- Create all (addon#107): the client gives no count, the bags' 5 Linen make 2 of 2 a craft.
+    local function createAll() return d.createAll.label:GetText() end
+    assert(createAll() == string.format(T("Create all (%d)"), 0), "no Linen, none: " .. createAll())
+    local itemCount = C_Item.GetItemCount
+    C_Item.GetItemCount = function(id, bank) if id == 2589 then return 5 end return itemCount(id, bank) end
+    PW.redraw()
+    assert(createAll() == string.format(T("Create all (%d)"), 2), "5 Linen in the bags make 2: " .. createAll())
+    -- A craft's cast (addon#107): the cast bar from its start to its stop, the recipe's name on it.
+    UnitCastingInfo = function() return "Bolt of Linen", nil, nil, GetTime() * 1000, GetTime() * 1000 + 2000, true, nil, nil, 2963 end
+    fire("UNIT_SPELLCAST_START", "player", "Cast-1", 2963)
+    local cast = PW.frame().cast
+    assert(cast:IsShown() and cast.text:GetText() == string.format(T("Creating %s"), "Bolt of Linen"), "the cast bar: " .. tostring(cast.text:GetText()))
+    fire("UNIT_SPELLCAST_STOP", "player", "Cast-1", 2963)
+    assert(not cast:IsShown(), "gone when the cast stops")
+    UnitCastingInfo = nil
+    C_Item.GetItemCount = itemCount
     PW.redraw()
     d.amount.box:SetText("3")
     d.amount.box:GetScript("OnEnterPressed")(d.amount.box)

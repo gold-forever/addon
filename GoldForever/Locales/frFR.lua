@@ -1209,5 +1209,7 @@ ns.Locale.add("frFR", {
 	["sometimes a point"] = "parfois un point",
 	["too low"] = "trop basse",
 	["yellow"] = "jaune",
-	["~%s sold a day"] = "~%s vendus par jour",
+	["~%s/day"] = "~%s/jour",
+	["Creating %s"] = "Création : %s",
+	["Creating %s %d/%d"] = "Création : %s %d/%d",
 })

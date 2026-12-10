@@ -1,7 +1,7 @@
 -- Gold Forever: Professions, the overview (design 018 decision 8): every profession the character has, with
 -- its bar, its rank's cap and one line: at the maximum, today's best craft; at the rank's cap, to train;
 -- else what it takes to go on. The levelling path's next step joins that line in phase 2. Under them, the
--- account's cooldowns on this realm. It is the profession window's first bottom tab (decision 14): /gf prof
+-- account's cooldowns on this realm. It is the profession window's first tab (decision 14): /gf prof
 -- and the minimap menu open the window on it.
 
 local _, ns = ...
@@ -15,7 +15,8 @@ local ICON = 40
 -- The page, under the window's title: a card a profession, the cooldowns under them. Hidden until shown.
 local function build(window)
 	local f = CreateFrame("Frame", nil, window)
-	f:SetAllPoints()
+	f:SetPoint("TOPLEFT", Kit.RAIL, 0) -- right of the column of tabs
+	f:SetPoint("BOTTOMRIGHT")
 	f:Hide()
 	f.cards = {}
 	for i = 1, CARDS do

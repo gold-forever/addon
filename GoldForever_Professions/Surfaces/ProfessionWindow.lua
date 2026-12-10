@@ -5,8 +5,8 @@
 -- what it costs, brings back and earns by route (the AH / vendor switch), an amount, Create and Create all.
 -- While levelling, the character's own path (gf#435): a strip under the bar with the next step and what
 -- comes first, the path's marks on the bar, the current step's recipe pinned and marked, a Path tab.
--- Under it the bottom tabs (decision 14, ProfessionsTabRow): the Overview (ProfessionsOverview) is its first
--- page, then a tab a profession spell.
+-- Along its left edge a column of tabs (decision 14, ProfessionsTabRow): the Overview (ProfessionsOverview) is
+-- its first page, then a tab a profession spell. Under the bar while a craft is cast, its cast bar.
 
 local _, ns = ...
 local L = ns.L
@@ -14,13 +14,16 @@ local Theme, UI = ns.Theme, ns.UI
 local View, Client, Kit, Shopping, Path = ns.ProfessionsView, ns.ProfessionsClient, ns.ProfessionsKit, ns.ProfessionsShopping, ns.ProfessionsPath
 local F = ns.DataFormat.field
 
-local W, H = 860, 608
+local W, H = 860 + Kit.RAIL, 608
 local LIST_W, ROW, ROWS = 330, 22, 16
 local ICON, BIG_ICON = 18, 40
 local REAGENTS, REAGENT_ROW = 8, 22
 local TOP_OF_COLUMNS = 168
 local STRIP = 28
 local HEAD_ROW = 16
+local TAB_PAD, TAB_PAD_LEAST, TAB_GAP = 28, 10, 4
+-- The font's width in game runs wider than GetStringWidth says on a label not yet drawn: room kept spare.
+local TAB_SLACK = 12
 
 local state = {
 	recipes = {}, -- the open profession's, as Kit.recipes gives them
@@ -28,7 +31,7 @@ local state = {
 	offset = 0, -- the first line the list shows
 	query = "",
 	amount = 1,
-	page = "profession", -- the bottom tab shown: "overview" or "profession"
+	page = "profession", -- the tab shown: "overview" or "profession"
 	open = false, -- a profession of the character's own is open in the window (TRADE_SKILL_SHOW to its close)
 	-- route: the path on the chosen route while levelling, nil without one (why: "absent", "none", "noScan" or
 	-- "working"); own: it is the addon's own (ProfessionsPlanning), not the companion's; placed: it at the
@@ -50,18 +53,25 @@ local function settings()
 	return Kit.settings()
 end
 
--- New labels on a row of page tabs, each as wide as its label.
-local function relabel(bar, texts)
-	local x = 0
+-- New labels on a row of page tabs, each as wide as its label, all of them within `room` (ProfessionsView.fitTabs).
+local function relabel(bar, texts, room)
+	local widths, shown = {}, {}
 	for i, b in ipairs(bar.buttons) do
 		b.label:SetText(Theme.skin.titleCaps and ns.upper(texts[i]) or texts[i])
-		local w = (b.label:GetStringWidth() or 50) + 28
-		b:SetWidth(w)
+		if b:IsShown() then
+			shown[#shown + 1] = b
+			widths[#widths + 1] = b.label:GetStringWidth() or 50
+		end
+	end
+	local pad = View.fitTabs(widths, room - TAB_SLACK, TAB_GAP, TAB_PAD, TAB_PAD_LEAST)
+	local x = 0
+	for i, b in ipairs(shown) do
+		b:SetWidth(widths[i] + pad)
 		b:ClearAllPoints()
 		b:SetPoint("BOTTOMLEFT", x, 0)
-		x = x + w + 4
+		x = x + widths[i] + pad + TAB_GAP
 	end
-	bar:SetWidth(x)
+	bar:SetWidth(math.max(1, x - TAB_GAP))
 end
 
 -- A recipe's line on the right of the list: its profit, or how it is learned.
@@ -133,10 +143,12 @@ local function build()
 	f.sub = UI.Text(f, L["Gold Forever: Professions"], { size = "xs", tone = "faint" })
 	f.sub:SetPoint("LEFT", f.heading, "RIGHT", 10, 0)
 
-	-- The Overview tab's page (ProfessionsOverview), and the open profession's: all under the title.
+	-- The Overview tab's page (ProfessionsOverview), and the open profession's: under the title, right of the
+	-- column of tabs.
 	f.overviewPage = ns.ProfessionsOverview.build(f)
 	local p = CreateFrame("Frame", nil, f)
-	p:SetAllPoints()
+	p:SetPoint("TOPLEFT", Kit.RAIL, 0)
+	p:SetPoint("BOTTOMRIGHT")
 	f.content = p
 
 	-- The controls under the title: the mode, the route, the shopping list, the game's window.
@@ -195,6 +207,25 @@ local function build()
 	strip.text:SetPoint("LEFT", 8, 0)
 	strip.text:SetPoint("RIGHT", strip.show, "LEFT", -8, 0)
 
+	-- The cast bar, over the strip while a craft is cast: "Creating Fire Oil 2/5", filling over the cast.
+	local cast = CreateFrame("Frame", nil, p)
+	cast:SetPoint("TOPLEFT", f.bar, "BOTTOMLEFT", 0, -6)
+	cast:SetPoint("RIGHT", f, "RIGHT", -14, 0)
+	cast:SetHeight(STRIP)
+	cast:SetFrameLevel(strip:GetFrameLevel() + 5)
+	cast.bg = UI.solid(cast, "BACKGROUND", Theme.color.bg)
+	cast.bg:SetAllPoints()
+	cast.bar = UI.Bar(cast, 1, {}, 14)
+	cast.bar:SetPoint("LEFT")
+	cast.bar:SetPoint("RIGHT")
+	cast.text = UI.Text(cast.bar, "", { size = "xs", medium = true, outline = true })
+	cast.text:SetPoint("LEFT", 6, 0)
+	cast:SetScript("OnUpdate", function()
+		ns.ProfessionWindow.drawCast()
+	end)
+	cast:Hide()
+	f.cast = cast
+
 	-- The list, on a sunken panel: tabs, search, the recipes in groups; the wheel scrolls it.
 	local list = UI.Panel(p, { color = Theme.color.surfaceSunken, borderColor = Theme.color.border })
 	list:SetPoint("TOPLEFT", 14, -TOP_OF_COLUMNS + 26)
@@ -241,7 +272,7 @@ local function build()
 	d.name = UI.Text(d, "", { size = "lg", medium = true, wrap = true })
 	d.name:SetPoint("TOPLEFT", d.icon, "TOPRIGHT", 10, -2)
 	d.name:SetPoint("RIGHT", d, "RIGHT", -14, 0)
-	d.chips = UI.Text(d, "", { size = "xs", tone = "muted", wrap = true })
+	d.chips = UI.Text(d, "", { size = "xs", tone = "muted" })
 	d.chips:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -6)
 	d.chips:SetPoint("RIGHT", d, "RIGHT", -14, 0)
 	d.howto = UI.Text(d, "", { size = "xs", wrap = true })
@@ -485,7 +516,7 @@ local function chips(r, prof)
 	local output = r.quote and r.quote.recipe.output
 	local sold = output and ns.Prices.supply(output)
 	if sold and sold > 0 then
-		parts[#parts + 1] = string.format(L["~%s sold a day"], ns.Prices.perDay(sold))
+		parts[#parts + 1] = string.format(L["~%s/day"], ns.Prices.perDay(sold))
 	end
 	return table.concat(parts, "   ")
 end
@@ -523,7 +554,9 @@ local function drawDetail(f, prof, route)
 	drawSums(d, q, route)
 	d.amount:SetAmount(state.amount)
 	d.add:SetEnabled(q ~= nil)
-	state.available = r.available or 0
+	state.available = View.craftable(r.available, q and q.lines, function(id)
+		return (Client.held(id))
+	end)
 	local craftable = r.learned and not state.batch and not Kit.cooldownLeft(r.cooldown)
 	d.create:SetEnabled(craftable)
 	d.createAll:SetEnabled(craftable and state.available > 0)
@@ -683,8 +716,8 @@ local function draw(reread)
 	f.route:Select(s.route)
 	f.tabs:Select(tab)
 	local learned, unlearned = View.counts(state.recipes)
-	relabel(f.tabs, { string.format(L["Learned (%d)"], learned), string.format(L["Unlearned (%d)"], unlearned), L["All"], L["Path"] })
 	f.tabs.buttons[4]:SetShown(state.route ~= nil)
+	relabel(f.tabs, { string.format(L["Learned (%d)"], learned), string.format(L["Unlearned (%d)"], unlearned), L["All"], L["Path"] }, LIST_W - 12)
 	f.list:SetLabel(string.format(L["Shopping list (%d)"], #ns.queueList()))
 	if tab == "path" then
 		state.lines = pathLines(prof)
@@ -729,7 +762,7 @@ local function redraw()
 	draw(false)
 end
 
--- The window on `page`, shown (where it was left) if it was not, the row of tabs under it.
+-- The window on `page`, shown (where it was left) if it was not, the column of tabs along it.
 local function open(page)
 	state.page = page
 	local f = windows.frame
@@ -752,7 +785,7 @@ local function hide()
 	if windows.frame then
 		windows.frame:Hide()
 	end
-	state.batch, state.prof, state.open = nil, nil, false
+	state.batch, state.prof, state.open, state.cast = nil, nil, false, nil
 end
 
 -- The profession closed in the game: the window goes with it, but for one on the Overview, which stays.
@@ -785,7 +818,8 @@ local function craft(n)
 	end
 end
 
--- A cast of the batch's recipe: one more crafted; the batch ends with its last, or when a cast stops.
+-- A cast of the batch's recipe: one more crafted; the batch ends with its last, or when a cast stops. The
+-- recipes read again: Create all's count from the client after the craft.
 local function crafted(spell)
 	local batch = state.batch
 	if batch and spell == batch.recipe then
@@ -793,8 +827,47 @@ local function crafted(spell)
 		if batch.done >= batch.total then
 			state.batch = nil
 		end
-		redraw()
+		refresh()
 	end
+end
+
+-- The cast bar drawn: how far the cast is, and which of the batch; hidden without a cast.
+local function drawCast()
+	local f = windows.frame
+	local cast = f and f.cast
+	if not cast then
+		return
+	end
+	local c = state.cast
+	cast:SetShown(c ~= nil)
+	if not c then
+		return
+	end
+	local batch = state.batch and state.batch.recipe == c.spell and state.batch or nil
+	local model = View.cast(c.start, c.finish, GetTime() * 1000, batch)
+	cast.bar:Set(1, { { value = model.fill, color = Theme.color.accent } })
+	cast.text:SetText(model.total and string.format(L["Creating %s %d/%d"], c.name, model.at, model.total)
+		or string.format(L["Creating %s"], c.name))
+end
+
+-- A cast started (UNIT_SPELLCAST_START): a craft's shows on the cast bar, with the recipe's name.
+local function casting(spell)
+	local c = Client.casting()
+	if not (c and state.open) then
+		return
+	end
+	local r = find(spell)
+	if not (c.tradeSkill or r) then
+		return
+	end
+	state.cast = { spell = spell, name = r and r.name or c.name, start = c.start, finish = c.finish }
+	drawCast()
+end
+
+-- A cast ended, crafted or not: the cast bar hidden.
+local function castEnded()
+	state.cast = nil
+	drawCast()
 end
 
 local function stopped(spell)
@@ -820,7 +893,7 @@ ns.ProfessionWindow = {
 			open("profession")
 		end
 	end,
-	-- The bottom tab shown: "overview" or "profession".
+	-- The tab shown: "overview" or "profession".
 	page = function()
 		return (state.page == "overview" or not state.open) and "overview" or "profession"
 	end,
@@ -832,6 +905,9 @@ ns.ProfessionWindow = {
 	redraw = redraw,
 	craft = craft,
 	crafted = crafted,
+	casting = casting,
+	castEnded = castEnded,
+	drawCast = drawCast,
 	nextCrafts = nextCrafts,
 	addNextStep = addNextStep,
 	stopped = stopped,

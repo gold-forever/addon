@@ -1210,5 +1210,7 @@ ns.Locale.add("ptBR", {
 	["sometimes a point"] = "às vezes um ponto",
 	["too low"] = "baixa demais",
 	["yellow"] = "amarelo",
-	["~%s sold a day"] = "~%s vendidos por dia",
+	["~%s/day"] = "~%s/dia",
+	["Creating %s"] = "Criando %s",
+	["Creating %s %d/%d"] = "Criando %s %d/%d",
 })

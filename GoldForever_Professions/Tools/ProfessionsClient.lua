@@ -173,7 +173,7 @@ function Client.professionIcon(line)
 	end
 end
 
--- The bottom tabs' spells (design 018 decision 14) ------------------------------------------------------------
+-- The window's tabs' spells (design 018 decision 14) -----------------------------------------------------------
 
 -- A spell's name and icon as the client gives them.
 local function spellInfo(id)
@@ -305,6 +305,19 @@ function Client.trackingOn(professions)
 		end
 	end
 	return on
+end
+
+-- The player's cast as the client gives it (UnitCastingInfo): { name, start, finish (ms, GetTime's clock),
+-- tradeSkill, spell }; nil without one.
+function Client.casting()
+	if type(UnitCastingInfo) ~= "function" then
+		return nil
+	end
+	local name, _, _, start, finish, tradeSkill, _, _, spell = UnitCastingInfo("player")
+	if not (name and start and finish) then
+		return nil
+	end
+	return { name = name, start = start, finish = finish, tradeSkill = tradeSkill and true or false, spell = spell }
 end
 
 -- Crafts `n` of a recipe; false when the client cannot.

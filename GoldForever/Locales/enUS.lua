@@ -1208,5 +1208,7 @@ ns.Locale.source({
 	"sometimes a point",
 	"too low",
 	"yellow",
-	"~%s sold a day",
+	"~%s/day",
+	"Creating %s",
+	"Creating %s %d/%d",
 })

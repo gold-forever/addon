@@ -373,6 +373,16 @@ C_TradeSkillUI = {
 	GetRecipeCooldown = function(id) local r = G.open and G.open.recipes[id] return r and r.cooldown or 0 end,
 }
 
+-- The player's cast: the scenario's G.cast ({ spell, start, finish } in seconds of the clock), as
+-- UnitCastingInfo gives it (milliseconds); a recipe's is a trade skill's.
+G.cast = nil
+function UnitCastingInfo(unit)
+	local c = unit == "player" and G.cast
+	if not c then return nil end
+	local d = DATA.recipes[c.spell]
+	return d and d.name or tostring(c.spell), nil, nil, c.start * 1000, c.finish * 1000, d ~= nil, "Cast-" .. c.spell, false, c.spell
+end
+
 -- A spell's name: a recipe's from the fixture, else one the scenario names (G.spells).
 G.spells = {}
 C_Spell = { GetSpellName = function(id) local d = DATA.recipes[id] return d and d.name or G.spells[id] end,

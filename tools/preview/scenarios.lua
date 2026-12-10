@@ -310,7 +310,7 @@ S.overviewCooldowns = {
 	end,
 }
 
--- The bottom tabs (gold-forever/addon#106): an alchemist and miner who cooks, with Find Minerals on. Their
+-- The column of tabs (gold-forever/addon#106, #107): an alchemist and miner who cooks, with Find Minerals on. Their
 -- spells as the professions' spellbook lists them; icons as the client gives them (a file ID, or a path the preview draws).
 local function tabbed(G, alch)
 	alch.spells = { { id = 11611, name = "Alchemy", icon = 136240 } }
@@ -323,7 +323,7 @@ local function tabbed(G, alch)
 end
 
 S.tabs = {
-	title = "Alchemy at 77 with the bottom tabs: Alchemy shown, Find Minerals on",
+	title = "Alchemy at 77 with the column of tabs: Alchemy shown, Find Minerals on",
 	play = function(G, ns)
 		stock(G)
 		local alch = alchemy(77, nil, { [2334] = 4 })
@@ -334,7 +334,7 @@ S.tabs = {
 	end,
 }
 
--- /gf prof with no profession open: the window on its Overview tab, the tabs under it.
+-- /gf prof with no profession open: the window on its Overview tab, the tabs along it.
 S.overviewTab = {
 	title = "/gf prof: the window on the Overview tab",
 	play = function(G, ns)
@@ -351,6 +351,43 @@ S.overviewTab = {
 	end,
 }
 
-S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab" }
+-- Create all with the client's count at 0 (addon#107): the count the bags make, 14 Peacebloom, 9 Silverleaf
+-- (2 a craft) and 12 Empty Vials: 4.
+S.createAll = {
+	title = "Alchemy at 77: Create all from the bags when the client says 0",
+	play = function(G, ns)
+		stock(G)
+		local alch = alchemy(77)
+		professions(G, { alch })
+		ns.settings("professions", {}).mode = "level"
+		G.openProfession(alch)
+		ns.ProfessionWindow.choose(2334)
+	end,
+}
+
+-- A batch of 5 mid-craft (addon#107): the first crafted, the second half cast; the cast bar over the strip.
+S.castBar = {
+	title = "Alchemy at 77: Create all of 5, the second craft half cast",
+	play = function(G, ns)
+		stock(G)
+		local alch = alchemy(77, nil, { [2334] = 5 })
+		professions(G, { alch })
+		ns.settings("professions", {}).mode = "level"
+		G.openProfession(alch)
+		ns.ProfessionWindow.choose(2334)
+		ns.ProfessionWindow.craft(5)
+		local now = GetTime()
+		G.cast = { spell = 2334, start = now, finish = now + 2 }
+		G.fire("UNIT_SPELLCAST_START", "player", "Cast-1", 2334)
+		G.wait(2)
+		G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", 2334)
+		G.fire("UNIT_SPELLCAST_STOP", "player", "Cast-1", 2334)
+		now = GetTime()
+		G.cast = { spell = 2334, start = now - 1, finish = now + 1 }
+		G.fire("UNIT_SPELLCAST_START", "player", "Cast-2", 2334)
+	end,
+}
+
+S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "castBar" }
 
 return S

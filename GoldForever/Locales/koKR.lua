@@ -1209,5 +1209,7 @@ ns.Locale.add("koKR", {
 	["sometimes a point"] = "가끔 1점",
 	["too low"] = "너무 낮음",
 	["yellow"] = "노랑",
-	["~%s sold a day"] = "하루 ~%s개 판매",
+	["~%s/day"] = "하루 ~%s",
+	["Creating %s"] = "%s 제작 중",
+	["Creating %s %d/%d"] = "%s 제작 중 %d/%d",
 })

@@ -1,4 +1,4 @@
--- Gold Forever: Professions, the tabs along the window's bottom (design 018 decision 14): the Overview first,
+-- Gold Forever: Professions, the tabs along the window's left edge (design 018 decision 14): the Overview first,
 -- then a tab a profession spell the character knows: the spells that open a profession, then the others
 -- (Disenchant), then the tracking spells (Find Minerals); the one shown marked, a tracking on marked active.
 -- The tabs are secure buttons, which change only out of combat: plan says what a change asks of them.

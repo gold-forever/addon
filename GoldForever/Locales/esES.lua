@@ -1210,7 +1210,9 @@ ns.Locale.add("esES", {
 	["sometimes a point"] = "a veces un punto",
 	["too low"] = "demasiado baja",
 	["yellow"] = "amarillo",
-	["~%s sold a day"] = "~%s vendidos al día",
+	["~%s/day"] = "~%s/día",
+	["Creating %s"] = "Creando %s",
+	["Creating %s %d/%d"] = "Creando %s %d/%d",
 })
 
 -- Latin-American Spanish: esES with the words Blizzard's esMX client says differently.

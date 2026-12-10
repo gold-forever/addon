@@ -1,19 +1,22 @@
--- Gold Forever: Professions, the row of tabs under the window (design 018 decision 14): the Overview, then a
--- tab a profession spell (ProfessionsTabs). A spell's tab is a secure action button that casts it: a
--- profession opens in the window, a tracking turns on, Disenchant takes its target. Secure buttons are built,
--- moved, shown and hidden only out of combat (ns.afterCombat); in combat only their marks change. The row
--- hangs from the window's bottom edge but is UIParent's child, placed where the window is: a window that is a
--- secure button's parent or anchor could not be closed or dragged in combat.
+-- Gold Forever: Professions, the column of tabs along the window's left edge (design 018 decision 14, amended
+-- 2026-12-10): from under the title down, the Overview, then a tab a profession spell (ProfessionsTabs). A
+-- spell's tab is a secure action button that casts it: a profession opens in the window, a tracking turns on,
+-- Disenchant takes its target. Secure buttons are built, moved, shown and hidden only out of combat
+-- (ns.afterCombat); in combat only their marks change. The column lies over the window but is UIParent's
+-- child, placed where the window is, a stratum above it: a window that is a secure button's parent or anchor
+-- could not be closed or dragged in combat. The window's pages stand Kit.RAIL right of its edge to make room.
 
 local _, ns = ...
 local L = ns.L
 local Theme, UI = ns.Theme, ns.UI
 local Tabs, Client = ns.ProfessionsTabs, ns.ProfessionsClient
 
-local SIZE, GAP, INSET, OVERLAP = 34, 4, 14, 2
+-- A tab's side, the gap between two, the column's distance from the window's left edge and from its top (under
+-- the title, level with the controls beside it).
+local SIZE, GAP, INSET, TOP = 28, 4, 6, 42
 
 local row -- the holder, UIParent's child
-local window -- the window the row hangs from, while it shows
+local window -- the window the column lies over, while it shows
 local built -- the tabs the buttons were last built for
 local wanted -- the tabs as they should be now
 local buttons = {} -- [1] the Overview's, then a spell's each
@@ -28,7 +31,7 @@ local function tooltip(self)
 	if not (tab and GameTooltip) then
 		return
 	end
-	GameTooltip:SetOwner(self, "ANCHOR_TOP")
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	if tab.key == "overview" then
 		GameTooltip:SetText(L["Overview"])
 		GameTooltip:AddLine(L["All professions"], 1, 1, 1)
@@ -110,7 +113,7 @@ local function drawMarks()
 			b.art:ClearAllPoints()
 			if tab.key == "overview" then
 				b.art:SetPoint("CENTER")
-				b.art:SetSize(20, 20)
+				b.art:SetSize(18, 18)
 				b.art:SetTexture(Theme.icon("book-open"))
 				b.art:SetTexCoord(0, 1, 0, 1)
 				b.art:SetVertexColor(Theme.rgb(tab.current and Theme.color.accent or Theme.color.textMuted))
@@ -139,31 +142,31 @@ local function build(tabs)
 			b:SetAttribute("spell", tab.spell)
 		end
 		b:ClearAllPoints()
-		b:SetPoint("TOPLEFT", (i - 1) * (SIZE + GAP), 0)
+		b:SetPoint("TOPLEFT", 0, -(i - 1) * (SIZE + GAP))
 		b:Show()
 	end
 	for i = #tabs + 1, #buttons do
 		buttons[i]:Hide()
 		buttons[i].tab = nil
 	end
-	row:SetSize(math.max(1, #tabs * (SIZE + GAP) - GAP), SIZE)
+	row:SetSize(SIZE, math.max(1, #tabs * (SIZE + GAP) - GAP))
 	built = tabs
 end
 
--- The row under the window's bottom left, at the window's scale; both are UIParent's children, so the
--- window's edges are in the row's coordinates.
+-- The column inside the window's top left, under its title, at the window's scale; both are UIParent's
+-- children, so the window's edges are in the column's coordinates.
 local function place()
-	local left, bottom = window:GetLeft(), window:GetBottom()
-	if type(left) ~= "number" or type(bottom) ~= "number" then
+	local left, top = window:GetLeft(), window:GetTop()
+	if type(left) ~= "number" or type(top) ~= "number" then
 		return
 	end
 	row:SetScale(window:GetScale() or 1)
 	row:ClearAllPoints()
-	row:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left + INSET, bottom + OVERLAP)
+	row:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left + INSET, top - TOP)
 end
 
--- The row as the window wants it: built, placed and shown with it, hidden without it. Out of combat only;
--- in combat a row that should go is made see-through until the fight ends.
+-- The column as the window wants it: built, placed and shown with it, hidden without it. Out of combat only;
+-- in combat a column that should go is made see-through until the fight ends.
 local function sync()
 	if not row then
 		return
@@ -192,14 +195,14 @@ end
 local function holder()
 	if not row then
 		row = CreateFrame("Frame", "GoldForeverProfessionTabs", UIParent)
-		row:SetFrameStrata("HIGH")
-		row:SetSize(1, SIZE)
+		row:SetFrameStrata("DIALOG") -- over the window (HIGH), however it is raised
+		row:SetSize(SIZE, 1)
 		row:Hide()
 	end
 	return row
 end
 
--- The tabs read again (the spellbook, the tracking, the page shown and the profession open) and the row set to
+-- The tabs read again (the spellbook, the tracking, the page shown and the profession open) and the column set to
 -- them: at once out of combat; in combat the marks at once, the buttons after the fight.
 local function refresh()
 	if not window then
@@ -215,7 +218,7 @@ local function refresh()
 	sync()
 end
 
--- The window `f` shows: the row under it, following it when it is dragged or hidden (Escape too).
+-- The window `f` shows: the column over its left edge, following it when it is dragged or hidden (Escape too).
 local hooked = {}
 local function attach(f)
 	window = f
@@ -239,7 +242,7 @@ end
 ns.ProfessionsTabRow = {
 	attach = attach,
 	refresh = refresh,
-	-- For the smoke test and the preview: the row, its buttons and the tabs built.
+	-- For the smoke test and the preview: the column, its buttons and the tabs built.
 	frame = function()
 		return row
 	end,

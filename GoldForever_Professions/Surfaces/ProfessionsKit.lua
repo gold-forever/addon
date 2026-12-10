@@ -14,6 +14,10 @@ ns.ProfessionsKit = Kit
 -- brings back ("auction" or "vendor"); mode and tab: the recipe list's; places: where each window was left.
 Kit.DEFAULTS = { on = true, blizzard = false, route = "auction", mode = "level", tab = "learned", places = {} }
 
+-- The column of profession tabs along the window's left edge (ProfessionsTabRow): how far the window's pages
+-- stand right of it.
+Kit.RAIL = 28
+
 function Kit.settings()
 	return ns.settings("professions", Kit.DEFAULTS)
 end
