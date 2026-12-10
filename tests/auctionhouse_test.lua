@@ -302,6 +302,75 @@ eq(V.pickCandles(one, oneScan).source, "site", "both a single day: the site's")
 eq(V.pickCandles(nil, oneScan).have, 1, "one day only: still given, the window says there is not enough")
 eq(V.pickCandles(nil, nil), nil, "neither: none")
 
+-- Shopping: the player's lists down the left, as the hub's Shopping lists page has them, and the materials --------
+
+local own1 = { name = "Raid", entries = { { itemId = 13468 }, { itemId = 8846, maxUnit = 900 } } }
+local own2 = { name = "Empty", entries = {} }
+local queue = { name = "Craft queue", entries = { { itemId = 2447, upTo = 6 } }, profile = true, queue = true }
+local prof = { name = "Profile: Herbs", entries = { { itemId = 3820, maxUnit = 50, upTo = 20 } }, profile = true }
+local shown = { own1, own2, queue, prof }
+
+local ls, chosen = V.shopLists(shown, 1, nil, 3)
+eq(#ls, 5, "the four lists and the materials")
+eq(ls[1].name .. "|" .. ls[2].name .. "|" .. ls[3].name .. "|" .. ls[4].name .. "|" .. ls[5].name, "Raid|Empty|Craft queue|Profile: Herbs|Professions materials",
+	"in the hub's order (own, the craft queue's, the profile's), the materials last as one entry")
+eq(ls[1].kind .. "|" .. ls[3].kind .. "|" .. ls[4].kind .. "|" .. ls[5].kind, "own|queue|profile|materials", "each its kind")
+eq(ls[1].n .. "|" .. ls[2].n .. "|" .. ls[5].n, "2|0|3", "each with its number of items")
+eq(chosen, ls[1], "the hub's chosen list is chosen here")
+eq(ls[1].chosen and not ls[2].chosen and not ls[5].chosen, true, "only it marked")
+eq(ls[3].key, 3, "a list's key: its index among those shown (the hub's s.list)")
+_, chosen = V.shopLists(shown, 4, nil, 3)
+eq(chosen.name, "Profile: Herbs", "another index: that list")
+_, chosen = V.shopLists(shown, 9, nil, 3)
+eq(chosen.name, "Profile: Herbs", "an index past the end: the last list")
+_, chosen = V.shopLists(shown, 2, "materials", 3)
+eq(chosen.kind, "materials", "the materials chosen: they, whatever the list index")
+ls, chosen = V.shopLists(shown, 2, "materials", nil)
+eq(ls[5].n, nil, "Professions not loaded: the entry stays, with no count")
+eq(chosen.kind, "materials", "and can still be chosen (the page says to open a profession)")
+ls, chosen = V.shopLists({}, 1, nil, 0)
+eq(#ls .. ":" .. chosen.kind, "1:materials", "no lists: the materials alone, chosen")
+
+-- Choosing: a list sets the hub's index (so Buy and Edit lists open on it), the materials a key of their own.
+eq(V.shopChoose(ls[1]).list, nil, "the materials: no list index")
+eq(V.shopChoose(ls[1]).key, "materials", "the materials: their key")
+local picked = V.shopChoose(V.shopLists(shown, 1, nil, 3)[3])
+eq(tostring(picked.list) .. ":" .. tostring(picked.key), "3:nil", "a list: its index, the materials' key let go")
+
+-- A list's rows: its max price, have, the cheapest in the last scan, and whether that is at or under the price.
+local look = {
+	have = function(id) return ({ [3820] = 20, [2447] = 2 })[id] or 0 end,
+	cheapest = function(id) return ({ [13468] = 90000, [8846] = 800, [2447] = 30, [3820] = 60 })[id] end,
+	market = function(id) return ({ [13468] = 100000, [8846] = 1000, [2447] = 40 })[id] end,
+	limit = function(e, m)
+		if e.maxUnit then return e.maxUnit end
+		local share = e.pct or e.lowest
+		if share then return m and math.floor(m * share / 100) or nil end
+		return m and m - 1 or nil
+	end,
+}
+local rows = V.shopRows({ { itemId = 13468 }, { itemId = 8846, maxUnit = 700 }, { itemId = 2447, upTo = 6, pct = 80 }, { itemId = 3820, maxUnit = 50, upTo = 20 },
+	{ itemId = 999, lowest = 120 }, { itemId = 13468, maxUnit = 95000 } }, look)
+eq(#rows, 6, "a row an entry, in the list's order")
+eq(rows[1].price.kind .. ":" .. rows[1].limit, "market:99999", "no price: under market, a copper under it")
+eq(rows[1].state, "under", "the cheapest under it: at your price")
+eq(rows[2].price.kind .. ":" .. rows[2].price.value .. ":" .. rows[2].state, "fixed:700:over", "a fixed price under the cheapest: over")
+eq(rows[3].price.kind .. ":" .. rows[3].price.value .. ":" .. rows[3].limit, "pct:80:32", "a share of market: its share, the limit worked out")
+eq(rows[3].have .. "/" .. rows[3].upTo .. " short " .. rows[3].short, "2/6 short 4", "with How many: have and what is short")
+eq(rows[3].state, "under", "30 at a limit of 32: under")
+eq(rows[4].state .. ":" .. rows[4].short, "done:0", "held up to How many: done, whatever the price")
+eq(rows[5].price.kind .. ":" .. rows[5].state, "lowest:unlisted", "not in the scan: unlisted")
+eq(rows[5].limit, nil, "a share of an unknown market value: no limit")
+eq(rows[1].have .. ":" .. tostring(rows[1].short), "0:nil", "without How many: have, nothing short")
+eq(rows[6].state, "under", "the same item twice: each by its own price")
+local unpriced = V.shopRows({ { itemId = 7 } }, { have = look.have, cheapest = function() return 10 end, market = function() end, limit = look.limit })
+eq(unpriced[1].state, "unpriced", "listed, but no market value for an under-market entry: unpriced")
+eq(#V.shopRows({}, look), 0, "an empty list: no rows")
+local edge = V.shopRows({ { itemId = 8846, maxUnit = 800 }, { itemId = 3820, maxUnit = 50, upTo = 12 } }, look)
+eq(edge[1].state, "under", "the cheapest at the limit exactly: at your price")
+eq(edge[2].short .. ":" .. edge[2].state, "0:done", "holding more than How many: nothing short, done")
+eq(rows[1].entry.itemId, 13468, "each row keeps its entry, for Buy")
+
 -- The core loads it (Tools/AuctionState.lua): at the auction house after the panel, only while turned on -------
 
 local function core(settings)

@@ -527,7 +527,8 @@ S.ahSell = { title = "Auction House: Sell, the bags priced by the selling rules"
 S.ahAuctions = { title = "Auction House: My auctions, checked, three undercut; the side panel turned off with /gf ah", play = auctionHouse("auctions", function(G, ns)
 	ns.auctionSettings().hidden = true
 end) }
-S.ahShopping = { title = "Auction House: Shopping, the Professions shopping list's materials", play = auctionHouse("shopping", function(G, ns)
+-- Four crafts on the Professions shopping list (and so on the craft queue).
+local function queued(G, ns)
 	local alch = alchemy(120)
 	professions(G, { alch })
 	G.openProfession(alch)
@@ -541,7 +542,33 @@ S.ahShopping = { title = "Auction House: Shopping, the Professions shopping list
 	if queue then
 		queue:Hide()
 	end
+end
+S.ahShopping = { title = "Auction House: Shopping, the Professions shopping list's materials", play = auctionHouse("shopping", function(G, ns)
+	queued(G, ns)
+	ns.settings("auctionHouse", {}).shop = "materials"
 end) }
+-- The Shopping page with the player's lists (addon#110): two of their own, the craft queue's and a sale
+-- profile's buy rules down the left, "Raid night" chosen: under market, a fixed price, a share of market with
+-- How many, one held already, one with a share of the cheapest (lowest).
+local function shoppingLists(G, ns)
+	queued(G, ns)
+	local s = ns.auctionSettings()
+	s.lists = {
+		ns.Lists.stamp({ name = "Raid night", entries = { { itemId = 13468 }, { itemId = 8846, maxUnit = 2500 }, { itemId = 13510, pct = 90, upTo = 5 },
+			{ itemId = 3820, maxUnit = 120, upTo = 10 }, { itemId = 14342, maxUnit = 300000 }, { itemId = 12808, lowest = 120, upTo = 4 } } }),
+		ns.Lists.stamp({ name = "Herbs for the alt", entries = { { itemId = 3820 }, { itemId = 8846 } } }),
+	}
+	s.profiles = { ns.Lists.stamp({ name = "Herbs", buy = { { itemID = 7080, maxUnit = 40000, upTo = 8 } } }) }
+	s.profile = 1
+	s.list = 1
+end
+S.ahShoppingLists = { title = "Auction House: Shopping, the player's lists, Raid night chosen, Black Lotus found", play = function(G, ns)
+	auctionHouse("shopping", shoppingLists)(G, ns)
+	-- Find pressed on Black Lotus: searched, its button now Buy.
+	ns.AuctionHouseKit.buy(ns.auctionSettings().lists[1].entries[1])
+	G.wait(1)
+	ns.AuctionHouseWindow.redraw()
+end }
 S.ahDeals = { title = "Auction House: Deals of the latest scan", play = auctionHouse("deals") }
 S.ahScanning = { title = "Auction House: a full scan being read", play = function(G, ns)
 	auctionHouse("browse")(G, ns)
@@ -557,6 +584,6 @@ S.ahScanning = { title = "Auction House: a full scan being read", play = functio
 end }
 
 S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "batchBar", "batchOne", "batchForty", "enchant",
-	"ahBrowse", "ahSell", "ahAuctions", "ahShopping", "ahDeals", "ahScanning", "ahCategories", "ahFiltered", "ahCandlesSite", "ahCandlesScans" }
+	"ahBrowse", "ahCategories", "ahFiltered", "ahCandlesSite", "ahCandlesScans", "ahSell", "ahAuctions", "ahShopping", "ahShoppingLists", "ahDeals", "ahScanning" }
 
 return S

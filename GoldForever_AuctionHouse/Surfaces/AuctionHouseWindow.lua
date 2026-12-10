@@ -693,15 +693,73 @@ end
 -- Shopping --------------------------------------------------------------------------------------------
 
 local SHOP_ROWS = 14
+local LISTS_W, LIST_ROW = 200, 26
 
+-- The Shopping page (gold-forever/addon#110): the player's shopping lists down the left as the hub's Shopping
+-- lists page has them (their own, the craft queue's, the active profile's), the Professions materials as one
+-- entry after them; the chosen one at the right. A list's items with their max price, what the character
+-- holds, the cheapest in the last scan and a Buy button on the Buy tab's paths (Kit.buy: a press finds the
+-- item, the next buys, a commodity's quote confirmed on a third). Lists are edited in the hub: Edit lists.
 local function buildShopping(page)
+	local left = UI.Panel(page, { color = Theme.color.surfaceSunken, borderColor = Theme.color.border })
+	left:SetPoint("TOPLEFT")
+	left:SetPoint("BOTTOMLEFT")
+	left:SetWidth(LISTS_W)
+	local head = UI.Text(left, ns.upper("Lists"), { size = "xs", tone = "faint" })
+	head:SetPoint("TOPLEFT", 12, -10)
+	page.lists = {}
+	for i = 1, SHOP_ROWS do
+		local b = CreateFrame("Button", nil, left)
+		b:SetHeight(LIST_ROW)
+		b:SetPoint("TOPLEFT", 4, -28 - (i - 1) * LIST_ROW)
+		b:SetPoint("RIGHT", left, "RIGHT", -4, 0)
+		b.on = UI.solid(b, "BACKGROUND", Theme.color.accentSoft)
+		b.on:SetAllPoints()
+		b.edge = UI.solid(b, "BORDER", Theme.color.accent)
+		b.edge:SetPoint("TOPLEFT")
+		b.edge:SetPoint("BOTTOMLEFT")
+		b.edge:SetWidth(2)
+		b.n = UI.Text(b, "", { size = "xs", tone = "faint", align = "RIGHT" })
+		b.n:SetPoint("RIGHT", -8, 0)
+		b.n:SetWidth(36)
+		b.text = UI.Text(b, "", { size = "sm" })
+		b.text:SetPoint("LEFT", 8, 0)
+		b.text:SetPoint("RIGHT", b.n, "LEFT", -4, 0)
+		b.text:SetWordWrap(false)
+		b:SetScript("OnClick", function(self)
+			local pick = View.shopChoose(self.line)
+			local s = settings()
+			s.shop = pick.key
+			if pick.list then
+				ns.auctionSettings().list = pick.list
+			end
+			ns.AuctionHouseWindow.redraw()
+		end)
+		page.lists[i] = b
+	end
+	page.edit = UI.Button(left, "Edit lists", function()
+		ns.openPage("lists")
+	end, { height = 26 })
+	page.edit:SetPoint("BOTTOMLEFT", 8, 8)
+	page.edit:SetPoint("BOTTOMRIGHT", -8, 8)
+
+	local X = LISTS_W + 12
 	page.intro = UI.Text(page, "", { size = "xs", tone = "muted" })
-	page.intro:SetPoint("TOPLEFT", 4, -4)
-	page.table = Kit.Table(page, { { title = "Material" }, { title = "Need", width = 56, align = "RIGHT" }, { title = "Have", width = 56, align = "RIGHT" },
-		{ title = "To buy", width = 66, align = "RIGHT" }, { title = "Cheapest", width = 96, align = "RIGHT" }, { title = "Market", width = 96, align = "RIGHT" },
+	page.intro:SetPoint("TOPLEFT", X + 4, -4)
+	page.intro:SetPoint("RIGHT", page, "RIGHT", -4, 0)
+	page.intro:SetWordWrap(false)
+	-- The materials (GoldForever_Professions): need, have, to buy.
+	page.table = Kit.Table(page, { { title = "Material" }, { title = "Need", width = 50, align = "RIGHT" }, { title = "Have", width = 50, align = "RIGHT" },
+		{ title = "To buy", width = 56, align = "RIGHT" }, { title = "Cheapest", width = 90, align = "RIGHT" }, { title = "Market", width = 90, align = "RIGHT" },
 		{ title = "", width = 50, align = "RIGHT", size = "xs" } }, SHOP_ROWS, 26)
-	page.table:SetPoint("TOPLEFT", 0, -24)
+	page.table:SetPoint("TOPLEFT", X, -24)
 	page.table:SetPoint("RIGHT", page, "RIGHT")
+	-- A list's items: the most a unit, have, the cheapest in the last scan, a Buy button.
+	page.items = Kit.Table(page, { { title = "Item" }, { title = "Max price", width = 124, align = "RIGHT" }, { title = "Have", width = 60, align = "RIGHT" },
+		{ title = "Cheapest", width = 90, align = "RIGHT" }, { title = "", width = 84, align = "RIGHT", size = "xs" },
+		{ title = "", width = 70, button = "Buy" } }, SHOP_ROWS, 26)
+	page.items:SetPoint("TOPLEFT", X, -24)
+	page.items:SetPoint("RIGHT", page, "RIGHT")
 	page.total = UI.Text(page, "", { size = "sm", medium = true })
 	page.total:SetPoint("TOPLEFT", page.table, "BOTTOMLEFT", 8, -12)
 	page.buy = UI.Button(page, "Buy all at or under market", function()
@@ -713,7 +771,7 @@ local function buildShopping(page)
 	end, { kind = "primary", height = 26 })
 	page.buy:SetPoint("TOPRIGHT", page.table, "BOTTOMRIGHT", -4, -8)
 	page.note = UI.Text(page, "", { size = "sm", wrap = true })
-	page.note:SetPoint("BOTTOMLEFT", 4, 4)
+	page.note:SetPoint("BOTTOMLEFT", X + 4, 4)
 	page.note:SetPoint("RIGHT", page, "RIGHT", -4, 0)
 end
 
@@ -726,15 +784,14 @@ local function materials()
 	return shop.materials(ns.queueList(), ns.recipeOf, ns.price, prof.stock, ns.price.cut)
 end
 
-local function drawShopping(page)
-	local m = materials()
-	local items = scanItems()
+local function drawMaterials(page, m, items)
+	page.items:Hide()
+	page.table:Show()
 	if not m then
 		page.table:Draw({})
 		page.intro:SetText("The shopping list of Gold Forever: Professions: open a profession once this session to bring it here.")
 		page.total:SetText("")
 		page.buy:Hide()
-		page.note:SetText("")
 		return
 	end
 	page.intro:SetText("What the crafts on your shopping list (Gold Forever: Professions) still need.")
@@ -761,6 +818,100 @@ local function drawShopping(page)
 		local armed = chosen and chosen.itemId == page.next.id and chosen.pct == 100
 		page.buy:SetLabel((armed and "Buy " or "Find ") .. ns.itemName(page.next.id) .. " at or under market")
 		page.buy:SetWidth((page.buy.label:GetStringWidth() or 200) + 32)
+	end
+end
+
+local function maxText(r)
+	local p = r.price
+	if p.kind == "fixed" then
+		return money(p.value)
+	elseif p.kind == "pct" then
+		return Kit.faint(p.value .. "% ") .. money(r.limit)
+	elseif p.kind == "lowest" then
+		return Kit.faint(string.format("lowest, over %d%% asks", p.value))
+	end
+	return Kit.faint("under ") .. money(r.limit)
+end
+
+local STATE = {
+	done = function() return Kit.tint(Theme.color.success, "have") end,
+	under = function() return Kit.tint(Theme.color.success, "at your price") end,
+	over = function() return Kit.faint("over") end,
+	unlisted = function() return Kit.faint("not in scan") end,
+	unpriced = function() return Kit.faint("no price") end,
+}
+
+-- The Buy button of a row: a press finds the item (the Buy tab's search), the next buys it, a commodity's
+-- quote is confirmed on the press after.
+local function buyLabel(e)
+	local chosen = ns.ah.shopChosen
+	if not (chosen and chosen.itemId == e.itemId and chosen.maxUnit == e.maxUnit and chosen.pct == e.pct) then
+		return "Find"
+	end
+	return ns.ah.purchase and ns.ah.purchase.quoted and "Confirm" or "Buy"
+end
+
+local function drawList(page, list, items)
+	page.table:Hide()
+	page.buy:Hide()
+	page.items:Show()
+	local rows = View.shopRows(list.entries, {
+		have = Client.have,
+		cheapest = function(id)
+			local it = items and items[id]
+			return it and it.cheapest
+		end,
+		market = market,
+		limit = ns.Shopping.limit,
+	})
+	local chosen = ns.ah.shopChosen
+	local lines, under = {}, 0
+	for i, r in ipairs(rows) do
+		under = under + (r.state == "under" and 1 or 0)
+		if i <= SHOP_ROWS then
+			local e = r.entry
+			lines[i] = { icon = Client.itemIcon(r.id), chosen = chosen ~= nil and chosen.itemId == r.id and chosen.maxUnit == e.maxUnit and chosen.pct == e.pct,
+				cells = { Kit.itemName(r.id), maxText(r), r.upTo and string.format("%d / %d", r.have, r.upTo) or tostring(r.have), money(r.cheapest), STATE[r.state]() },
+				buttons = { [6] = r.state ~= "done" and { label = buyLabel(e), onClick = function()
+					Kit.buy(e)
+					ns.AuctionHouseWindow.redraw()
+				end } or nil } }
+		end
+	end
+	page.items:Draw(lines)
+	local what = list.queue and "What the craft queue still needs, at the prices set in the hub."
+		or list.profile and "The buy rules of your active sale profile."
+		or "Your list, as the hub's Shopping lists page keeps it."
+	page.intro:SetText(what .. " Find searches the auction house; Buy then buys at or under the max price.")
+	if #rows == 0 then
+		page.total:SetText(Kit.faint("Nothing on this list yet: Edit lists adds items."))
+	else
+		page.total:SetText(string.format("%d of %d at or under your price in your last scan", under, #rows)
+			.. (#rows > SHOP_ROWS and Kit.faint(string.format("  (the first %d shown)", SHOP_ROWS)) or ""))
+	end
+end
+
+local function drawShopping(page)
+	local m = materials()
+	local items = scanItems()
+	local _, _, shown = ns.Lists.lists()
+	local lines, chosen = View.shopLists(shown, ns.auctionSettings().list, settings().shop, m and #m.lines or nil)
+	for i, b in ipairs(page.lists) do
+		local line = lines[i]
+		b.line = line
+		b:SetShown(line ~= nil)
+		if line then
+			b.on:SetShown(line.chosen == true)
+			b.edge:SetShown(line.chosen == true)
+			local hex = line.chosen and Theme.color.accent or line.kind == "own" and Theme.color.text or Theme.color.textMuted
+			b.text:SetText(Kit.tint(hex, line.name))
+			b.n:SetText(line.n and tostring(line.n) or "")
+		end
+	end
+	if chosen.kind == "materials" then
+		drawMaterials(page, m, items)
+	else
+		drawList(page, shown[chosen.key], items)
 	end
 	page.note:SetText(Kit.note("shop"))
 end

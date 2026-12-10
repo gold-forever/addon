@@ -61,7 +61,8 @@ automating the game is against Blizzard's terms.
 | `ahCandlesScans` | Browse, Black Lotus's candles built from the character's own scans: eleven days with data |
 | `ahSell` | the same on Sell: ten bag items priced by the selling rules, with their deposits |
 | `ahAuctions` | My auctions: five auctions checked, three undercut, the side panel turned off with `/gf ah` |
-| `ahShopping` | Shopping: the materials of four crafts on the Professions shopping list |
+| `ahShopping` | Shopping: the Professions materials entry chosen, the materials of four crafts on the Professions shopping list |
+| `ahShoppingLists` | Shopping with the player's lists down the left (two of their own, the craft queue's, a sale profile's, the materials), Raid night chosen: max price, have, cheapest in the last scan, Find; Black Lotus found, its button Buy |
 | `ahDeals` | Deals: the latest scan's listings under the vendor's price or at 60% of market value or less |
 | `ahScanning` | a full scan being read: its progress on the bar |
 

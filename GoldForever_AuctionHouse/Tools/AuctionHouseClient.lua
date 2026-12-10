@@ -78,6 +78,12 @@ function Client.player()
 	return { level = UnitLevel and UnitLevel("player") or 0, class = class }
 end
 
+-- What the character holds of an item, as the Buy tab counts it: bags, bank, mailbox and bought since.
+function Client.have(id)
+	local inBags = C_Item and C_Item.GetItemCount and C_Item.GetItemCount(id) or 0
+	return ns.Holdings.heldHere(id, inBags)
+end
+
 -- What Browse's filters read of an item (AuctionHouseView.match): { quality, level, class, sub, slot }.
 -- Kept once the client knows it all; until then class, subclass and slot from the instant info, and the
 -- client asked for the rest, which GET_ITEM_INFO_RECEIVED brings.

@@ -1,6 +1,7 @@
 -- Gold Forever: Auction House (a concept), what the window reads out of the player's own scans: each item's
 -- cheapest unit and market value in a scan, a listing's verdict against the market value, Browse's filters
--- and groups, the deals of a scan, and an item's last 14 days as candles (the site's, else the scans').
+-- and groups, the deals of a scan, an item's last 14 days as candles (the site's, else the scans'), and the
+-- Shopping page's lists and their rows.
 -- Pure: the client is not read here.
 
 local _, ns = ...
@@ -459,4 +460,62 @@ function View.pickCandles(site, scans)
 		return scans.have > site.have and scans or site
 	end
 	return site or scans
+end
+
+-- Shopping (gold-forever/addon#110) ---------------------------------------------------------------------
+
+-- The Shopping page's left column: the lists the hub's Shopping lists page shows (`shown`, as Lists.lists
+-- gives them: the player's own, then the craft queue's and the active profile's), then the Professions
+-- materials as one entry (`materials`: their count, nil while GoldForever_Professions is not loaded). The
+-- chosen one: the materials when `key` is "materials", else the list at the hub's index (`list`, clamped).
+-- Returns the lines { key, name, n, kind, chosen } and the chosen line.
+function View.shopLists(shown, list, key, materials)
+	local lines = {}
+	for i, l in ipairs(shown or {}) do
+		lines[i] = { key = i, name = l.name, n = #(l.entries or {}), kind = l.queue and "queue" or l.profile and "profile" or "own" }
+	end
+	local count = #lines
+	lines[#lines + 1] = { key = "materials", name = "Professions materials", n = materials, kind = "materials" }
+	local chosen = key == "materials" and lines[#lines] or lines[math.max(1, math.min(list or 1, count))]
+	chosen.chosen = true
+	return lines, chosen
+end
+
+-- What choosing a line sets: a list, the hub's index (Buy and Edit lists open on it) with the materials'
+-- key let go; the materials, their key.
+function View.shopChoose(line)
+	if line.kind == "materials" then
+		return { key = "materials" }
+	end
+	return { list = line.key }
+end
+
+-- A list's rows, in its order: { entry, id, price { kind, value }, limit, upTo, have, short, cheapest, state }.
+-- `look`: have(id), what the character holds; cheapest(id), in the last scan; market(id); limit(entry,
+-- market), the most it pays a unit (Shopping.limit). The state: "done" (held up to How many), "under" (the
+-- cheapest at or under the limit), "over", "unlisted" (not in the scan) or "unpriced" (no limit to judge by).
+function View.shopRows(entries, look)
+	local rows = {}
+	for i, e in ipairs(entries or {}) do
+		local id = e.itemId
+		local m = look.market(id)
+		local limit = look.limit(e, m)
+		local have = look.have(id) or 0
+		local cheapest = look.cheapest(id)
+		local price = e.maxUnit and { kind = "fixed", value = e.maxUnit } or e.pct and { kind = "pct", value = e.pct }
+			or e.lowest and { kind = "lowest", value = e.lowest } or { kind = "market" }
+		local short = e.upTo and math.max(0, e.upTo - have) or nil
+		local state
+		if short == 0 then
+			state = "done"
+		elseif not cheapest then
+			state = "unlisted"
+		elseif not limit then
+			state = "unpriced"
+		else
+			state = cheapest <= limit and "under" or "over"
+		end
+		rows[i] = { entry = e, id = id, price = price, limit = limit, upTo = e.upTo, have = have, short = short, cheapest = cheapest, state = state }
+	end
+	return rows
 end
