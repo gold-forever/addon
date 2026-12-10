@@ -161,10 +161,72 @@ function Kit.cooldownLeft(cooldown)
 	return "|T" .. Theme.icon("timer") .. ":12:12|t " .. Theme.escape(Theme.color.danger) .. ns.Views.duration(cooldown.left) .. "|r"
 end
 
+-- An icon's tooltip beside it (addon#114): its item's, compared with what is worn while shift is held, as the
+-- game's are; else its recipe's spell (an enchant makes no item).
+local function showTip(icon)
+	if not GameTooltip then
+		return
+	end
+	if icon.item then
+		UI.itemTip(icon, icon.item)
+		if IsModifiedClick and IsModifiedClick("COMPAREITEMS") and GameTooltip_ShowCompareItem then
+			GameTooltip_ShowCompareItem(GameTooltip)
+		elseif GameTooltip_HideShoppingTooltips then
+			GameTooltip_HideShoppingTooltips(GameTooltip)
+		end
+		return
+	end
+	GameTooltip:SetOwner(icon, "ANCHOR_RIGHT")
+	if GameTooltip.SetSpellByID then
+		GameTooltip:SetSpellByID(icon.spell)
+	else
+		GameTooltip:SetHyperlink("spell:" .. icon.spell)
+	end
+	GameTooltip:Show()
+end
+
+local function hideTip()
+	if GameTooltip then
+		GameTooltip:Hide()
+	end
+end
+
+-- A shift-click links it in chat, a ctrl-click tries an item on, as the game's own window does; true when taken.
+local function modifiedClick(icon)
+	if icon.item then
+		local link = Client.itemLink(icon.item)
+		return link ~= nil and HandleModifiedItemClick ~= nil and HandleModifiedItemClick(link) == true
+	end
+	if not (IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink) then
+		return false
+	end
+	local link = Client.spellLink(icon.spell)
+	return link ~= nil and ChatEdit_InsertLink(link) == true
+end
+
+-- Shift pressed or let go over an icon: its tooltip again, with or without the comparison. Made with the first icon.
+local watch
+local function watchModifiers()
+	if watch then
+		return
+	end
+	watch = CreateFrame("Frame")
+	watch:RegisterEvent("MODIFIER_STATE_CHANGED")
+	watch:SetScript("OnEvent", function()
+		local owner = GameTooltip and GameTooltip:GetOwner()
+		if owner and owner.kitIcon and owner.item then
+			showTip(owner)
+		end
+	end)
+end
+
 -- An item, recipe or profession icon, `size` pixels inside a 1-pixel rim, its edge trimmed as the game's
--- buttons trim it. icon:SetIcon(texture) shows one; none hides it.
+-- buttons trim it. icon:SetIcon(texture, item, spell) shows one, standing for an item or else a recipe's spell
+-- (showTip, modifiedClick); no texture hides it. A plain click on it is its parent button's.
 function Kit.Icon(parent, size)
+	watchModifiers()
 	local f = CreateFrame("Frame", nil, parent)
+	f.kitIcon = true
 	f:SetSize(size + 2, size + 2)
 	f.rim = UI.solid(f, "BACKGROUND", Theme.color.borderStrong)
 	f.rim:SetAllPoints()
@@ -172,10 +234,27 @@ function Kit.Icon(parent, size)
 	f.art:SetPoint("TOPLEFT", 1, -1)
 	f.art:SetPoint("BOTTOMRIGHT", -1, 1)
 	f.art:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	function f:SetIcon(texture)
+	function f:SetIcon(texture, item, spell)
 		self.art:SetTexture(texture)
 		self:SetShown(texture ~= nil)
+		self.item, self.spell = texture and item or nil, texture and spell or nil
+		self:EnableMouse(self.item ~= nil or self.spell ~= nil)
 	end
+	f:SetScript("OnEnter", showTip)
+	f:SetScript("OnLeave", hideTip)
+	f:SetScript("OnMouseUp", function(self, button)
+		if modifiedClick(self) or not parent.Click then
+			return
+		end
+		parent:Click(button)
+	end)
+	-- An item dropped on it is dropped on its parent (the enchant slot's).
+	f:SetScript("OnReceiveDrag", function()
+		local dropped = parent:GetScript("OnReceiveDrag")
+		if dropped then
+			dropped(parent)
+		end
+	end)
 	return f
 end
 

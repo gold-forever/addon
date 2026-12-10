@@ -98,10 +98,14 @@ local function rightOf(r)
 	return r.profit and Kit.profit(r.profit) or ""
 end
 
+-- The item a recipe makes, nil for one that makes none (an enchant) or one the catalogue lacks.
+local function recipeItem(r)
+	return r.quote and r.quote.recipe.output
+end
+
 -- A recipe's icon: the client's, else that of the item it makes; nil without either.
 local function recipeIcon(r)
-	local output = r.quote and r.quote.recipe.output
-	return r.icon or Client.itemIcon(output)
+	return r.icon or Client.itemIcon(recipeItem(r))
 end
 
 local function listRow(parent, i, onClick)
@@ -265,6 +269,9 @@ local function build()
 		end
 	end, { kind = "ghost", height = 22 })
 	strip.show:SetPoint("RIGHT", strip.add, "LEFT", -6, 0)
+	-- The next step's item (addon#114), its tooltip on hover.
+	strip.icon = Kit.Icon(strip, ICON)
+	strip.icon:SetPoint("LEFT", 6, 0)
 	strip.text = UI.Text(strip, "", { size = "xs" })
 	strip.text:SetPoint("LEFT", 8, 0)
 	strip.text:SetPoint("RIGHT", strip.show, "LEFT", -8, 0)
@@ -444,6 +451,12 @@ local function stepCrafts(line)
 	return line.state == "current" and state.placed.left or line.step[F.crafts]
 end
 
+-- A path step's icon: its recipe's, else its item's; standing for the item, else the recipe (an enchant).
+local function stepIcon(icon, step)
+	local r = find(step[F.recipeId])
+	icon:SetIcon(r and recipeIcon(r) or Client.itemIcon(step[F.itemId]), step[F.itemId] or r and recipeItem(r), step[F.recipeId])
+end
+
 -- A Path tab line: a step (done ones dimmed, the current one gold), a rank to train, or skill without a step.
 local function drawPathLine(row, line)
 	local step, rank, gap = line.step, line.rank, line.gap
@@ -451,7 +464,7 @@ local function drawPathLine(row, line)
 	if step then
 		local r = find(step[F.recipeId])
 		row.recipe, row.step = r, step
-		row.icon:SetIcon(r and recipeIcon(r) or Client.itemIcon(step[F.itemId]))
+		stepIcon(row.icon, step)
 		row.name:SetText(tint(string.format(L["%dx %s"], stepCrafts(line), Kit.stepName(step[F.recipeId], step[F.itemId], state.recipes))))
 		row.right:SetText(tint(range(step[F.from], step[F.to])))
 	elseif rank then
@@ -485,7 +498,7 @@ local function drawList(f)
 			row.name:SetText(Theme.escape(Theme.color.accent) .. header .. "|r")
 			row.right:SetText("")
 		elseif r then
-			row.icon:SetIcon(recipeIcon(r))
+			row.icon:SetIcon(recipeIcon(r), recipeItem(r), r.id)
 			local step = r.id == current and state.placed.step
 			row.name:SetText(Kit.recipeName(r, state.mode) .. View.listCount(View.makeable(r, bagCount)) .. (step and ("  " .. gold(range(step[F.from], step[F.to]))) or ""))
 			row.right:SetText(rightOf(r))
@@ -509,7 +522,7 @@ local function drawReagents(d, q)
 		if line then
 			local bags, bank = Client.held(line.id)
 			local have, enough = View.have(bags, line.needed)
-			row.icon:SetIcon(Client.itemIcon(line.id))
+			row.icon:SetIcon(Client.itemIcon(line.id), line.id)
 			row[1]:SetText(Kit.itemName(line.id))
 			row[2]:SetText(Theme.escape(enough and Theme.color.success or Theme.color.danger) .. have .. "|r")
 			row[3]:SetText(tostring(bags))
@@ -593,7 +606,7 @@ end
 local function drawDetail(f, prof, route)
 	local d = f.detail
 	local r = state.chosen and find(state.chosen)
-	d.icon:SetIcon(r and recipeIcon(r))
+	d.icon:SetIcon(r and recipeIcon(r), r and recipeItem(r), r and r.id)
 	if not r then
 		d.name:SetText(Kit.faint(L["Choose a recipe."]))
 		d.chips:SetText("")
@@ -707,6 +720,12 @@ local function drawStrip(f, prof)
 	f.note:SetText("")
 	f.strip.text:SetText(stripText(prof))
 	local step = state.placed and state.placed.step
+	if step then
+		stepIcon(f.strip.icon, step)
+	else
+		f.strip.icon:SetIcon(nil)
+	end
+	f.strip.text:SetPoint("LEFT", f.strip.icon:IsShown() and (ICON + 14) or 8, 0)
 	f.strip.show:SetShown(step ~= nil)
 	f.strip.add:SetShown(step ~= nil)
 	f.strip.path:SetShown(state.route ~= nil)
@@ -904,7 +923,7 @@ local function craft(n)
 		return
 	end
 	if Client.craft(r.id, n, EnchantSlot.target()) then
-		state.batch = { recipe = r.id, name = r.name, icon = recipeIcon(r), total = n, done = 0 }
+		state.batch = { recipe = r.id, name = r.name, icon = recipeIcon(r), item = recipeItem(r), total = n, done = 0 }
 		state.ended = nil
 		redraw()
 	end
@@ -916,12 +935,12 @@ local function shownBatch()
 	if b and not (c and c.spell ~= b.recipe) then
 		return b
 	end
-	return c and { recipe = c.spell, name = c.name, icon = c.icon, total = 1, done = 0 }
+	return c and { recipe = c.spell, name = c.name, icon = c.icon, item = c.item, total = 1, done = 0 }
 end
 
 -- A batch done or stopped: its bar as it was then, for a moment (LINGER), before it hides.
 local function endBatch(batch)
-	state.ended = { name = batch.name, icon = batch.icon, hideAt = GetTime() + LINGER,
+	state.ended = { recipe = batch.recipe, name = batch.name, icon = batch.icon, item = batch.item, hideAt = GetTime() + LINGER,
 		model = View.batchBar(batch, state.cast, GetTime() * 1000) }
 	state.batch = nil
 end
@@ -974,7 +993,7 @@ local function drawCast()
 	cast.name:SetText(b.name or "")
 	cast.count:SetText(string.format(L["%d / %d crafted"], model.done, model.total))
 	cast.clock:SetText(View.clock(model.left))
-	cast.icon:SetIcon(b.icon)
+	cast.icon:SetIcon(b.icon, b.item, b.recipe)
 end
 
 -- A cast of the batch's recipe: one more crafted; the batch ends with its last, or when a cast stops. The
@@ -1001,7 +1020,7 @@ local function casting(spell)
 	if not (c.tradeSkill or r) then
 		return
 	end
-	state.cast = { spell = spell, name = r and r.name or c.name, icon = r and recipeIcon(r), start = c.start, finish = c.finish }
+	state.cast = { spell = spell, name = r and r.name or c.name, icon = r and recipeIcon(r), item = r and recipeItem(r), start = c.start, finish = c.finish }
 	if state.batch and state.batch.recipe == spell then
 		state.batch.each = c.finish - c.start
 	end

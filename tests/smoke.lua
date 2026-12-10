@@ -1836,6 +1836,9 @@ do
     C_Item.GetItemIconByID = function() return 132889 end
     PW.redraw()
     assert(d.reagents[1].icon:IsShown() and d.icon:IsShown(), "the reagent's icon and the craft's from the client")
+    -- Each stands for its item, for its tooltip (addon#114): Linen, and Bolt of Linen made by recipe 2963.
+    assert(d.reagents[1].icon.item == 2589 and d.reagents[1].icon:IsMouseEnabled(), "the reagent's icon: Linen's tooltip")
+    assert(d.icon.item == 2996 and d.icon.spell == 2963, "the craft's icon: Bolt of Linen's tooltip: " .. tostring(d.icon.item))
     C_Item.GetItemIconByID = nil
     PW.redraw()
     -- Create all (addon#107): the client gives no count, the bags' 5 Linen make 2 of 2 a craft.
@@ -2162,21 +2165,21 @@ do
       assert(heights[PW.frame()] < 616, "the window as tall as its page, not the profession's: " .. tostring(heights[PW.frame()]))
       local corner = anchor(PW.frame(), "TOPLEFT")
       assert(corner and corner[2] == UIParent and corner[3] == "BOTTOMLEFT", "its top left kept where it was, for the tabs over it")
-      -- This character's cooldown opens its recipe; only real ones are listed (Brown Linen Vest has none on Forever).
+      -- This character's cooldown opens its recipe; only real ones are listed (Brown Linen Vest has none on Forever),
+      -- and only of recipes it knows (addon#114: Transmute: Arcanite, never learned, is left out).
       local kept = me.cooldowns
-      me.cooldowns = { [18560] = ns.now() + 3600 }
+      me.cooldowns = { [18560] = ns.now() + 3600, [17187] = ns.now() + 7200 }
+      me.prof.smoke = { recipes = "18560,2385" }
       if FLAVOUR ~= "retail" then
         me.cooldowns[2385] = ns.now() - 5 -- an older addon's record from a craft's global cooldown
       end
       PW.redraw()
       local first, second = O.cooldownRow(1), O.cooldownRow(2)
       assert(first:IsShown() and first.recipe == 18560, "Mooncloth's cooldown row")
-      if FLAVOUR ~= "retail" then
-        assert(not (second and second:IsShown()), "Brown Linen Vest is no cooldown")
-      end
+      assert(not (second and second:IsShown()), "Brown Linen Vest is no cooldown, the unlearned transmute not listed")
       first:GetScript("OnClick")(first)
       assert(recipe == 18560, "a click opens its recipe: " .. tostring(recipe))
-      me.cooldowns = kept
+      me.cooldowns, me.prof.smoke = kept, nil
       C_TradeSkillUI.OpenTradeSkill, C_TradeSkillUI.OpenRecipe = nil, nil
       PW.redraw()
     end

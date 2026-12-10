@@ -118,6 +118,19 @@ function Client.spellName(id)
 	return type(name) == "string" and name ~= "" and name or nil
 end
 
+-- An item's chat link, nil until the client has loaded the item.
+function Client.itemLink(id)
+	local info = C_Item and C_Item.GetItemInfo or GetItemInfo
+	local link = info and select(2, info(id))
+	return type(link) == "string" and link or nil
+end
+
+-- A spell's chat link (a recipe's), nil where the client gives none.
+function Client.spellLink(id)
+	local link = C_Spell and C_Spell.GetSpellLink and C_Spell.GetSpellLink(id) or GetSpellLink and GetSpellLink(id)
+	return type(link) == "string" and link or nil
+end
+
 -- A map's name as the client gives it (a trainer's place), nil where it gives none.
 function Client.mapName(id)
 	local info = id and type(C_Map) == "table" and type(C_Map.GetMapInfo) == "function" and C_Map.GetMapInfo(id)

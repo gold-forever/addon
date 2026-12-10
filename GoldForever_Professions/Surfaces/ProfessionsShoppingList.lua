@@ -104,9 +104,9 @@ local function craftName(recipe)
 	return Client.spellName(recipe) or Client.recipeName(recipe) or string.format(L["recipe %d"], recipe)
 end
 
-local function craftIcon(recipe)
+local function craftItem(recipe)
 	local r = ns.catalogueRecipe(recipe)
-	return r and Client.itemIcon(r.output)
+	return r and r.output
 end
 
 local function drawCrafts(f, list)
@@ -114,7 +114,8 @@ local function drawCrafts(f, list)
 		local x = list[i]
 		line.recipe = x and x.recipe
 		line.name:SetText(x and craftName(x.recipe) or (i == 1 and Kit.faint(L["Nothing yet: add a recipe from the profession window."]) or ""))
-		line.icon:SetIcon(x and craftIcon(x.recipe) or nil)
+		local item = x and craftItem(x.recipe)
+		line.icon:SetIcon(Client.itemIcon(item), item, x and x.recipe)
 		line.amount:SetShown(x ~= nil)
 		line.remove:SetShown(x ~= nil)
 		if x then
@@ -130,7 +131,7 @@ local function drawMaterials(f, m)
 		local x = i <= shown and m.lines[i]
 		if x then
 			local held = x.held > 0 and Kit.faint(string.format(L[" (%d held)"], x.held)) or ""
-			row.icon:SetIcon(Client.itemIcon(x.id))
+			row.icon:SetIcon(Client.itemIcon(x.id), x.id)
 			row.name:SetText(string.format("%dx %s", x.need, Kit.itemName(x.id)) .. held)
 			if x.toBuy == 0 then
 				row.cost:SetText(Theme.escape(Theme.color.success) .. L["held"] .. "|r")

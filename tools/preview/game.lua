@@ -295,6 +295,64 @@ C_Item = {
 GetItemInfo = C_Item.GetItemInfo
 GetItemCount = function(id, withBank) return count(id, withBank) end
 GetItemIcon = C_Item.GetItemIconByID
+
+-- The game's tooltip, drawn (addon#114): a dark box whose bottom left is at its owner's top right (ANCHOR_RIGHT),
+-- an item's name in its quality's colour over its item level, or a spell's name. Comparisons are not drawn.
+do
+	local QUALITY = { [0] = { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 }, { 0.64, 0.21, 0.93 }, { 1, 0.5, 0 } }
+	local LINE = 18
+	local tip, rows = GameTooltip, {}
+	tip:SetFrameStrata("TOOLTIP")
+	local face = tip:CreateTexture(nil, "BACKGROUND")
+	face:SetAllPoints()
+	face:SetColorTexture(0.03, 0.03, 0.08, 0.94)
+	tip.n = 0
+	function tip:SetOwner(owner)
+		for _, fs in ipairs(rows) do
+			fs:Hide()
+		end
+		self.n, self.owner = 0, owner
+		self:ClearAllPoints()
+		self:SetPoint("BOTTOMLEFT", owner, "TOPRIGHT")
+	end
+	function tip:GetOwner()
+		return self.owner
+	end
+	function tip:AddLine(text, r, g, b)
+		self.n = self.n + 1
+		local fs = rows[self.n]
+		if not fs then
+			fs = self:CreateFontString(nil, "ARTWORK", self.n == 1 and "GameTooltipHeaderText" or "GameTooltipText")
+			fs:SetPoint("TOPLEFT", 10, -10 - (self.n - 1) * LINE)
+			rows[self.n] = fs
+		end
+		fs:SetText(text)
+		fs:SetTextColor(r or 1, g or 0.82, b or 0)
+		fs:Show()
+	end
+	function tip:SetItemByID(id)
+		local name, _, quality, level = C_Item.GetItemInfo(id)
+		local c = QUALITY[quality or 1] or QUALITY[1]
+		self:AddLine(name or ("item:" .. id), c[1], c[2], c[3])
+		self:AddLine("Item Level " .. (level or 1))
+	end
+	function tip:SetSpellByID(id)
+		self:AddLine(C_Spell.GetSpellName(id) or ("spell:" .. id), 1, 1, 1)
+	end
+	local show, hide = tip.Show, tip.Hide
+	function tip:Show()
+		local width = 0
+		for i = 1, self.n do
+			width = math.max(width, rows[i]:GetStringWidth())
+		end
+		self:SetSize(width + 20, self.n * LINE + 16)
+		show(self)
+	end
+	function tip:Hide()
+		self.owner = nil
+		hide(self)
+	end
+end
 function GetContainerNumSlots() return 0 end
 C_Container = { GetContainerNumSlots = function() return 0 end, GetContainerNumFreeSlots = function() return 0, 0 end,
 	GetContainerItemInfo = function() return nil end, GetContainerItemID = function() return nil end }

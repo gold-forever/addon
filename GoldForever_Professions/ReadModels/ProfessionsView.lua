@@ -421,9 +421,21 @@ function View.hasCooldown(data, recipe)
 	return index[recipe] ~= false
 end
 
+-- The recipes a character knows, as a set: each skill line's comma list in the save (Professions.lua).
+local function knownRecipes(c)
+	local known = {}
+	for _, p in pairs(c.prof or {}) do
+		for id in string.gmatch(p.recipes or "", "%d+") do
+			known[tonumber(id)] = true
+		end
+	end
+	return known
+end
+
 -- The cooldowns of `me`'s account on its realm: { character, recipe, readyAt, ready, left }, ready first,
--- then soonest. characters: the save's, each with its cooldowns (recipe ID -> ready-at); data: the catalogue,
--- whose recipes without a cooldown are left out (View.hasCooldown).
+-- then soonest. characters: the save's, each with its cooldowns (recipe ID -> ready-at) and its known recipes;
+-- data: the catalogue, whose recipes without a cooldown are left out (View.hasCooldown). Only recipes the
+-- character knows (addon#114): the client gives an unlearned transmute the shared cooldown of a learned one.
 function View.cooldowns(characters, me, now, data)
 	local out = {}
 	if not me then
@@ -431,8 +443,9 @@ function View.cooldowns(characters, me, now, data)
 	end
 	for _, c in pairs(characters) do
 		if c.realm == me.realm and c.region == me.region then
+			local known = knownRecipes(c)
 			for recipe, readyAt in pairs(c.cooldowns or {}) do
-				if View.hasCooldown(data, recipe) then
+				if known[recipe] and View.hasCooldown(data, recipe) then
 					out[#out + 1] = { character = c.name or "?", recipe = recipe, readyAt = readyAt, ready = readyAt <= now,
 						left = math.max(0, readyAt - now) }
 				end

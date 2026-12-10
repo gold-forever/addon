@@ -341,13 +341,16 @@ eq(PV.cooldown(nil, NOW - 1, NOW).ready, true, "no client call, the recorded tim
 
 -- Across this account's characters on this realm, soonest first.
 local MOON, TRANS, SALT = 18560, 17187, 19566
-local ann = { name = "Ann", realm = "Firemaw", region = "eu", cooldowns = { [MOON] = NOW + 9 * 3600, [TRANS] = NOW - 10 } }
+-- Each character's known recipes as Professions.lua records them: a comma list a skill line.
+local ann = { name = "Ann", realm = "Firemaw", region = "eu", cooldowns = { [MOON] = NOW + 9 * 3600, [TRANS] = NOW - 10 },
+	prof = { [197] = { recipes = "18560,2385" }, [171] = { recipes = "17187" } } }
 local chars = {
 	a = ann,
-	b = { name = "Bob", realm = "Firemaw", region = "eu", cooldowns = { [SALT] = NOW + 60, [MOON] = NOW - 99999 } },
-	c = { name = "Cid", realm = "Gehennas", region = "eu", cooldowns = { [MOON] = NOW + 30 } },
+	b = { name = "Bob", realm = "Firemaw", region = "eu", cooldowns = { [SALT] = NOW + 60, [MOON] = NOW - 99999 },
+		prof = { [197] = { recipes = "18560" }, [171] = { recipes = "19566" } } },
+	c = { name = "Cid", realm = "Gehennas", region = "eu", cooldowns = { [MOON] = NOW + 30 }, prof = { [197] = { recipes = "18560" } } },
 	d = { name = "Dan", realm = "Firemaw", region = "eu" },
-	e = { name = "Eve", realm = "Firemaw", region = "us", cooldowns = { [MOON] = NOW + 30 } },
+	e = { name = "Eve", realm = "Firemaw", region = "us", cooldowns = { [MOON] = NOW + 30 }, prof = { [197] = { recipes = "18560" } } },
 }
 local rows = PV.cooldowns(chars, ann, NOW)
 local seen = {}
@@ -358,6 +361,21 @@ eq(table.concat(seen, " "), "Ann:17187:ready Bob:18560:ready Bob:19566:60 Ann:18
 	"ready first (by name), then soonest; another realm's or region's character and one without cooldowns left out")
 eq(rows[4].readyAt, NOW + 9 * 3600, "each with its ready-at")
 eq(#PV.cooldowns(chars, nil, NOW), 0, "no character yet: none")
+
+-- Only recipes the character knows (addon#114): a transmute shares its cooldown with the unlearned ones, and the
+-- catalogue says each has one; each character from what it knows.
+local NIGHT = 17559
+local known = { name = "Kim", realm = "Firemaw", region = "eu", cooldowns = { [TRANS] = NOW + 600, [NIGHT] = NOW + 600 },
+	prof = { [171] = { recipes = "17187" } } }
+local other = { name = "Lou", realm = "Firemaw", region = "eu", cooldowns = { [NIGHT] = NOW + 900, [TRANS] = NOW + 900 },
+	prof = { [171] = { recipes = "17559" } } }
+local blank = { name = "Max", realm = "Firemaw", region = "eu", cooldowns = { [TRANS] = NOW + 300 } }
+seen = {}
+for _, x in ipairs(PV.cooldowns({ k = known, l = other, m = blank }, known, NOW)) do
+	seen[#seen + 1] = x.character .. ":" .. x.recipe
+end
+eq(table.concat(seen, " "), "Kim:17187 Lou:17559",
+	"a learned recipe's cooldown shown, an unlearned one's never; another character's from what it knows; none known, none shown")
 
 -- Only real cooldowns (addon#112): a recipe the catalogue knows with no cooldown is none, whatever a save
 -- recorded for it (an older addon took the global cooldown after a craft for one: Brown Linen Vest).

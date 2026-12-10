@@ -44,7 +44,7 @@ automating the game is against Blizzard's terms.
 | `blizzard` | Tailoring opened in ours, then the game's window, ours and the game's again: the game's window (a stand-in) where it was, the button back to ours above it |
 | `cooldownLevel` | Alchemy at 290 in Levelling, Transmute: Elemental Fire 9h 35m from ready and chosen: its row dimmed with the clock, its details in red |
 | `cooldownCraft` | the same at 300 in Crafting |
-| `overviewCooldowns` | `/gf prof` with the account's cooldowns on this realm: one ready, this character's transmute, one in four days; another realm's left out; a row each, the panel as tall as they need |
+| `overviewCooldowns` | `/gf prof` with the account's cooldowns on this realm: one ready, this character's transmute, one in four days; another realm's left out, and a recipe the character never learned (addon#114); a row each, the panel as tall as they need |
 | `cap150` | Alchemy 150 at Expert's cap 150: the bar full, train the next rank |
 | `cap225` | Alchemy 150 with Artisan bought (cap 225): the bar two thirds full |
 | `tabs` | Alchemy at 77 with the column of tabs along the left edge: Overview, Alchemy (shown: full brightness, the accent bar on its right edge), Smelting, Cooking (dimmed) |
@@ -70,6 +70,8 @@ automating the game is against Blizzard's terms.
 | `enchantEmpty` | the same with no chest piece in the bags: the slot empty |
 | `maxIdle` | Enchanting at 300/300: no path strip, so the lists and the detail right under the skill bar, the window shorter (addon#112) |
 | `maxCrafting` | the same crafting 10 Enchant Boots - Stamina, 4 done and the 5th half cast: the batch bar in the skill bar's own row, nothing moved |
+| `tooltipReagent` | Alchemy at 77, Elixir of Minor Fortitude chosen, its first reagent hovered: the game's tooltip (a stand-in: name and item level) beside the icon (addon#114) |
+| `tooltipEnchant` | Enchanting at 225, Enchant Boots - Stamina chosen, its icon hovered: the recipe's spell's tooltip, as an enchant makes no item |
 
 Scenarios are in `scenarios.lua`: each sets the stand-in client (professions, recipes, bags and bank; for the
 auction house, bag slots, live books and the character's auctions) and plays the addon's own way there (a

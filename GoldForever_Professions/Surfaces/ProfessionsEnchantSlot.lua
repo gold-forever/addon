@@ -129,7 +129,7 @@ function Slot.draw(f, r, reagents)
 	f.pick:SetOptions(options, state.target and state.target.key)
 	local shown = state.target or state.suggested
 	f.shows = state.target and "target" or state.suggested and "suggested" or nil
-	f.icon:SetIcon(shown and shown.icon)
+	f.icon:SetIcon(shown and shown.icon, shown and shown.id)
 	f.icon:SetAlpha(state.target and 1 or SUGGESTED)
 	if state.target then
 		f.pick.text:SetText(label(state.target))

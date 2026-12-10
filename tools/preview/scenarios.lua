@@ -287,7 +287,7 @@ S.cooldownLevel = { title = "Alchemy at 290, a transmute on cooldown, Levelling"
 S.cooldownCraft = { title = "Alchemy at 300, a transmute on cooldown, Crafting", play = cooldown(300, "craft") }
 
 -- /gf prof with the account's cooldowns on this realm: this character's transmute, and two others' (one
--- ready, one in four days); a character on another realm left out.
+-- ready, one in four days); a character on another realm left out, and a recipe none of them knows (addon#114).
 S.overviewCooldowns = {
 	title = "Professions overview with the account's cooldowns",
 	play = function(G, ns)
@@ -303,9 +303,14 @@ S.overviewCooldowns = {
 		local me, now = ns.me(), GetServerTime()
 		G.spells[18560], G.spells[19566] = "Mooncloth", "Salt Shaker"
 		local chars = ns.db().characters
-		chars["Player-1-b"] = { ref = 90, name = "Moonweaver", realm = me.realm, region = me.region, cooldowns = { [18560] = now - 600 } }
-		chars["Player-1-c"] = { ref = 91, name = "Saltbeard", realm = me.realm, region = me.region, cooldowns = { [19566] = now + 4 * 86400 - 3600 } }
-		chars["Player-2-d"] = { ref = 92, name = "Elsewhere", realm = "Another", region = me.region, cooldowns = { [18560] = now + 60 } }
+		chars["Player-1-b"] = { ref = 90, name = "Moonweaver", realm = me.realm, region = me.region, cooldowns = { [18560] = now - 600 },
+			prof = { [197] = { recipes = "18560" } } }
+		chars["Player-1-c"] = { ref = 91, name = "Saltbeard", realm = me.realm, region = me.region, cooldowns = { [19566] = now + 4 * 86400 - 3600 },
+			prof = { [202] = { recipes = "19566" } } }
+		chars["Player-2-d"] = { ref = 92, name = "Elsewhere", realm = "Another", region = me.region, cooldowns = { [18560] = now + 60 },
+			prof = { [197] = { recipes = "18560" } } }
+		chars["Player-1-e"] = { ref = 93, name = "Unlearned", realm = me.realm, region = me.region, cooldowns = { [17187] = now + 60 },
+			prof = { [171] = { recipes = "2330" } } }
 		G.slash("/gf prof")
 	end,
 }
@@ -654,7 +659,30 @@ end
 S.maxIdle = { title = "Enchanting at 300/300: no strip, the lists under the skill bar", play = enchantMax(false) }
 S.maxCrafting = { title = "Enchanting at 300/300 crafting: the batch bar in the skill bar's row, 4 of 10", play = enchantMax(true) }
 
-S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "batchBar", "batchOne", "batchForty", "enchant", "enchantSuggested", "enchantTarget", "enchantEmpty", "maxIdle", "maxCrafting",
+-- Hovering an icon (gold-forever/addon#114): the game's tooltip beside it.
+local function hover(icon)
+	icon:GetScript("OnEnter")(icon)
+end
+
+-- A reagent's: Alchemy at 77, Elixir of Minor Fortitude chosen, its first reagent hovered.
+S.tooltipReagent = {
+	title = "A reagent hovered: its item's tooltip beside the icon",
+	play = function(G, ns)
+		S.levelling.play(G, ns)
+		hover(ns.ProfessionWindow.frame().detail.reagents[1].icon)
+	end,
+}
+
+-- An enchant's, which makes no item: its recipe's spell.
+S.tooltipEnchant = {
+	title = "An enchant's icon hovered: its spell's tooltip",
+	play = function(G, ns)
+		S.enchant.play(G, ns)
+		hover(ns.ProfessionWindow.frame().detail.icon)
+	end,
+}
+
+S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "batchBar", "batchOne", "batchForty", "enchant", "enchantSuggested", "enchantTarget", "enchantEmpty", "maxIdle", "maxCrafting", "tooltipReagent", "tooltipEnchant",
 	"ahBrowse", "ahCategories", "ahFiltered", "ahCandlesSite", "ahCandlesScans", "ahSell", "ahAuctions", "ahShopping", "ahShoppingLists", "ahDeals", "ahScanning" }
 
 return S
