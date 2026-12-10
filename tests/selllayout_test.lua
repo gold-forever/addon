@@ -120,8 +120,8 @@ eq(Wide.why({ suggestion = { reason = "undercut", unit = 600 }, cheapest = 699 }
 eq(Wide.why({ suggestion = { reason = "alone" } }), "No one else lists it: your normal price.", "alone")
 eq(Wide.why({ suggestion = { reason = "hold" }, anyway = 38999 }), "The cheapest other is under your floor: held. Anyway: 38999c.", "held, with Post anyway's price")
 eq(Wide.why({}), "No price yet: scan first.", "no price")
--- gf#368: the maximum, the vendor floor, today's price, the post size.
-eq(Wide.why({ suggestion = { reason = "maximum", times = 3 } }), "The others ask more than 3x the market: posted at the maximum.", "at the maximum")
+-- addon#113: matched; gf#368: the vendor floor, today's price, the post size.
+eq(Wide.why({ suggestion = { reason = "match", unit = 699 }, cheapest = 699 }), "At the cheapest other listing, above your floor.", "matched")
 eq(Wide.why({ suggestion = { reason = "hold", floorBy = "vendor" } }), "The cheapest other is under the vendor price after the cut: held.", "held by the vendor price")
 eq(Wide.why({ suggestion = { reason = "alone", day = true } }), "No one else lists it: today's price.", "alone at today's price")
 eq(Wide.why({ suggestion = { reason = "undercut", unit = 600 }, cheapest = 699, sizeReason = "2 days of supply" }), "99c under the cheapest other listing, above your floor. Posting 2 days of supply.", "the post size's reason")
@@ -134,8 +134,8 @@ b = Wide.badge({ reason = "undercut" })
 eq(b.label .. " " .. b.tone, "Undercut accent", "undercut")
 eq(Wide.badge({ reason = "plan", label = "Fixed price (plan)", unit = 5 }).label, "Fixed price (plan)", "a plan's step by its label")
 eq(Wide.badge(nil), nil, "no price: no badge")
-b = Wide.badge({ reason = "maximum" })
-eq(b.label .. " " .. b.tone, "At the maximum info", "the maximum")
+b = Wide.badge({ reason = "match" })
+eq(b.label .. " " .. b.tone, "At the lowest accent", "matched")
 
 -- Post, and Post anyway under the floor: the plain button, a second press, its own words.
 local post = Wide.button({ suggestion = { reason = "undercut", unit = 600 } }, 15, false)

@@ -85,9 +85,9 @@ end
 -- What one sell rule does now: { action = "post"|"ask"|"hold"|"skip", reason, quantity, unitPrice,
 -- choices = { plan, undercut } for "ask", ignored (units left out as outliers), floor }. `round` (the
 -- auction house's step, Post.silver in game) is applied before the floor is checked, so a price rounded
--- down never posts under the floor. `limits` (Post.limits, gf#368): { vendor, maximum }, the vendor price
--- after the cut as a floor too ("under-vendor") and the maximum against outliers ("maximum"); a fixed
--- price is the player's own and keeps neither.
+-- down never posts under the floor. `limits` (Post.limits, gf#368): { vendor }, the vendor price after
+-- the cut as a floor too ("under-vendor"); a fixed price is the player's own and keeps none. No maximum,
+-- as Sell (addon#113).
 function SalePlan.sell(rule, held, levels, market, guard, round, limits)
 	limits = limits or {}
 	local quantity = math.max(0, held - rule.keep)
@@ -113,9 +113,6 @@ function SalePlan.sell(rule, held, levels, market, guard, round, limits)
 	end
 	local cheapest = kept[1] and kept[1].unitPrice or nil
 	local function guarded(price, reason)
-		if limits.maximum and price > limits.maximum then
-			price, reason = limits.maximum, "maximum"
-		end
 		price = round and round(price) or price
 		if floor and price < floor then
 			return step("hold", byVendor and "under-vendor" or "under-floor", nil)

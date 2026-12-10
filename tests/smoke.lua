@@ -2390,7 +2390,7 @@ do
   assert(chosen.cheapest == 4250 and chosen.cheapestFrom == "live", "own listings left out of the cheapest")
   -- gf#375: commodity results name no sellers, so the Sell tab says the alts' listings are counted.
   assert(AP.panel().post.facts.text:find(T("Commodity results name no sellers: your alts' listings count as others'."), 1, true), "the alts' note: " .. tostring(AP.panel().post.facts.text))
-  seen("AH POST ", tostring(chosen.suggestion and chosen.suggestion.reason) .. " " .. tostring(chosen.suggestion and chosen.suggestion.unit), "maximum 100", "maximum 300")
+  seen("AH POST ", tostring(chosen.suggestion and chosen.suggestion.reason) .. " " .. tostring(chosen.suggestion and chosen.suggestion.unit), "match 4200", "match 4200") -- addon#113: the lowest, never capped at a maximum
   -- The Sell list's price column is the typical price, and named so: the tooltip's "Market" is another
   -- number (addon#21). Without a typical price in the pool, nothing in it.
   do
@@ -2517,17 +2517,16 @@ do
       AP.tab("post")
       assert(box.supply.text == "about 2 sell a day · 20 listed: about 10 days of supply · post up to 4", "the supply line in the wide box: " .. tostring(box.supply.text))
       assert(drawnQuantity(box.quantity, pg) == 4, "wide: Post's default is the suggested size: " .. tostring(drawnQuantity(box.quantity, pg)))
-      -- gf#374: without the tags, 3x the market and today's price unused; volatile, 5x, and alone at today's
-      -- 90s up to that maximum. The market is the pool's 50s on 120105, the newer own scan's on 16001.
+      -- gf#374: without the tags, today's price unused; with today's price, alone at today's 90s, never capped
+      -- (addon#113). The market is the pool's 50s on 120105, the newer own scan's on 16001.
       local plain = select(2, AP.state()).suggestion -- the row is priced again in place
-      assert(plain.times == 3 and plain.normal < 9000, "untagged: 3x, no day price: " .. tostring(plain.times) .. " " .. tostring(plain.normal))
+      assert(plain.maximum == nil and plain.normal < 9000, "untagged: no maximum, no day price: " .. tostring(plain.maximum) .. " " .. tostring(plain.normal))
       GoldForever_Prices = { v = 1, at = now, markets = { [ns.Prices.mine()[1]] = { [2589] = { 9000, 8000, 3, now, 5000, volatile = true, dayPrice = 9000 } } } }
       AP.tab("scan")
       AP.tab("post")
       local _, tagged = AP.state()
       local t = tagged.suggestion
-      assert(t.times == 5 and t.normal == math.min(t.maximum, 9000) and t.normal > plain.normal,
-        "volatile, today at 90s: 5x, alone at 90s up to the maximum: " .. tostring(t.times) .. " " .. tostring(t.normal) .. " " .. tostring(t.maximum))
+      assert(t.normal == 9000 and t.normal > plain.normal, "today at 90s: alone at 90s: " .. tostring(t.normal))
       GoldForever_Prices = supplyFile
       AP.tab("scan")
       AP.tab("post")
@@ -3198,10 +3197,10 @@ do
     local found = Sell.review()
     assert(#found.undercut == 1 and found.undercut[1].auctionID == 901 and found.undercut[1].ahead == 10,
       "Linen undercut by 10: " .. #found.undercut .. " " .. tostring(found.undercut[1] and found.undercut[1].ahead))
-    assert(#found.higher == 1 and found.higher[1].auctionID == 902 and found.higher[1].repost == 5900,
-      "Wool would post at 59s now: " .. #found.higher .. " " .. tostring(found.higher[1] and found.higher[1].repost))
+    assert(#found.higher == 1 and found.higher[1].auctionID == 902 and found.higher[1].repost == 6000,
+      "Wool would post at 60s now, the lowest: " .. #found.higher .. " " .. tostring(found.higher[1] and found.higher[1].repost))
     local reasons = { view.under.columns[3].text(found.undercut[1]), view.higher.columns[3].text(found.higher[1]) }
-    assert(reasons[1]:find("10", 1, true) and reasons[2]:find("96.7", 1, true), "each with its reason: " .. table.concat(reasons, " / "))
+    assert(reasons[1]:find("10", 1, true) and reasons[2]:find("100", 1, true), "each with its reason: " .. table.concat(reasons, " / "))
     -- The tolerance: 10 ahead is not past 10.
     GoldForeverDB.settings.auction.ahead = 10
     assert(#Sell.review().undercut == 0, "not past a tolerance of 10")

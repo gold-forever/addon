@@ -64,7 +64,7 @@ end
 local PLAN_REASONS = {
 	undercut = L["Undercut (plan)"], fixed = L["Fixed price (plan)"], percentile = L["Percentile (plan)"], ["no-competition"] = L["No one else (plan)"],
 	["market-moved"] = L["The market moved (plan)"], ["under-floor"] = L["Hold: under the plan's floor"], keeping = L["Keeping"], ["no-price"] = L["No price yet"],
-	maximum = L["At the maximum (plan)"], ["under-vendor"] = L["Held: under the vendor price"],
+	["under-vendor"] = L["Held: under the vendor price"],
 }
 
 -- Gear listed by the account's other characters counts as own too (gf#375): an item book's levels
@@ -104,7 +104,7 @@ local function planned(r, rule, market, limits)
 	-- Gear's book is known once the row was searched, at its own item level.
 	local book = sellBook(r.id, r.commodity, r.itemKey)
 	local step = ns.SalePlan.sell(rule, heldHere(r.id, r.count), book and book.levels or {}, market, nil, Post.silver,
-		limits and { vendor = limits.vendor, maximum = limits.maximum })
+		limits and { vendor = limits.vendor })
 	local unit = step.unitPrice or (step.choices and step.choices.plan)
 	local label = PLAN_REASONS[step.reason] or step.reason
 	if step.reason == "keeping" then
@@ -141,8 +141,8 @@ local function price(r, s)
 	-- The rule: an override for the item, or its category, over the default.
 	local _, _, class = ns.price.itemInfo(r.id)
 	local postRule, ruleFrom = Post.resolve(s.rule, s.overrides, r.id, class)
-	local volatile, day = ns.price.today(r.id)
-	local item = { vendor = r.vendor, cut = ns.price.cut, volatile = volatile, day = day }
+	local _, day = ns.price.today(r.id)
+	local item = { vendor = r.vendor, cut = ns.price.cut, day = day }
 	local days = postRule.supplyDays or Post.DEFAULT.supplyDays
 	local sold, listed = ns.Prices.supply(r.id)
 	r.postSize, r.supplyLine = ns.Prices.postSize(sold, r.count, days), ns.Prices.supplyLine(sold, listed, r.count, days)
@@ -881,8 +881,7 @@ local function buildPost(page)
 		-- The price Sell measures against, named for what it is: the typical price, or the market value and its source.
 		local base = r.typical and string.format(L["typical %s"], money(r.typical))
 			or (string.format(L["market %s"], r.market and money(r.market) or "-") .. (r.marketFrom and (faint .. " (" .. r.marketFrom .. ")|r") or ""))
-		facts:SetText(string.format(L["Cheapest other %s · %s%s · floor %s · maximum %s"], cheapest, base, trend,
-			sug and money(sug.floor) or "-", sug and sug.maximum and money(sug.maximum) or "-") .. (r.supplyLine and ("\n" .. r.supplyLine) or "")
+		facts:SetText(string.format(L["Cheapest other %s · %s%s · floor %s"], cheapest, base, trend, sug and money(sug.floor) or "-") .. (r.supplyLine and ("\n" .. r.supplyLine) or "")
 			.. (Wide.altsNote(r) and ("\n" .. Wide.altsNote(r)) or ""))
 		local l = ah.live[r.key]
 		local alts = not r.commodity and l and (sellBook(r.id, false, r.itemKey) or {}).alts or {}

@@ -1,8 +1,7 @@
--- Gold Forever: the price to post at (design 009, Auction house module; gf#368): undercut the cheapest
--- listing by someone else, from a live search; never over a maximum of 3x the market value (5x on a highly
--- volatile item), never under a floor of the market value or of the vendor price after the cut; with
--- nobody to undercut, the higher of the normal price and today's. Pure Lua 5.1 with no game API, so it is
--- tested outside the client.
+-- Gold Forever: the price to post at (design 009, Auction house module; gf#368): the cheapest listing by
+-- someone else, from a live search, matched or undercut; never under a floor of the market value or of the
+-- vendor price after the cut, and no maximum (addon#113); with nobody else, the higher of the normal price
+-- and today's. Pure Lua 5.1 with no game API, so it is tested outside the client.
 
 local _, ns = ...
 ns = ns or {}
@@ -11,19 +10,19 @@ local L = ns.L
 local Post = {}
 ns.Post = Post
 
--- The default rule: the auction house's smallest step under the cheapest (1 copper where it takes copper,
--- as Forever's does; 1 silver where it takes only silver), a floor of 80% of the market value, a normal
--- price of 120% when alone, hold when the cheapest is under the floor, a maximum of 3x the market (5x when
--- highly volatile) against outliers, and a post size of 2 days of supply.
-Post.DEFAULT = { undercut = "step", floor = 80, normal = 120, belowFloor = "hold", maximum = 3, volatileMaximum = 5, supplyDays = 2 }
+-- The default rule: the cheapest price by someone else, matched, as the game's own window suggests
+-- (addon#113), a floor of 80% of the market value, a normal price of 120% when alone, hold when the cheapest
+-- is under the floor, and a post size of 2 days of supply.
+Post.DEFAULT = { undercut = "match", floor = 80, normal = 120, belowFloor = "hold", supplyDays = 2 }
 
 -- An amount undercut takes at most this share of the cheapest price: 1 silver off a 1s 50c listing would
 -- post at 50c (owner's screenshot, 2026-11-12); capped, it takes 7c.
 Post.UNDERCUT_MAX_PCT = 5
 
--- The undercuts a player can pick: the auction house's smallest step, an amount in copper, or a share of
--- the cheapest price.
+-- The undercuts a player can pick: none (the cheapest matched), the auction house's smallest step, an
+-- amount in copper, or a share of the cheapest price.
 Post.UNDERCUTS = {
+	{ value = "match", label = L["Match the lowest price"], match = true },
 	{ value = "step", label = L["The smallest step (1 copper, or 1 silver where the auction house takes only silver)"], step = true },
 	{ value = "1c", label = L["1 copper (where the auction house takes copper)"], copper = 1 },
 	{ value = "1s", label = L["1 silver"], copper = 100 },
@@ -53,12 +52,14 @@ local function up(copper)
 end
 
 -- The undercut's size in copper: the step, a share, or an amount at most UNDERCUT_MAX_PCT of the cheapest
--- (at least 1 copper; rounding to whole silver then does the rest). An unknown value is the step.
+-- (at least 1 copper; rounding to whole silver then does the rest); 0 to match. An unknown value is the step.
 local function undercutBy(rule, cheapest)
 	local step = Post.copper and 1 or 100
 	for _, u in ipairs(Post.UNDERCUTS) do
 		if u.value == rule.undercut then
-			if u.pct then
+			if u.match then
+				return 0
+			elseif u.pct then
 				return math.max(1, math.floor(cheapest * u.pct / 100 + 0.5))
 			elseif u.copper then
 				return math.min(u.copper, math.max(1, math.floor(cheapest * Post.UNDERCUT_MAX_PCT / 100)))
@@ -70,8 +71,8 @@ local function undercutBy(rule, cheapest)
 end
 
 -- The bounds of a post for an item worth `market`: { floor, floorBy ("market" or "vendor"), vendor (the
--- vendor price after the cut, up to the auction house's step; nil without one), maximum, times }. item:
--- { vendor, cut, volatile } (each optional). Sell and the sale plans share them.
+-- vendor price after the cut, up to the auction house's step; nil without one) }. item: { vendor, cut }
+-- (each optional). Sell and the sale plans share them.
 function Post.limits(rule, market, item)
 	rule, item = rule or Post.DEFAULT, item or {}
 	local floor, floorBy = Post.silver(math.ceil(market * (rule.floor or 80) / 100)), "market"
@@ -79,38 +80,35 @@ function Post.limits(rule, market, item)
 	if vendor and vendor > floor then
 		floor, floorBy = vendor, "vendor"
 	end
-	local times = item.volatile and (rule.volatileMaximum or Post.DEFAULT.volatileMaximum) or (rule.maximum or Post.DEFAULT.maximum)
-	return { floor = floor, floorBy = floorBy, vendor = vendor, maximum = math.max(floor, Post.silver(market * times)), times = times }
+	return { floor = floor, floorBy = floorBy, vendor = vendor }
 end
 
 -- The price for one unit from the market value and the cheapest buyout by someone else (nil: nobody);
--- item: { vendor, cut, volatile, day (today's price) }. Returns { unit (nil to hold), reason, floor,
--- floorBy, normal (the price alone), maximum, times, day (alone at today's price) }; reason is "undercut",
--- "alone" (nobody else), "maximum" (everyone over the maximum), "floor" (posted at the floor) or "hold".
+-- item: { vendor, cut, day (today's price) }. Returns { unit (nil to hold), reason, floor, floorBy, normal
+-- (the price alone), day (alone at today's price) }; reason is "match" (at the cheapest), "undercut",
+-- "alone" (nobody else), "floor" (posted at the floor) or "hold". A rule's saved maximum is ignored.
 function Post.suggest(rule, market, cheapest, item)
 	rule = rule or Post.DEFAULT
 	local b = Post.limits(rule, market, item)
 	local floor = b.floor
 	local function out(unit, reason, day)
-		return { unit = unit, reason = reason, floor = floor, floorBy = b.floorBy, normal = b.normal, maximum = b.maximum, times = b.times, day = day or false }
+		return { unit = unit, reason = reason, floor = floor, floorBy = b.floorBy, normal = b.normal, day = day or false }
 	end
 	-- To the nearest silver where the auction house takes silver; where it takes copper, to the copper.
 	local normal = Post.silver(market * (rule.normal or 120) / 100 + (Post.copper and 0 or 50))
 	local day = item and item.day and Post.silver(item.day)
 	local atDay = day and day > normal
-	b.normal = math.max(floor, math.min(b.maximum, atDay and day or normal))
+	b.normal = math.max(floor, atDay and day or normal)
 	if not cheapest then
 		return out(b.normal, "alone", atDay)
 	end
-	local under = cheapest - undercutBy(rule, cheapest)
-	if under > b.maximum then
-		return out(b.maximum, "maximum")
-	end
+	local by = undercutBy(rule, cheapest)
+	local under = cheapest - by
 	if under >= floor then
-		-- What the auction house takes (whole silver, or copper), and still under the cheapest one.
+		-- What the auction house takes (whole silver, or copper), and never over the cheapest one.
 		local unit = Post.copper and math.floor(under) or math.floor(under / 100) * 100
 		if unit >= floor then
-			return out(unit, "undercut")
+			return out(unit, by == 0 and "match" or "undercut")
 		end
 	end
 	if rule.belowFloor == "floor" then
@@ -135,7 +133,7 @@ function Post.advise(rule, market, cheapest, item)
 		loose[k] = x
 	end
 	loose.floor = 1
-	return s, Post.suggest(loose, market, cheapest, item and { volatile = item.volatile, day = item.day }).unit
+	return s, Post.suggest(loose, market, cheapest, item and { day = item.day }).unit
 end
 
 -- The undercut a rule names, as Sell says it: an amount (money(copper)), or a share.
@@ -149,17 +147,17 @@ local function undercutText(rule, money)
 	return money(step)
 end
 
--- Why Sell suggests what it does, in a few words (gf#368): "Undercut 1s (live)", "At the maximum, 3x
--- market", "Held: under the vendor price", "Alone: today's price". `live`: the cheapest is from a live
--- search, not the last scan. Nil without a suggestion.
+-- Why Sell suggests what it does, in a few words (gf#368): "At the lowest (live)", "Undercut 1s (live)",
+-- "Held: under the vendor price", "Alone: today's price". `live`: the cheapest is from a live search, not
+-- the last scan. Nil without a suggestion.
 function Post.label(s, rule, money, live)
 	if not s then
 		return nil
 	end
-	if s.reason == "undercut" then
+	if s.reason == "match" then
+		return live and L["At the lowest (live)"] or L["At the lowest (last scan)"]
+	elseif s.reason == "undercut" then
 		return string.format(live and L["Undercut %s (live)"] or L["Undercut %s (last scan)"], undercutText(rule, money))
-	elseif s.reason == "maximum" then
-		return string.format(L["At the maximum, %sx market"], tostring(s.times))
 	elseif s.reason == "hold" then
 		return s.floorBy == "vendor" and L["Held: under the vendor price"] or L["Held: under your floor"]
 	elseif s.reason == "alone" then
@@ -307,7 +305,7 @@ function Post.readOwned(n, info, keyInfo, itemInfo)
 end
 
 -- What a rule does, as four sentences for an item worth `market` (10g unless given): someone a little
--- under the market, no one else, someone far under (past the floor), someone far over. money(copper)
+-- under the market, no one else, someone far under (past the floor), someone far over (never capped). money(copper)
 -- formats an amount.
 function Post.examples(rule, money, market)
 	market = market or 100000
@@ -342,9 +340,9 @@ end
 
 -- What each reason says in the panel.
 Post.REASONS = {
+	match = L["At the lowest"],
 	undercut = L["Undercut"],
 	alone = L["No one else"],
-	maximum = L["At the maximum"],
 	floor = L["At floor"],
 	hold = L["Under your floor"], -- not "Hold", read as "keep this many" (manual test run 001)
 	plan = L["Plan"], -- a sale plan's step; the panel shows the step's own label

@@ -17,6 +17,15 @@ function ns.auctionSettings()
 		end
 		s.undercutStep = true
 	end
+	-- Once (addon#113): "step" was the default written into every saved rule, so it moves to the new one,
+	-- the lowest price matched; a step chosen after this is kept. The maximum is gone, so its values go too.
+	if not s.undercutMatch then
+		if s.rule.undercut == "step" then
+			s.rule.undercut = nil
+		end
+		s.rule.maximum, s.rule.volatileMaximum = nil, nil
+		s.undercutMatch = true
+	end
 	for k, v in pairs(Post.DEFAULT) do
 		if s.rule[k] == nil then
 			s.rule[k] = v

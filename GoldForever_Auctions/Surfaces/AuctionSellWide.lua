@@ -74,8 +74,8 @@ function Wide.heading(prices, units)
 end
 
 local BADGES = {
-	undercut = { label = L["Undercut"], tone = "accent" }, alone = { label = L["No one else"], tone = "success" },
-	maximum = { label = L["At the maximum"], tone = "info" }, floor = { label = L["At floor"], tone = "warning" },
+	match = { label = L["At the lowest"], tone = "accent" }, undercut = { label = L["Undercut"], tone = "accent" },
+	alone = { label = L["No one else"], tone = "success" }, floor = { label = L["At floor"], tone = "warning" },
 	hold = { label = L["Hold"], tone = "danger" },
 }
 
@@ -92,12 +92,12 @@ end
 
 local function because(r, sug)
 	local reason = sug.reason
-	if reason == "undercut" and r.cheapest and sug.unit then
+	if reason == "match" then
+		return L["At the cheapest other listing, above your floor."]
+	elseif reason == "undercut" and r.cheapest and sug.unit then
 		return string.format(L["%s under the cheapest other listing, above your floor."], money(r.cheapest - sug.unit))
 	elseif reason == "alone" then
 		return sug.day and L["No one else lists it: today's price."] or L["No one else lists it: your normal price."]
-	elseif reason == "maximum" then
-		return string.format(L["The others ask more than %sx the market: posted at the maximum."], tostring(sug.times))
 	elseif reason == "floor" then
 		return L["An undercut would go under your floor: posted at the floor."]
 	elseif reason == "hold" then

@@ -6,7 +6,8 @@ assert(load(SOURCES["Post.lua"], "@Post.lua"))("GoldForever", ns)
 assert(load(SOURCES["SalePlan.lua"], "@SalePlan.lua"))("GoldForever", ns)
 local P = ns.Post
 
-local rule = P.DEFAULT
+-- The step undercut, the default before addon#113; most cases below price with it.
+local rule = { undercut = "step", floor = 80, normal = 120, belowFloor = "hold", supplyDays = 2 }
 -- Market value 1g: floor 80s, normal 1g 20s.
 local s = P.suggest(rule, 10000, nil)
 eq(s.reason, "alone", "nobody else")
@@ -134,9 +135,9 @@ P.copper = false
 eq(P.suggest(rule, 10041, nil).unit, 12000, "silver mode: to the nearest silver")
 eq(P.suggest({ undercut = "1c", floor = 80, normal = 120 }, 10000, 9550).unit, 9500, "whole silver otherwise")
 
--- The default undercut is the auction house's smallest step (owner's screenshot, 2026-11-12: Sweet Nectar
+-- The step undercut, the auction house's smallest step (owner's screenshot, 2026-11-12: Sweet Nectar
 -- at 1s 50c, "Post anyway" offered 50c, a whole silver off).
-eq(P.DEFAULT.undercut, "step", "the default undercut is the step")
+eq(P.UNDERCUTS[2].value, "step", "the step is still offered")
 P.copper = true
 local loose = { undercut = "step", floor = 1, normal = 120 }
 eq(P.suggest(loose, 214, 150).unit, 149, "copper auction house: 1 copper under 1s 50c")
@@ -145,6 +146,26 @@ eq(P.suggest({ undercut = "1s", floor = 1, normal = 120 }, 100000, 90000).unit, 
 P.copper = false
 eq(P.suggest(loose, 30000, 25000).unit, 24900, "silver auction house: 1 silver under")
 eq(P.suggest({ undercut = "nonsense", floor = 1, normal = 120 }, 30000, 25000).unit, 24900, "an unknown undercut is the step")
+
+-- addon#113: the default matches the cheapest buyout by someone else exactly, as the game's own window
+-- suggests (owner's Wizard Oil, 2026-12-10: listings from 1g 27s 65c, Sell posted 1g 7s 97c at "the maximum").
+eq(P.DEFAULT.undercut, "match", "the default is the lowest price")
+eq(P.UNDERCUTS[1].value, "match", "listed first among the undercuts")
+P.copper = true
+s = P.suggest(P.DEFAULT, 3599, 12765)
+eq(s.reason .. s.unit, "match12765", "Wizard Oil: market 35s 99c, cheapest 1g 27s 65c: posted at 1g 27s 65c")
+eq(P.suggest({ undercut = "1c", floor = 80, normal = 120 }, 3599, 12765).unit, 12764, "an explicit 1 copper undercut: a copper under")
+s = P.suggest(P.DEFAULT, 10000, 7000)
+eq(s.reason .. ":" .. tostring(s.unit), "hold:nil", "matching a cheapest under the floor: held")
+s = P.suggest({ undercut = "match", floor = 80, normal = 120, belowFloor = "floor" }, 10000, 7000)
+eq(s.reason .. s.unit, "floor8000", "or posted at the floor")
+eq(P.suggest(P.DEFAULT, 10000, 8000).reason, "match", "at the floor exactly: matched")
+s = P.suggest(P.DEFAULT, 10000, nil)
+eq(s.reason .. s.unit, "alone12000", "alone: the normal price")
+local _, anyway = P.advise(P.DEFAULT, 10000, 7000)
+eq(anyway, 7000, "held: Post anyway at the lowest")
+P.copper = false
+eq(P.suggest(P.DEFAULT, 3599, 12765).unit, 12700, "silver auction house: down to the silver, under the cheapest")
 
 -- The trend's advice: rising at 10% over the typical price (the 7-day median), falling at 10% under, else none.
 eq(P.trendHint(12), "rising: maybe wait", "well over the typical price")
@@ -156,26 +177,26 @@ eq(P.trendHint(nil), nil, "no trend known")
 -- What a rule does, in sentences for an item worth 10g (manual test run 001: the rule was hard to read).
 local ex = P.examples(P.DEFAULT, function(c) return c .. "c" end)
 eq(#ex, 4, "four situations")
-eq(ex[1], "Someone lists it at 95000c: you post at 94900c (undercut)", "a little under the market")
+eq(ex[1], "Someone lists it at 95000c: you post at 95000c (at the lowest)", "a little under the market: matched")
 eq(ex[2], "No one else lists it: you post at 120000c (no one else)", "alone")
 eq(ex[3], "The cheapest is 50000c: you hold it, as it is under your floor", "under the floor, held")
-eq(ex[4], "The cheapest is 400000c: you post at 300000c (at the maximum)", "far over: the maximum")
+eq(ex[4], "The cheapest is 400000c: you post at 400000c (at the lowest)", "far over the market: still the lowest, no maximum")
+eq(P.examples(rule, function(c) return c .. "c" end)[1], "Someone lists it at 95000c: you post at 94900c (undercut)", "the step: undercut")
 local atFloor = P.examples({ undercut = "1s", floor = 80, normal = 120, belowFloor = "floor" }, function(c) return c .. "c" end)
 eq(atFloor[3], "The cheapest is 50000c: you post at 80000c (at floor)", "or posted at the floor")
 
--- gf#368: the maximum against outliers, the vendor floor, the day price when alone, the reasons.
+-- addon#113: no maximum (owner, 2026-12-10: post at the lowest on the auction house, as the game's own
+-- window suggests); the vendor floor, the day price when alone, the reasons.
 do
-	-- An outlier over 3x the market: posted at the maximum, never over it.
+	-- Far over the market, volatile or not: undercut, never capped.
 	local o = P.suggest(rule, 10000, 40000)
-	eq(o.reason .. o.unit .. ":" .. o.times, "maximum30000:3", "an outlier over 3x: at the maximum, 3x")
-	-- Highly volatile: 5x.
-	o = P.suggest(rule, 10000, 40000, { volatile = true })
-	eq(o.reason .. o.unit, "undercut39900", "volatile: 4x is under its 5x maximum, undercut")
+	eq(o.reason .. o.unit .. ":" .. tostring(o.maximum), "undercut39900:nil", "4x the market: undercut, no maximum")
 	o = P.suggest(rule, 10000, 60000, { volatile = true })
-	eq(o.reason .. o.unit .. ":" .. o.times, "maximum50000:5", "volatile: at the maximum, 5x")
-	-- The maximums are the rule's, changeable.
+	eq(o.reason .. o.unit, "undercut59900", "volatile, 6x: undercut")
+	-- An old saved rule with maximums: they are ignored.
 	o = P.suggest({ undercut = "1s", floor = 80, normal = 120, maximum = 2, volatileMaximum = 4 }, 10000, 40000)
-	eq(o.reason .. o.unit, "maximum20000", "a maximum of 2x")
+	eq(o.reason .. o.unit, "undercut39900", "an old rule's maximum of 2x is ignored")
+	eq(P.limits({ maximum = 2 }, 10000).maximum, nil, "the limits carry no maximum")
 	-- The floor: the higher of 80% of the market and the vendor price after the cut (9000 / 0.95, up to the silver).
 	o = P.suggest(rule, 10000, 9550, { vendor = 9000, cut = 0.05 })
 	eq(o.reason .. ":" .. o.floor .. ":" .. o.floorBy, "hold:9500:vendor", "under the vendor price after the cut: held")
@@ -186,13 +207,13 @@ do
 	-- Post anyway under the vendor floor: what undercutting would ask.
 	local held, anyway = P.advise(rule, 10000, 9550, { vendor = 9000, cut = 0.05 })
 	eq(held.reason .. ":" .. tostring(anyway), "hold:9400", "held under the vendor price, Post anyway at the undercut")
-	-- Alone: the higher of 120% and today's price, at most the maximum.
+	-- Alone: the higher of 120% and today's price.
 	o = P.suggest(rule, 10000, nil, { day = 15000 })
 	eq(o.reason .. o.unit .. ":" .. tostring(o.day), "alone15000:true", "alone with a day price over 120%: today's price")
 	o = P.suggest(rule, 10000, nil, { day = 11000 })
 	eq(o.reason .. o.unit .. ":" .. tostring(o.day), "alone12000:false", "a day price under 120%: 120%")
 	o = P.suggest(rule, 10000, nil, { day = 90000 })
-	eq(o.reason .. o.unit, "alone30000", "a day price over the maximum: the maximum")
+	eq(o.reason .. o.unit, "alone90000", "a day price far over the market: today's price, no maximum")
 	o = P.suggest(rule, 10000, nil, { vendor = 20000, cut = 0.05 })
 	eq(o.unit, 21100, "alone, the vendor floor over 120%: the floor")
 
@@ -201,14 +222,14 @@ do
 	eq(P.label(P.suggest(rule, 10000, 9550), rule, m, true), "Undercut 100c (live)", "undercut, live")
 	eq(P.label(P.suggest(rule, 10000, 9550), rule, m, false), "Undercut 100c (last scan)", "undercut, from the scan for the list")
 	eq(P.label(P.suggest({ undercut = "5%" }, 10000, 9550), { undercut = "5%" }, m, true), "Undercut 5% (live)", "a share")
-	eq(P.label(P.suggest(rule, 10000, 40000), rule, m, true), "At the maximum, 3x market", "the maximum")
-	eq(P.label(P.suggest(rule, 10000, 60000, { volatile = true }), rule, m, true), "At the maximum, 5x market", "the volatile maximum")
+	eq(P.label(P.suggest(P.DEFAULT, 10000, 9550), P.DEFAULT, m, true), "At the lowest (live)", "matched, live")
+	eq(P.label(P.suggest(P.DEFAULT, 10000, 9550), P.DEFAULT, m, false), "At the lowest (last scan)", "matched, from the last scan")
 	eq(P.label(P.suggest(rule, 10000, 9550, { vendor = 9000, cut = 0.05 }), rule, m, true), "Held: under the vendor price", "held by the vendor price")
 	eq(P.label(P.suggest(rule, 10000, 7000), rule, m, true), "Held: under your floor", "held by the floor")
 	eq(P.label(P.suggest(rule, 10000, nil, { day = 15000 }), rule, m, true), "Alone: today's price", "alone at the day price")
 	eq(P.label(P.suggest(rule, 10000, nil), rule, m, true), "Alone: 120% of market", "alone at 120%")
 	eq(P.label(nil, rule, m, true), nil, "no suggestion: no label")
-	eq(P.DEFAULT.maximum .. P.DEFAULT.volatileMaximum .. P.DEFAULT.supplyDays, "352", "the defaults: 3x, 5x, 2 days")
+	eq(tostring(P.DEFAULT.maximum) .. tostring(P.DEFAULT.volatileMaximum) .. P.DEFAULT.supplyDays, "nilnil2", "the defaults: no maximum, 2 days")
 	-- The day count of the post size, worded for any number.
 	eq(P.supplyReason(2), "2 days of supply", "two days")
 	eq(P.supplyReason(1), "1 day of supply", "one day")

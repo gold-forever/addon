@@ -24,23 +24,20 @@ ns.price.cheapest = function() return cheapest end
 ns.price.itemInfo = function() return 1, 10, 7 end
 ns.Prices = { sellBase = function(value, from) return value, from end }
 ns.auctionSettings = function() return { rule = ns.Post.DEFAULT, overrides = {} } end
-local vendor, volatile, day = nil, false, nil
+local vendor, day = nil, nil
 ns.price.vendor = function() return vendor end
-ns.price.today = function() return volatile, day end
+ns.price.today = function() return false, day end
 eq(ns.BagVerdict.listing(2589), 1200, "no listing in the last scan: the Sell tab's price alone, 120% of the market value")
 day = 1500
 eq(ns.BagVerdict.listing(2589), 1500, "alone with today's price above it: today's price, as the Sell tab")
 day = nil
 cheapest = 1050
-eq(ns.BagVerdict.listing(2589), 900, "a listing in the scan: the Sell tab's undercut, to the silver")
+eq(ns.BagVerdict.listing(2589), 1000, "a listing in the scan: the Sell tab's price, the lowest, to the silver")
 cheapest = 4000
-eq(ns.BagVerdict.listing(2589), 3000, "everyone above 3x the market value: the maximum")
-volatile = true
-eq(ns.BagVerdict.listing(2589), 3900, "a volatile item: the 5x maximum, so the undercut stands")
-volatile = false
-cheapest, vendor = 1050, 950
+eq(ns.BagVerdict.listing(2589), 4000, "everyone far over the market value: the lowest, no maximum (addon#113)")
+cheapest, vendor = 990, 950
 local unit, held = ns.BagVerdict.listing(2589)
-eq(tostring(unit) .. " " .. held.cheapest .. " " .. held.floor, "nil 1050 1000", "the undercut under the vendor floor after the cut: held, with the cheapest and the floor")
+eq(tostring(unit) .. " " .. held.cheapest .. " " .. held.floor, "nil 990 1000", "the lowest under the vendor floor after the cut: held, with the cheapest and the floor")
 vendor = nil
 cheapest = 500
 unit, held = ns.BagVerdict.listing(2589)

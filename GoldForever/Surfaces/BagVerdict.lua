@@ -41,9 +41,9 @@ function BagVerdict.listing(id)
 	local s = ns.auctionSettings()
 	local rule = ns.Post.resolve(s.rule, s.overrides, id, (select(3, price.itemInfo(id))))
 	-- The Sell tab's inputs (AuctionSell.lua), so the line and the tab name the same price: the vendor
-	-- floor, the volatile maximum, and alone the normal price or today's (gf#374).
-	local volatile, day = price.today(id)
-	local item = { vendor = price.vendor(id), cut = price.cut, volatile = volatile, day = day }
+	-- floor, and alone the normal price or today's (gf#374).
+	local _, day = price.today(id)
+	local item = { vendor = price.vendor(id), cut = price.cut, day = day }
 	local suggestion = ns.Post.advise(rule, market, cheapest, item)
 	if suggestion and suggestion.unit then
 		return suggestion.unit
