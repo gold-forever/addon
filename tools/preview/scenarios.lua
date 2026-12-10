@@ -365,30 +365,35 @@ S.createAll = {
 	end,
 }
 
--- A batch of 5 mid-craft (addon#107): the first crafted, the second half cast; the cast bar on its line under the
--- skill bar, the bar and the strip steady.
-S.castBar = {
-	title = "Alchemy at 77: Create all of 5, the second craft half cast",
-	play = function(G, ns)
+-- A batch on the batch bar (addon#108): Alchemy at 77, Elixir of Minor Fortitude chosen, `n` crafted of
+-- `total` at 2 s a craft, the next half cast; the bar under the skill bar, the bar and the strip steady.
+local function batch(total, n)
+	return function(G, ns)
 		stock(G)
-		local alch = alchemy(77, nil, { [2334] = 5 })
+		local alch = alchemy(77, nil, { [2334] = total })
 		professions(G, { alch })
 		ns.settings("professions", {}).mode = "level"
 		G.openProfession(alch)
 		ns.ProfessionWindow.choose(2334)
-		ns.ProfessionWindow.craft(5)
+		ns.ProfessionWindow.craft(total)
+		for i = 1, n do
+			local now = GetTime()
+			G.cast = { spell = 2334, start = now, finish = now + 2 }
+			G.fire("UNIT_SPELLCAST_START", "player", "Cast-" .. i, 2334)
+			G.wait(2)
+			G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-" .. i, 2334)
+			G.fire("UNIT_SPELLCAST_STOP", "player", "Cast-" .. i, 2334)
+		end
 		local now = GetTime()
-		G.cast = { spell = 2334, start = now, finish = now + 2 }
-		G.fire("UNIT_SPELLCAST_START", "player", "Cast-1", 2334)
-		G.wait(2)
-		G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", 2334)
-		G.fire("UNIT_SPELLCAST_STOP", "player", "Cast-1", 2334)
-		now = GetTime()
 		G.cast = { spell = 2334, start = now - 1, finish = now + 1 }
-		G.fire("UNIT_SPELLCAST_START", "player", "Cast-2", 2334)
-	end,
-}
+		G.fire("UNIT_SPELLCAST_START", "player", "Cast-next", 2334)
+	end
+end
 
-S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "castBar" }
+S.batchBar = { title = "Alchemy at 77: 23 of 33 crafted, the 24th half cast", play = batch(33, 23) }
+S.batchOne = { title = "Alchemy at 77: Create of 1, half cast", play = batch(1, 0) }
+S.batchForty = { title = "Alchemy at 77: Create all of 40, 12 crafted", play = batch(40, 12) }
+
+S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "batchBar", "batchOne", "batchForty" }
 
 return S

@@ -1210,6 +1210,5 @@ ns.Locale.add("deDE", {
 	["too low"] = "zu niedrig",
 	["yellow"] = "gelb",
 	["~%s/day"] = "~%s/Tag",
-	["Creating %s"] = "%s wird hergestellt",
-	["Creating %s %d/%d"] = "%s wird hergestellt %d/%d",
+	["%d / %d crafted"] = "%d / %d hergestellt",
 })

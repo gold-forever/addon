@@ -1819,11 +1819,14 @@ do
     C_Item.GetItemCount = function(id, bank) if id == 2589 then return 5 end return itemCount(id, bank) end
     PW.redraw()
     assert(createAll() == string.format(T("Create all (%d)"), 2), "5 Linen in the bags make 2: " .. createAll())
-    -- A craft's cast (addon#107): the cast bar from its start to its stop, the recipe's name on it.
+    -- A craft cast outside a batch (addon#108): the batch bar as one of one, from its start to its stop.
     UnitCastingInfo = function() return "Bolt of Linen", nil, nil, GetTime() * 1000, GetTime() * 1000 + 2000, true, nil, nil, 2963 end
     fire("UNIT_SPELLCAST_START", "player", "Cast-1", 2963)
     local cast = PW.frame().cast
-    assert(cast.bar:IsShown() and cast.text:GetText() == string.format(T("Creating %s"), "Bolt of Linen"), "the cast bar: " .. tostring(cast.text:GetText()))
+    local function batchBar()
+      return table.concat({ tostring(cast.bar:IsShown()), cast.clock:GetText(), cast.name:GetText(), cast.count:GetText() }, " | ")
+    end
+    assert(batchBar() == "true | 00:02 | Bolt of Linen | " .. string.format(T("%d / %d crafted"), 0, 1), "the batch bar: " .. batchBar())
     fire("UNIT_SPELLCAST_STOP", "player", "Cast-1", 2963)
     assert(not cast.bar:IsShown(), "gone when the cast stops")
     -- The header stays filled through a craft (addon#107): Create keeps the title, the skill bar and the strip as
@@ -1847,6 +1850,11 @@ do
     -- Ended by an interrupt, which the ledger does not record (a craft would change the golden save).
     fire("UNIT_SPELLCAST_INTERRUPTED", "player", "Cast-1", 2963)
     assert(header() == steady, "and once the craft ends: " .. header())
+    -- The batch bar stays where the batch stopped for a moment, nothing crafted, then hides (addon#108).
+    assert(cast.bar:IsShown() and cast.count:GetText() == string.format(T("%d / %d crafted"), 0, 1), "stopped, for a moment: " .. batchBar())
+    wait(2)
+    PW.drawCast()
+    assert(not cast.bar:IsShown(), "then hidden: " .. batchBar())
     C_TradeSkillUI.CraftRecipe = nil
     UnitCastingInfo = nil
     C_Item.GetItemCount = itemCount

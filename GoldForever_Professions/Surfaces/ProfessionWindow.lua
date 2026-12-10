@@ -1,12 +1,12 @@
 -- Gold Forever: Professions, the profession window (design 018 decisions 2 to 6): in place of the game's,
--- the skill bar along its top (steady while crafting: the cast bar under it counts the crafts), Levelling or Crafting, the
+-- the skill bar along its top (steady while crafting: the batch bar under it counts the crafts), Levelling or Crafting, the
 -- Learned / Unlearned / All tabs, the recipes each with its profit, and the chosen recipe's details: its
 -- colour and odds of a point, its reagents (held, in the bags, in the bank, and their cost and source),
 -- what it costs, brings back and earns by route (the AH / vendor switch), an amount, Create and Create all.
 -- While levelling, the character's own path (gf#435): a strip under the bar with the next step and what
 -- comes first, the path's marks on the bar, the current step's recipe pinned and marked, a Path tab.
 -- Along its left edge a column of tabs (decision 14, ProfessionsTabRow): the Overview (ProfessionsOverview) is
--- its first page, then a tab a profession spell. Under the bar while a craft is cast, its cast bar.
+-- its first page, then a tab a profession spell. Under the bar while crafting, the batch bar.
 
 local _, ns = ...
 local L = ns.L
@@ -20,7 +20,9 @@ local ICON, BIG_ICON = 18, 40
 local REAGENTS, REAGENT_ROW = 8, 22
 local TOP_OF_COLUMNS = 182
 local STRIP = 28
-local CAST = 12 -- the cast bar's line, kept under the skill bar whether a craft is cast or not
+local CAST = 12 -- the batch bar's line, kept under the skill bar whether crafting or not
+local CLOCK_W = 40 -- room for the batch's time left, up to h:mm:ss
+local LINGER = 1.5 -- seconds a batch's bar stays once it is done or stopped
 local HEAD_ROW = 16
 local TAB_PAD, TAB_PAD_LEAST, TAB_GAP = 28, 10, 4
 -- The font's width in game runs wider than GetStringWidth says on a label not yet drawn: room kept spare.
@@ -177,17 +179,25 @@ local function build()
 	f.bar:SetPoint("TOPLEFT", 14, -84)
 	f.bar:SetPoint("TOPRIGHT", -14, -84)
 
-	-- The cast bar's line under it, empty but while a craft is cast: "Creating Fire Oil 2/5", filling over the
-	-- cast. A line of its own, so nothing above or below moves.
+	-- The batch bar's line under it (addon#108), empty but while crafting: the batch's time left, a segment a
+	-- craft with the recipe's name and "23 / 33 crafted", the item's icon. A line of its own, so nothing moves.
 	local cast = CreateFrame("Frame", nil, p)
 	cast:SetPoint("TOPLEFT", f.bar, "BOTTOMLEFT", 0, -4)
 	cast:SetPoint("RIGHT", f, "RIGHT", -14, 0)
 	cast:SetHeight(CAST)
 	cast.bar = UI.Bar(cast, 1, {}, CAST)
-	cast.bar:SetPoint("LEFT")
-	cast.bar:SetPoint("RIGHT")
-	cast.text = UI.Text(cast.bar, "", { size = "xs", medium = true, outline = true })
-	cast.text:SetPoint("LEFT", 6, 0)
+	cast.bar:SetPoint("LEFT", CLOCK_W, 0)
+	cast.bar:SetPoint("RIGHT", -(CAST + 4), 0)
+	cast.dividers = {}
+	cast.clock = UI.Text(cast.bar, "", { size = "xs", medium = true, align = "RIGHT" })
+	cast.clock:SetPoint("RIGHT", cast.bar, "LEFT", -6, 0)
+	cast.name = UI.Text(cast.bar, "", { size = "xs", medium = true, outline = true })
+	cast.name:SetPoint("LEFT", 6, 0)
+	cast.count = UI.Text(cast.bar, "", { size = "xs", outline = true, align = "RIGHT" })
+	cast.count:SetPoint("RIGHT", -6, 0)
+	cast.name:SetPoint("RIGHT", cast.count, "LEFT", -6, 0)
+	cast.icon = Kit.Icon(cast.bar, CAST - 2)
+	cast.icon:SetPoint("LEFT", cast.bar, "RIGHT", 4, 0)
 	cast.bar:SetScript("OnUpdate", function()
 		ns.ProfessionWindow.drawCast()
 	end)
@@ -788,7 +798,7 @@ local function hide()
 	if windows.frame then
 		windows.frame:Hide()
 	end
-	state.batch, state.prof, state.open, state.cast = nil, nil, false, nil
+	state.batch, state.prof, state.open, state.cast, state.ended = nil, nil, false, nil, nil
 end
 
 -- The profession closed in the game: the window goes with it, but for one on the Overview, which stays.
@@ -809,16 +819,82 @@ local function close()
 	hide()
 end
 
--- Crafts `n` of the chosen recipe; the bar counts them (a batch of one too).
+-- Crafts `n` of the chosen recipe; the batch bar counts them (a batch of one too).
 local function craft(n)
 	local r = state.chosen and find(state.chosen)
 	if not r or n < 1 or state.batch then
 		return
 	end
 	if Client.craft(r.id, n) then
-		state.batch = { recipe = r.id, name = r.name, total = n, done = 0 }
+		state.batch = { recipe = r.id, name = r.name, icon = recipeIcon(r), total = n, done = 0 }
+		state.ended = nil
 		redraw()
 	end
+end
+
+-- The batch the bar draws: the one crafted, else a craft cast outside one (the game's own Create) as one of one.
+local function shownBatch()
+	local b, c = state.batch, state.cast
+	if b and not (c and c.spell ~= b.recipe) then
+		return b
+	end
+	return c and { recipe = c.spell, name = c.name, icon = c.icon, total = 1, done = 0 }
+end
+
+-- A batch done or stopped: its bar as it was then, for a moment (LINGER), before it hides.
+local function endBatch(batch)
+	state.ended = { name = batch.name, icon = batch.icon, hideAt = GetTime() + LINGER,
+		model = View.batchBar(batch, state.cast, GetTime() * 1000) }
+	state.batch = nil
+end
+
+-- The dividers between the segments, placed again only when their number or the bar's width changes.
+local function divide(bar, dividers, count)
+	local width = bar:GetWidth() or 0
+	if bar.divided == count .. "@" .. width then
+		return
+	end
+	bar.divided = count .. "@" .. width
+	for i = 1, math.max(#dividers, count) do
+		local t = dividers[i]
+		if not t then
+			-- Over the fill, under the texts.
+			t = UI.solid(bar, "ARTWORK", Theme.color.bg, 0.7)
+			t:SetDrawLayer("ARTWORK", 7)
+			dividers[i] = t
+		end
+		t:SetWidth(1)
+		t:ClearAllPoints()
+		t:SetPoint("TOPLEFT", width * i / (count + 1), 0)
+		t:SetPoint("BOTTOMLEFT", width * i / (count + 1), 0)
+		t:SetShown(i <= count)
+	end
+end
+
+-- The batch bar drawn (addon#108): the batch's segments, how far the current craft is, the count, the time
+-- the batch has left; hidden while nothing is crafted.
+local function drawCast()
+	local f = windows.frame
+	local cast = f and f.cast
+	if not cast then
+		return
+	end
+	local ended = state.ended
+	if ended and GetTime() >= ended.hideAt then
+		state.ended, ended = nil, nil
+	end
+	local b = ended or shownBatch()
+	local model = ended and ended.model or b and View.batchBar(b, state.cast, GetTime() * 1000)
+	cast.bar:SetShown(model ~= nil)
+	if not model then
+		return
+	end
+	cast.bar:Set(model.total, { { value = model.value, color = Theme.color.accent } })
+	divide(cast.bar, cast.dividers, model.dividers)
+	cast.name:SetText(b.name or "")
+	cast.count:SetText(string.format(L["%d / %d crafted"], model.done, model.total))
+	cast.clock:SetText(View.clock(model.left))
+	cast.icon:SetIcon(b.icon)
 end
 
 -- A cast of the batch's recipe: one more crafted; the batch ends with its last, or when a cast stops. The
@@ -828,32 +904,14 @@ local function crafted(spell)
 	if batch and spell == batch.recipe then
 		batch.done = batch.done + 1
 		if batch.done >= batch.total then
-			state.batch = nil
+			endBatch(batch)
 		end
 		refresh()
 	end
 end
 
--- The cast bar drawn: how far the cast is, and which of the batch; hidden without a cast.
-local function drawCast()
-	local f = windows.frame
-	local cast = f and f.cast
-	if not cast then
-		return
-	end
-	local c = state.cast
-	cast.bar:SetShown(c ~= nil)
-	if not c then
-		return
-	end
-	local batch = state.batch and state.batch.recipe == c.spell and state.batch or nil
-	local model = View.cast(c.start, c.finish, GetTime() * 1000, batch)
-	cast.bar:Set(1, { { value = model.fill, color = Theme.color.accent } })
-	cast.text:SetText(model.total and string.format(L["Creating %s %d/%d"], c.name, model.at, model.total)
-		or string.format(L["Creating %s"], c.name))
-end
-
--- A cast started (UNIT_SPELLCAST_START): a craft's shows on the cast bar, with the recipe's name.
+-- A cast started (UNIT_SPELLCAST_START): a craft's fills its segment of the batch bar; its time, from
+-- UnitCastingInfo, times the crafts after it.
 local function casting(spell)
 	local c = Client.casting()
 	if not (c and state.open) then
@@ -863,21 +921,24 @@ local function casting(spell)
 	if not (c.tradeSkill or r) then
 		return
 	end
-	state.cast = { spell = spell, name = r and r.name or c.name, start = c.start, finish = c.finish }
-	drawCast()
-end
-
--- A cast ended, crafted or not: the cast bar hidden, but between two crafts of a batch (stopped ends one).
-local function castEnded()
-	if not state.batch then
-		state.cast = nil
+	state.cast = { spell = spell, name = r and r.name or c.name, icon = r and recipeIcon(r), start = c.start, finish = c.finish }
+	if state.batch and state.batch.recipe == spell then
+		state.batch.each = c.finish - c.start
 	end
 	drawCast()
 end
 
+-- A cast ended, crafted or not: between two crafts the batch bar stays, the next segment empty.
+local function castEnded()
+	state.cast = nil
+	drawCast()
+end
+
+-- The batch's craft interrupted or failed: the bar stays where it stopped for a moment, the count as crafted.
 local function stopped(spell)
 	if state.batch and spell == state.batch.recipe then
-		state.batch, state.cast = nil, nil
+		endBatch(state.batch)
+		state.cast = nil
 		drawCast()
 		redraw()
 	end

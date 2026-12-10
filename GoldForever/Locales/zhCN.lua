@@ -1209,6 +1209,5 @@ ns.Locale.add("zhCN", {
 	["too low"] = "太低",
 	["yellow"] = "黄色",
 	["~%s/day"] = "约%s/天",
-	["Creating %s"] = "正在制作%s",
-	["Creating %s %d/%d"] = "正在制作%s %d/%d",
+	["%d / %d crafted"] = "已制作 %d / %d",
 })

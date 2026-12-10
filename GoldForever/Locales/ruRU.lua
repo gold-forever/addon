@@ -1210,6 +1210,5 @@ ns.Locale.add("ruRU", {
 	["too low"] = "слишком мал",
 	["yellow"] = "жёлтый",
 	["~%s/day"] = "~%s/день",
-	["Creating %s"] = "Создание: %s",
-	["Creating %s %d/%d"] = "Создание: %s %d/%d",
+	["%d / %d crafted"] = "%d / %d создано",
 })

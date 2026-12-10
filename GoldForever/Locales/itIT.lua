@@ -1210,6 +1210,5 @@ ns.Locale.add("itIT", {
 	["too low"] = "troppo bassa",
 	["yellow"] = "giallo",
 	["~%s/day"] = "~%s/giorno",
-	["Creating %s"] = "Creazione di %s",
-	["Creating %s %d/%d"] = "Creazione di %s %d/%d",
+	["%d / %d crafted"] = "%d / %d creati",
 })

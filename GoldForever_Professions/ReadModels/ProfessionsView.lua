@@ -1,6 +1,6 @@
 -- Gold Forever: Professions, what the profession window shows (design 018): a recipe's colour and its odds
 -- of a skill point, a craft's profit by route (the auction house after its cut, or a vendor: design 016
--- decision 20), the recipe list's groups and order in each mode and tab, the skill bar, a craft's cast and Create all's count.
+-- decision 20), the recipe list's groups and order in each mode and tab, the skill bar, the batch bar and Create all's count.
 -- Pure Lua with no game API, so it is unit-tested outside the client (tests/professions_test.lua).
 
 local _, ns = ...
@@ -300,15 +300,44 @@ function View.craftable(available, reagents, held)
 	return fewest or 0
 end
 
--- A craft's cast (addon#107): fill, how far it is (0 to 1), from its start and end at `now` (any one clock);
--- at of total, which craft of the batch ({ done, total }) it is, nil outside one.
-function View.cast(start, finish, now, batch)
-	local fill = finish > start and (now - start) / (finish - start) or 1
-	local out = { fill = math.max(0, math.min(1, fill)) }
-	if batch then
-		out.at, out.total = math.min(batch.done + 1, batch.total), batch.total
+-- The batch bar's dividers are drawn up to this many crafts; a bigger batch is a bar alone, to stay readable.
+View.MAX_DIVIDERS = 60
+
+-- The batch bar (addon#108): a segment a craft of batch ({ done, total, each: the last cast's ms }), the
+-- current cast ({ start, finish } in ms, nil between crafts) filling its own at `now`. value: the segments
+-- filled; dividers: lines between segments; left: seconds the batch has left (the cast's left plus the crafts
+-- after it at its time), nil before a cast has told the time.
+function View.batchBar(batch, cast, now)
+	local total = batch.total
+	local done = math.min(batch.done, total)
+	local after, each, value, castLeft = total - done, batch.each, done, 0
+	if cast and after > 0 then
+		each = math.max(0, cast.finish - cast.start)
+		local fill = each > 0 and (now - cast.start) / each or 1
+		value = done + math.max(0, math.min(1, fill))
+		castLeft = math.max(0, cast.finish - now)
+		after = after - 1
 	end
-	return out
+	return {
+		done = done,
+		total = total,
+		value = value,
+		dividers = total <= View.MAX_DIVIDERS and total - 1 or 0,
+		left = each and (castLeft + after * each) / 1000 or nil,
+	}
+end
+
+-- A time left as the batch bar shows it: mm:ss, h:mm:ss from an hour; a part second as the next whole one.
+function View.clock(seconds)
+	if not seconds then
+		return ""
+	end
+	local s = math.ceil(seconds)
+	local h, m = math.floor(s / 3600), math.floor(s % 3600 / 60)
+	if h > 0 then
+		return string.format("%d:%02d:%02d", h, m, s % 60)
+	end
+	return string.format("%02d:%02d", m, s % 60)
 end
 
 -- The padding each of a row of tabs gets (labels `widths` wide, `gap` apart) to fit `room`: `pad` where it
