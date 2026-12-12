@@ -1,0 +1,5 @@
+# Orca runs scripts.setup once in every new worktree of this repository, from its root.
+scripts:
+  setup: |
+    set -e
+    cd tests && npm ci --no-audit --no-fund
