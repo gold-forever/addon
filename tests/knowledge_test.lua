@@ -186,6 +186,20 @@ ns.lootSource = "o571514"
 fire("LOOT_READY")
 eq(catalogue.objects[571514], nil, "another spell's name names no object")
 C_Spell = nil
+-- A gathering cast that fails or is interrupted names nothing: the next loot may be an object opened without a cast.
+ns.lootSource = "o571515"
+fire("UNIT_SPELLCAST_SENT", "player", "Peacebloom", "Cast-19", 2366)
+fire("UNIT_SPELLCAST_INTERRUPTED", "player", "Cast-19", 2366)
+fire("LOOT_READY")
+eq(catalogue.objects[571515], nil, "an interrupted gathering cast names no object")
+fire("UNIT_SPELLCAST_SENT", "player", "Peacebloom", "Cast-20", 2366)
+fire("UNIT_SPELLCAST_FAILED", "player", "Cast-20", 2366)
+fire("LOOT_READY")
+eq(catalogue.objects[571515], nil, "a failed gathering cast names no object")
+fire("UNIT_SPELLCAST_SENT", "player", "Silverleaf", "Cast-21", 2366)
+fire("UNIT_SPELLCAST_FAILED", "player", "Cast-19", 2366)
+fire("LOOT_READY")
+eq(catalogue.objects[571515], "Silverleaf,1", "another cast's failure leaves the gathering cast")
 -- A name the client has not loaded yet is "Unknown": no name, and the real one fills it later.
 target({ guid = "Creature-0-4620-0-12-237399-000C", name = "Unknown", level = 80, kind = "Beast" })
 eq(catalogue.npcs[237399], ",80,80,normal,Beast", "\"Unknown\" is never written as a name")

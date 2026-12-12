@@ -426,7 +426,7 @@ local function onUnit(target)
 	return false
 end
 
-ns.on("UNIT_SPELLCAST_SENT", "objects", function(unit, target, _, spell)
+ns.on("UNIT_SPELLCAST_SENT", "objects", function(unit, target, castGUID, spell)
 	if unit ~= "player" then
 		return
 	end
@@ -434,8 +434,17 @@ ns.on("UNIT_SPELLCAST_SENT", "objects", function(unit, target, _, spell)
 	probe.cast = target
 	local kind = ns.spellKind(spell)
 	target = kind and kind ~= "skinning" and realName(target)
-	cast = target and not onUnit(target) and { name = target, at = GetTime() } or nil
+	cast = target and not onUnit(target) and { name = target, at = GetTime(), guid = castGUID } or nil
 end, "player")
+-- A cast that never finished names nothing: the next loot may be an object opened without a cast.
+local function castStopped(unit, castGUID)
+	if unit == "player" and cast and cast.guid == castGUID then
+		cast = nil
+	end
+end
+for _, event in ipairs({ "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_FAILED_QUIET", "UNIT_SPELLCAST_INTERRUPTED" }) do
+	ns.on(event, "objects", castStopped, "player")
+end
 local function recent(seen)
 	return seen and GetTime() - seen.at < RECENT and seen.name or nil
 end
