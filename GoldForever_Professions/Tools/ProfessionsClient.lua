@@ -410,9 +410,9 @@ function Client.close()
 	end
 end
 
--- The game's profession window as K shows it, with no profession open (addon#109): hidden, as its close does;
--- shown again, from the Overview, where a profession is unlearned. ASSUMED for Forever: K's function is
--- retail's ToggleProfessionsBook, else the window is shown as a panel.
+-- The game's profession window as K shows it, with no profession open (addon#109): closed, as its close does,
+-- when ours closes (addon#118); shown again, from the Overview, where a profession is unlearned. ASSUMED for
+-- Forever: K's function is retail's ToggleProfessionsBook, else the window is shown as a panel.
 function Client.hideBook()
 	local host = Client.host()
 	if not host then
@@ -461,6 +461,11 @@ function Client.conceal()
 	host:EnableMouse(false)
 	host:ClearAllPoints()
 	host:SetPoint("TOPRIGHT", UIParent, "TOPLEFT", OFF_SCREEN, 0)
+end
+
+-- Whether the game's window is out of sight (conceal), not yet back.
+function Client.concealed()
+	return hidden ~= nil
 end
 
 function Client.reveal()

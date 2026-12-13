@@ -2219,10 +2219,42 @@ do
     ProfessionsFrame = book
     fire("ADDON_LOADED", "Blizzard_Professions") -- where the client makes it, if not at login
     ns.settings("professions").blizzard = false
+    book:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116)
+    local alpha, mouse = 1, true
+    function book:SetAlpha(a) alpha = a end
+    function book:GetAlpha() return alpha end
+    function book:EnableMouse(on) mouse = on end
+    function book:IsMouseEnabled() return mouse end
+    -- The game's window as it was: seen, taking clicks, where the game put it.
+    local function asItWas()
+      local p = anchor(book, "TOPLEFT")
+      return book:GetAlpha() == 1 and book:IsMouseEnabled() and p and p[2] == UIParent and p[4] == 16 and p[5] == -116
+    end
+    book:Show()
+    -- addon#118: out of sight in its own show, before the frame is drawn, not a frame later.
+    assert(book:GetAlpha() == 0 and not book:IsMouseEnabled(), "K: the game's window out of sight in its own show")
+    wait(1)
+    assert(book:IsShown() and book:GetAlpha() == 0 and PW.shown() and ns.ProfessionsOverview.shown(),
+      "K opens ours on the Overview, the game's open out of sight")
+    -- K again: the game's toggle hides its window; ours goes with it, the game's as it was.
+    book:Hide()
+    assert(not PW.shown() and asItWas(), "K again closes ours, the game's as it was")
     book:Show()
     wait(1)
-    assert(not book:IsShown() and PW.shown() and ns.ProfessionsOverview.shown(), "K opens ours on the Overview, the game's hidden")
-    PW.close()
+    assert(PW.shown() and book:GetAlpha() == 0, "K once more opens ours again")
+    -- Escape on ours (a special frame): the game's goes with it.
+    PW.frame():Hide()
+    assert(not book:IsShown() and asItWas(), "Escape on ours closes the game's too, as it was")
+    book:Show()
+    wait(1)
+    -- Ours' close button: both closed, the game's as it was, and K opens ours again.
+    PW.frame().close:GetScript("OnClick")(PW.frame().close)
+    assert(not book:IsShown() and not PW.shown() and asItWas(), "ours' X closes both, the game's as it was")
+    book:Show()
+    wait(1)
+    assert(PW.shown() and book:GetAlpha() == 0, "and K opens ours again after the X")
+    book:Hide()
+    assert(not PW.shown() and asItWas(), "closed by K")
     InCombatLockdown = function() return true end
     book:Show()
     wait(1)
@@ -2242,6 +2274,13 @@ do
     assert(book:IsShown() and not PW.shown(), "the game's window chosen: K opens it")
     book:Hide()
     ns.settings("professions").blizzard = false
+    -- The module turned off: K opens the game's as before, seen.
+    ns.settings("professions").on = false
+    book:Show()
+    wait(1)
+    assert(book:IsShown() and asItWas() and not PW.shown(), "module off: K opens the game's window")
+    book:Hide()
+    ns.settings("professions").on = nil
     -- The Overview keeps a way to the game's, where a profession is unlearned: it opens, ours stays.
     ns.commands.prof()
     local button = PW.frame().overviewPage.blizzard
@@ -2251,8 +2290,9 @@ do
     book:Hide()
     book:Show()
     wait(1)
-    assert(not book:IsShown(), "only that once: K again opens ours")
+    assert(book:GetAlpha() == 0 and PW.shown(), "only that once: K again opens ours")
     PW.close()
+    assert(not book:IsShown() and asItWas(), "ours closed: the game's with it")
     -- A profession opened shows the same frame: it stays the profession's, out of sight behind ours.
     book:Show()
     fire("TRADE_SKILL_SHOW")

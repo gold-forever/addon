@@ -113,19 +113,57 @@ for _, event in ipairs({ "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "U
 		Window.castEnded()
 	end, "player")
 end
--- K (addon#109): the game's window shown with no profession open, a frame ago (the profession's own show has
--- been heard by then). Ours on the Overview in its place, out of combat while ours is chosen; the game's when the
--- Overview asked for it (bypass).
+-- K (addon#109, addon#118): the game's window shown with no profession open. Out of combat, while ours is chosen,
+-- it is put out of sight in its own show (the core's OnShow hook emits "professionsBook" there), so no frame of it
+-- is drawn; it stays open, so the game's K toggles it. A frame later (the profession's own show has been heard by
+-- then) ours opens on the Overview, unless a profession opened (opened() answers that). The Overview's way to the
+-- game's window skips it (bypass).
 local bypass = false
+local function chosen()
+	return not (bypass or ns.inCombat() or not Kit.on() or Kit.settings().blizzard)
+end
+
+-- The two windows close together while the game's is out of sight with no profession open (K's): the game's
+-- hidden (K again, Escape) closes ours, ours hidden (its X, Escape) closes the game's; the game's as it was.
+-- A profession's close goes by TRADE_SKILL_CLOSE (closed above).
+local function hostHidden()
+	if Client.concealed() and not ns.tradeSkillOpen() then
+		Client.reveal()
+		Window.hide()
+	end
+end
+local function oursHidden()
+	local host = Client.host()
+	if Client.concealed() and not ns.tradeSkillOpen() and host and host:IsShown() then
+		Client.hideBook()
+	end
+end
+local hooked = {}
+local function onHide(frame, fn)
+	if frame and not hooked[frame] then
+		hooked[frame] = true
+		frame:HookScript("OnHide", fn)
+	end
+end
+local function tie()
+	onHide(Client.host(), hostHidden)
+	onHide(Window.frame(), oursHidden)
+end
+
 local function book()
 	local host = Client.host()
-	if bypass or not (host and host:IsShown()) or ns.tradeSkillOpen() or ns.inCombat() or not Kit.on() or Kit.settings().blizzard then
+	if not (host and host:IsShown()) or ns.tradeSkillOpen() or not Client.concealed() then
 		return
 	end
-	Client.hideBook()
 	Window.overview()
+	tie()
 end
 ns.listen("professionsBook", "professions", function()
+	if not chosen() then
+		return
+	end
+	Client.conceal()
+	tie()
 	C_Timer.After(0, function()
 		ns.safely("professions book", book)
 	end)
