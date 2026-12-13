@@ -434,8 +434,8 @@ local function window(byDay, today, source)
 end
 
 -- The site's candles when the companion wrote them: data.candles[market][item] = { from (UTC day start),
--- d = { { o, h, l, c, listed, sold } or false, ... } } oldest first (gold-forever#444, not produced yet, so
--- read defensively: anything unexpected is a missing day, or no candles at all). The first of `markets`
+-- d = { { o, h, l, c, listed[, sold] } or false, ... } } oldest first (gold-forever#444; companion v1.0.2 writes
+-- five, no sold, into GoldForever_Prices; read defensively: anything unexpected is a missing day, or no candles at all). The first of `markets`
 -- (the server's keys) that has the item; amount: sold, else listed.
 function View.siteCandles(data, markets, id, today)
 	local all = type(data) == "table" and type(data.candles) == "table" and data.candles or nil

@@ -250,7 +250,7 @@ local DAY = 86400
 local TODAY = 20000 * DAY -- a UTC day's start
 local function day(n) return TODAY - n * DAY end -- n days ago
 
--- The site's: GoldForeverData.candles[market][item] = { from, d = { {o,h,l,c,listed,sold} or false, ... } }.
+-- The site's: GoldForever_Prices.candles[market][item] = { from, d = { {o,h,l,c,listed,sold} or false, ... } }.
 local function siteData(from, d) return { candles = { ["eu-m"] = { [13468] = { from = from, d = d } } } } end
 local site = V.siteCandles(siteData(day(2), { { 100, 130, 90, 120, 40, 12 }, false, { 120, 125, 80, 85, 30 } }), { "eu-m" }, 13468, TODAY)
 eq(site.source, "site", "the site's")
@@ -264,6 +264,14 @@ eq(gap, false, "a missing day: false")
 eq(last.amount .. ":" .. last.amountKind, "30:listed", "no sold: listed instead")
 eq(site.days[1], false, "days before `from`: missing")
 eq(site.lo .. ":" .. site.hi .. ":" .. site.top, "80:130:30", "the scale: lowest low, highest high, biggest amount")
+-- The companion's own file (companion internal/addondata/testdata/candles.lua, v1.0.2): five a day, no sold.
+local companion = { v = 1, candles = { ["forever-EU-normal-horde"] = {
+	[2589] = { from = day(13), d = { { 120, 150, 110, 140, 340 }, false, false, false, false, false, false, false, false, false, false, false, { 135, 160, 130, 155, 290 }, { 155, 155, 140, 150, 310 } } },
+} } }
+local real = V.siteCandles(companion, { "forever-EU-normal-horde" }, 2589, TODAY)
+eq(real and real.source, "site", "the companion's file: the site's candles")
+eq(real.have, 3, "its three days with data")
+eq(real.days[14].c .. ":" .. real.days[14].amount .. ":" .. real.days[14].amountKind, "150:310:listed", "today: close and units listed")
 -- A zero sold is a sold of zero, not a missing one.
 eq(V.siteCandles(siteData(TODAY, { { 1, 1, 1, 1, 5, 0 } }), { "eu-m" }, 13468, TODAY).days[14].amount, 0, "sold 0 stays 0")
 -- Old data: the window ends at its last day, not today.
