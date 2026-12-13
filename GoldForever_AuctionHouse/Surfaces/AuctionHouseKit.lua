@@ -262,6 +262,46 @@ function Kit.post(row)
 	ns.AuctionPanel.post()
 end
 
+-- Sell's chosen row searched now (addon#117): its listings in the auction panel's books (ns.ah.live,
+-- AuctionBooks.lua), a search of our own (Blizzard's window, out of sight, left as it is). At most one a gap,
+-- as the Auctions tab's check spaces its searches: choices during the gap are one search of the row chosen
+-- last at its end, so moving through the rows sends no storm of searches.
+local SEARCH_GAP = 0.7
+Kit.searchChosen = ns.throttle("auction house sell search", SEARCH_GAP, function()
+	local _, chosen = ns.AuctionPanel.state()
+	if chosen then
+		ns.AuctionBooks.search(chosen, false)
+	end
+end)
+
+-- Posts a held Sell row at its Post anyway price (AuctionHouseView.anyway): the panel's own second press of
+-- Post anyway, made by this one click, whose label carries the price (addon#117).
+function Kit.postAnyway(row)
+	if not Kit.panel("post") then
+		return
+	end
+	local _, chosen = ns.AuctionPanel.state()
+	if not chosen or chosen.key ~= row.key then
+		ns.ah.chosen, ns.ah.confirm = row, nil
+	end
+	ns.ah.armed = row.key .. ":anyway"
+	ns.AuctionPanel.post()
+end
+
+-- A Sell row's live book as the panel's last search of it filled it ({ at, levels, commodity }), nil before
+-- one: a commodity's by its ID, other items' at their own item level.
+function Kit.book(row)
+	local Books, live = ns.AuctionBooks, ns.ah.live
+	if row.commodity then
+		return live[row.key]
+	end
+	local itemKey = row.itemKey
+	if not itemKey and C_AuctionHouse and C_AuctionHouse.GetItemKeyFromItem and row.locations and row.locations[1] then
+		itemKey = C_AuctionHouse.GetItemKeyFromItem(row.locations[1])
+	end
+	return itemKey and live[Books.bookKey(row.id, false, itemKey.itemLevel)] or nil
+end
+
 -- Buys an entry ({ itemId, maxUnit?, pct?, upTo? }) as the panel's Buy next does: the first press chooses
 -- and searches it; each press after buys, a commodity in two (a quote, then the confirmation).
 function Kit.buy(entry)

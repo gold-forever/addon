@@ -59,7 +59,9 @@ automating the game is against Blizzard's terms.
 | `ahFiltered` | Browse filtered: Armor of levels 50 to 57, rare or better, grouped by subclass |
 | `ahCandlesSite` | Browse, Black Lotus's last 14 days as the site's candles (a made-up `GoldForeverData.candles`, `G.siteCandles`), one day missing |
 | `ahCandlesScans` | Browse, Black Lotus's candles built from the character's own scans: eleven days with data |
-| `ahSell` | the same on Sell: ten bag items priced by the selling rules, with their deposits |
+| `ahSell` | the same on Sell: ten bag items priced by the selling rules, with their deposits; the first chosen, its listings searched now in the panel under the list (addon#117) |
+| `ahSellListings` | Sell with Arcanite Bar chosen: its listings searched now, cheapest first, the character's own auction marked yours; market value, floor, searched Ns ago |
+| `ahSellAnyway` | the same with someone listing 25 at 70% of market value: Arcanite Bar held under the floor, its button Post anyway at that listing |
 | `ahAuctions` | My auctions: five auctions checked, three undercut, the side panel turned off with `/gf ah` |
 | `ahShopping` | Shopping: the Professions materials entry chosen, the materials of four crafts on the Professions shopping list |
 | `ahShoppingLists` | Shopping with the player's lists down the left (two of their own, the craft queue's, a sale profile's, the materials), Raid night chosen: max price, have, cheapest in the last scan, Find; Black Lotus found, its button Buy |

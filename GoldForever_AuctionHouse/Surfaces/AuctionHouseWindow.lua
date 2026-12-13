@@ -27,6 +27,8 @@ local PAGES = {
 local state = {
 	offset = 0, -- Browse's first line in view
 	-- chosen: Browse's item ID; scanAt: the scan `items` was read from
+	-- sellSearched: the Sell row whose choice was searched; sellPosted: a post pressed here, whose next row
+	-- the panel searches itself
 }
 
 -- Browse's filters, each character's own for the session (not saved): { query, category, minLevel,
@@ -591,18 +593,41 @@ end
 
 -- Sell ------------------------------------------------------------------------------------------------
 
-local SELL_ROWS = 16
+local SELL_ROWS = 9
+local LISTED_ROWS, LISTED_ROW = 6, 22
 
 local function buildSell(page)
 	page.intro = UI.Text(page, "Your bags' items worth posting, priced by your selling rules. Space posts the chosen one, then the next.", { size = "xs", tone = "muted" })
 	page.intro:SetPoint("TOPLEFT", 4, -4)
 	page.table = Kit.Table(page, { { title = "Item" }, { title = "Post at", width = 104, align = "RIGHT" }, { title = "Why", width = 190, size = "xs" },
-		{ title = "Deposit", width = 84, align = "RIGHT" }, { button = "Post", width = 80, kind = "primary" } }, SELL_ROWS, 26)
+		{ title = "Deposit", width = 84, align = "RIGHT" }, { button = "Post", width = 170, kind = "primary" } }, SELL_ROWS, 26)
 	page.table:SetPoint("TOPLEFT", 0, -24)
 	page.table:SetPoint("RIGHT", page, "RIGHT")
+	page.table:EnableMouseWheel(true)
+	page.table:SetScript("OnMouseWheel", function(_, delta)
+		state.sellOffset = (state.sellOffset or 0) - delta * 3
+		state.sellFollow = false -- scrolled by hand: the chosen row may leave the view
+		ns.AuctionHouseWindow.redraw()
+	end)
 	page.note = UI.Text(page, "", { size = "sm", wrap = true })
 	page.note:SetPoint("BOTTOMLEFT", 4, 4)
 	page.note:SetPoint("RIGHT", page, "RIGHT", -4, 0)
+	-- The chosen row's listings on the auction house now (addon#117).
+	local l = UI.Panel(page, { color = Theme.color.surfaceSunken, borderColor = Theme.color.border })
+	l:SetPoint("TOPLEFT", 0, -24 - page.table:GetHeight() - 8)
+	l:SetPoint("BOTTOMRIGHT", 0, 26)
+	page.listed = l
+	l.title = UI.Text(l, "", { size = "sm", medium = true })
+	l.title:SetPoint("TOPLEFT", 12, -10)
+	l.facts = UI.Text(l, "", { size = "xs", tone = "muted", align = "RIGHT" })
+	l.facts:SetPoint("TOPRIGHT", -12, -12)
+	l.table = Kit.Table(l, { { title = "Price each", width = 150, align = "RIGHT" }, { title = "Stack", width = 90, align = "RIGHT" },
+		{ title = "Auctions", width = 90, align = "RIGHT" }, { title = "Units", width = 90, align = "RIGHT" }, { title = "", size = "xs" } },
+		LISTED_ROWS, LISTED_ROW, { icon = false })
+	l.table:SetPoint("TOPLEFT", 0, -30)
+	l.table:SetPoint("RIGHT", l, "RIGHT")
+	l.say = UI.Text(l, "", { size = "xs", tone = "faint" })
+	l.say:SetPoint("BOTTOMLEFT", 12, 6)
 end
 
 local function why(r)
@@ -610,38 +635,116 @@ local function why(r)
 	if not s then
 		return Kit.faint("pricing...")
 	end
-	local text = s.label or Post.REASONS[s.reason] or ""
+	local text = View.searchedNow(s.label) or Post.REASONS[s.reason] or ""
 	return s.unit and text or Kit.tint(Theme.color.warning, text)
+end
+
+-- Searches the chosen row once each time it is chosen. After a post from here the panel itself searches the
+-- row it moves on to (AuctionSell.lua), so that one is not searched twice.
+local function searchChosen(chosen)
+	if not chosen or chosen.key == state.sellSearched then
+		return
+	end
+	state.sellSearched = chosen.key
+	if state.sellPosted then
+		state.sellPosted = nil
+		return
+	end
+	Kit.searchChosen()
+end
+
+local function posted()
+	state.sellPosted = true
+	ns.AuctionHouseWindow.redraw()
+end
+
+local function drawListed(l, r)
+	if not r then
+		l.title:SetText(Kit.faint("Choose a row to see its listings on the auction house."))
+		l.facts:SetText("")
+		l.table:Draw({})
+		l.say:SetText("")
+		return
+	end
+	local s = r.suggestion
+	local floor = s and s.floor and s.floor > 0 and s.floor or nil
+	local p = View.sellPanel(Kit.book(r), { now = GetTime(), max = LISTED_ROWS, market = r.market, floor = floor })
+	l.title:SetText(Kit.itemName(r.id) .. Kit.faint("  on the auction house now"))
+	if not p then
+		l.facts:SetText(Kit.faint("searching..."))
+		l.table:Draw({})
+		l.say:SetText("")
+		return
+	end
+	l.facts:SetText(string.format("Market %s  ·  Your floor %s  ·  searched %ds ago", money(p.market), money(p.floor), p.ago))
+	local lines = {}
+	for i, x in ipairs(p.lines) do
+		local mine = x.own > 0 and Kit.tint(Theme.color.info, x.own < x.units and string.format("yours: %d", x.own) or "yours") or ""
+		lines[i] = { cells = { money(x.unit), x.stacks or Kit.faint("-"), x.auctions and tostring(x.auctions) or Kit.faint("-"), tostring(x.units), mine } }
+	end
+	l.table:Draw(lines)
+	l.say:SetText(p.empty and "No one lists it: nothing to match." or (p.more > 0 and string.format("%d more prices", p.more) or ""))
 end
 
 local function drawSell(page, reread)
 	if not Kit.panel() then
 		page.table:Draw({})
+		drawListed(page.listed, nil)
 		page.note:SetText(Kit.tint(Theme.color.warning, "Sell posts through Gold Forever: Auctions, which is not loaded."))
 		return
 	end
 	local rows = Kit.sellRows(reread)
 	local _, chosen = ns.AuctionPanel.state()
+	searchChosen(chosen)
 	local s = ns.auctionSettings()
+	-- The chosen row kept in view as it moves (Space), unless scrolled away by hand since.
+	if chosen and chosen.key ~= state.sellFollowed then
+		state.sellFollowed, state.sellFollow = chosen.key, true
+	end
+	local at
+	for i, r in ipairs(rows) do
+		if chosen and r.key == chosen.key then
+			at = i
+		end
+	end
+	local offset = View.sellOffset(state.sellOffset or 0, #rows, SELL_ROWS, state.sellFollow and at or nil)
+	state.sellOffset = offset
 	local lines = {}
-	for i = 1, math.min(SELL_ROWS, #rows) do
-		local r = rows[i]
+	for i = 1, math.min(SELL_ROWS, #rows - offset) do
+		local r = rows[offset + i]
 		local unit = r.suggestion and r.suggestion.unit
+		local anyway = View.anyway(r)
 		local quantity = r.commodity and r.count or 1
 		local deposit = Client.deposit(r, (s.durations and s.durations[r.key]) or s.duration or 2, quantity)
+		local button
+		if unit then
+			button = { label = "Post", onClick = function()
+				Kit.post(r)
+				posted()
+			end }
+		elseif anyway then
+			-- Held, with another's listing to match: at it, on this press; its price uncoloured, as coin colours
+			-- fade on the button.
+			local price = string.gsub(string.gsub(Kit.money(anyway), "|c%x%x%x%x%x%x%x%x", ""), "|r", "")
+			button = { label = "Post anyway at " .. price, onClick = function()
+				Kit.postAnyway(r)
+				posted()
+			end }
+		end
 		lines[i] = { icon = r.icon or Client.itemIcon(r.id), chosen = chosen ~= nil and chosen.key == r.key,
 			cells = { Kit.itemName(r.id) .. Kit.faint("  x" .. r.count), money(unit), why(r), money(deposit) },
-			-- A held row has nothing to post.
-			buttons = { [5] = unit and { label = "Post", onClick = function()
-				Kit.post(r)
-				ns.AuctionHouseWindow.redraw()
-			end } or nil },
+			buttons = { [5] = button },
 			onClick = function()
 				ns.ah.chosen, ns.ah.armed, ns.ah.confirm = r, nil, nil
+				state.sellSearched, state.sellPosted = nil, nil
 				ns.AuctionHouseWindow.redraw()
 			end }
 	end
 	page.table:Draw(lines)
+	drawListed(page.listed, chosen)
+	page.intro:SetText(#rows > SELL_ROWS and string.format("Your bags' items worth posting, priced by your selling rules. Space posts the chosen one, then the next.  %s",
+		Kit.faint(string.format("%d-%d of %d: scroll for more", offset + 1, offset + #lines, #rows)))
+		or "Your bags' items worth posting, priced by your selling rules. Space posts the chosen one, then the next.")
 	local note = Kit.note("post")
 	page.note:SetText(note ~= "" and note or (#rows == 0 and Kit.faint("Nothing in your bags the auction house takes.") or ""))
 end
@@ -978,10 +1081,19 @@ local DRAW = { browse = drawBrowse, sell = drawSell, auctions = drawAuctions, sh
 local key = CreateFrame("Button", "GoldForeverAuctionHousePost", UIParent)
 key:Hide()
 key:SetScript("OnClick", function()
-	if settings().tab == "sell" then
-		ns.safely("auction house post", Kit.post, nil)
-		ns.AuctionHouseWindow.redraw()
+	if settings().tab ~= "sell" then
+		return
 	end
+	-- The chosen row at its own price; a held one only by its Post anyway button.
+	local chosen
+	if ns.AuctionPanel then
+		chosen = select(2, ns.AuctionPanel.state())
+	end
+	if View.spacePosts(chosen) then
+		ns.safely("auction house post", Kit.post, nil)
+		state.sellPosted = true
+	end
+	ns.AuctionHouseWindow.redraw()
 end)
 
 -- Space posts while Sell shows; elsewhere it jumps. In combat, bindings change once the fight ends.
@@ -1155,7 +1267,8 @@ ns.AuctionHouseWindow = {
 	end,
 	-- A new visit: My auctions reads them again at its first opening.
 	visit = function()
-		state.checked = nil
+		-- The panel's books are cleared at each close: the chosen Sell row is searched again.
+		state.checked, state.sellSearched, state.sellPosted = nil, nil, nil
 	end,
 	-- For the preview: Browse's filters set ({ query, category, minLevel, maxLevel, rarity, usable }).
 	filter = function(set)

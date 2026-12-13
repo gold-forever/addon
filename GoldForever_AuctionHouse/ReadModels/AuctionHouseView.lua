@@ -567,3 +567,87 @@ function View.shopRows(entries, look)
 	end
 	return rows
 end
+
+-- Sell: the chosen row's listings, searched now (addon#117) ---------------------------------------------
+
+-- A live book's levels (the panel's: { unitPrice, quantity, own (units the player's) }; an item's an auction
+-- each, its quantity the stack) a price a line, cheapest first: { unit, units, own (units), auctions and
+-- stack (one stack size, else nil; `stacks` "2-5") for an item, nil for a commodity }.
+function View.sellListings(levels, commodity)
+	local byUnit, out = {}, {}
+	for _, l in ipairs(levels or {}) do
+		local q = l.quantity or 0
+		local x = byUnit[l.unitPrice]
+		if not x then
+			x = { unit = l.unitPrice, units = 0, own = 0, auctions = not commodity and 0 or nil, low = q, high = q }
+			byUnit[l.unitPrice] = x
+			out[#out + 1] = x
+		end
+		x.units, x.own = x.units + q, x.own + (l.own or 0)
+		x.low, x.high = math.min(x.low, q), math.max(x.high, q)
+		if not commodity then
+			x.auctions = x.auctions + 1
+		end
+	end
+	for _, x in ipairs(out) do
+		if not commodity then
+			x.stack = x.low == x.high and x.low or nil
+			x.stacks = x.low == x.high and tostring(x.low) or (x.low .. "-" .. x.high)
+		end
+		x.low, x.high = nil, nil
+	end
+	table.sort(out, function(a, b)
+		return a.unit < b.unit
+	end)
+	return out
+end
+
+-- The listings panel from a row's live book ({ at, levels, commodity }; nil before its search answers):
+-- { lines (the cheapest `max`), more (prices past them), empty, market, floor, ago (whole seconds since the
+-- search, from `now`) }.
+function View.sellPanel(book, opts)
+	if not book then
+		return nil
+	end
+	local all = View.sellListings(book.levels, book.commodity)
+	local max = opts.max or #all
+	local lines = {}
+	for i = 1, math.min(max, #all) do
+		lines[i] = all[i]
+	end
+	return { lines = lines, more = #all - #lines, empty = #all == 0, market = opts.market, floor = opts.floor,
+		ago = math.max(0, math.floor((opts.now or 0) - (book.at or 0))) }
+end
+
+-- The Sell list's first row in view (0 for the first), `size` rows of `count` shown: within them, and moved
+-- just enough to show the chosen row (its index; nil for none).
+function View.sellOffset(offset, count, size, chosen)
+	offset = math.max(0, math.min(offset, count - size))
+	if chosen and chosen <= offset then
+		offset = chosen - 1
+	elseif chosen and chosen > offset + size then
+		offset = chosen - size
+	end
+	return offset
+end
+
+-- Post anyway's price for a Sell row: held (under the floor or the vendor price) with another seller's
+-- listing from the search just made; the rule's price without its floor (Post.advise's `anyway`). Not on the
+-- last scan's price, which may be the player's own listing.
+function View.anyway(r)
+	local s = r and r.suggestion
+	if not (s and s.reason == "hold" and not s.unit and r.cheapestFrom == "live") then
+		return nil
+	end
+	return r.anyway
+end
+
+-- Whether Space posts the row: only at its own price, never a held one.
+function View.spacePosts(r)
+	return r ~= nil and r.suggestion ~= nil and r.suggestion.unit ~= nil
+end
+
+-- A Sell reason priced from the search just made says so (the window speaks English while a concept).
+function View.searchedNow(label)
+	return label and (string.gsub(label, "%(live%)", "(searched now)")) or nil
+end

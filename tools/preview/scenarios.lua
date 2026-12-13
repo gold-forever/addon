@@ -530,6 +530,31 @@ S.ahCandlesScans = { title = "Auction House: Browse, Black Lotus's candles from 
 end }
 S.ahSell = { title = "Auction House: Sell, the bags priced by the selling rules", play = auctionHouse("sell") }
 -- The side panel turned off with /gf ah: the window builds it out of sight all the same.
+-- Sell with a row chosen as a click chooses it: its search answers and the panel under the list fills (addon#117).
+local function chooseSell(id)
+	return function(G, ns)
+		for _, r in ipairs((ns.AuctionPanel.state())) do
+			if r.id == id then
+				ns.ah.chosen, ns.ah.armed, ns.ah.confirm = r, nil, nil
+			end
+		end
+		ns.AuctionHouseWindow.redraw()
+		G.wait(3)
+		ns.AuctionHouseWindow.redraw()
+	end
+end
+S.ahSellListings = { title = "Auction House: Sell, Arcanite Bar chosen: its listings searched now, yours marked", play = function(G, ns)
+	auctionHouse("sell")(G, ns)
+	chooseSell(12360)(G, ns)
+end }
+S.ahSellAnyway = { title = "Auction House: Sell, Arcanite Bar held under your floor: Post anyway at another's listing", play = function(G, ns)
+	auctionHouse("sell", function()
+		-- Someone lists 25 at 70% of the market value, under the floor of 80% of it.
+		local b = G.books[12360]
+		table.insert(b, 1, { math.floor(G.data.prices[12360].market * 0.7 / 100) * 100, 25 })
+	end)(G, ns)
+	chooseSell(12360)(G, ns)
+end }
 S.ahAuctions = { title = "Auction House: My auctions, checked, three undercut; the side panel turned off with /gf ah", play = auctionHouse("auctions", function(G, ns)
 	ns.auctionSettings().hidden = true
 end) }
@@ -713,6 +738,6 @@ S.tooltipEnchant = {
 }
 
 S.ORDER = { "overview", "levelling", "path", "pathVendor", "pathTab", "pathTrain", "noPlan", "ownPath", "ownPathTab", "noScan", "crafting", "unlearned", "shopping", "overlap", "blizzard", "cooldownLevel", "cooldownCraft", "overviewCooldowns", "cap150", "cap225", "tabs", "overviewTab", "createAll", "batchBar", "batchOne", "batchForty", "enchant", "enchantSuggested", "enchantTarget", "enchantEmpty", "maxIdle", "maxCrafting", "tooltipReagent", "tooltipEnchant", "smelting",
-	"ahBrowse", "ahCategories", "ahFiltered", "ahCandlesSite", "ahCandlesScans", "ahSell", "ahAuctions", "ahShopping", "ahShoppingLists", "ahDeals", "ahScanning" }
+	"ahBrowse", "ahCategories", "ahFiltered", "ahCandlesSite", "ahCandlesScans", "ahSell", "ahSellListings", "ahSellAnyway", "ahAuctions", "ahShopping", "ahShoppingLists", "ahDeals", "ahScanning" }
 
 return S

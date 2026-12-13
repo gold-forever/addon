@@ -399,6 +399,67 @@ eq(edge[1].state, "under", "the cheapest at the limit exactly: at your price")
 eq(edge[2].short .. ":" .. edge[2].state, "0:done", "holding more than How many: nothing short, done")
 eq(rows[1].entry.itemId, 13468, "each row keeps its entry, for Buy")
 
+-- Sell: the chosen row's listings, searched now (addon#117) ----------------------------------------------
+
+-- An item's book is an auction a level ({ unitPrice, quantity (its stack), own (its units if the player's) });
+-- the panel a price a line, cheapest first.
+local gear = V.sellListings({ { unitPrice = 500, quantity = 1, own = 0 }, { unitPrice = 300, quantity = 5, own = 0 },
+	{ unitPrice = 300, quantity = 5, own = 5 }, { unitPrice = 300, quantity = 2, own = 0 }, { unitPrice = 400, quantity = 1, own = 0 } }, false)
+local function lines(list)
+	local out = {}
+	for i, x in ipairs(list) do
+		out[i] = table.concat({ x.unit, x.units, tostring(x.auctions), tostring(x.stack), x.own }, "/")
+	end
+	return table.concat(out, " ")
+end
+eq(lines(gear), "300/12/3/nil/5 400/1/1/1/0 500/1/1/1/0", "a price a line, cheapest first: its units, auctions, own units; mixed stacks no one stack size")
+eq(gear[1].stacks, "2-5", "mixed stacks as a range")
+eq(V.sellListings({ { unitPrice = 70, quantity = 20, own = 0 }, { unitPrice = 70, quantity = 20, own = 0 } }, false)[1].stack, 20,
+	"one stack size at a price: that size")
+local goods = V.sellListings({ { unitPrice = 90, quantity = 200, own = 0 }, { unitPrice = 80, quantity = 40, own = 15 } }, true)
+eq(lines(goods), "80/40/nil/nil/15 90/200/nil/nil/0", "a commodity: units a price, no auctions or stacks to count, own units marked")
+eq(#V.sellListings(nil, true), 0, "no book: no lines")
+
+-- The panel: its lines (at most `max`, how many more), market value, floor, and how long ago it was searched.
+local book = { at = 100, levels = { { unitPrice = 300, quantity = 5, own = 0 }, { unitPrice = 310, quantity = 1, own = 0 },
+	{ unitPrice = 320, quantity = 1, own = 0 } }, commodity = false }
+local p = V.sellPanel(book, { now = 112.6, max = 2, market = 350, floor = 280 })
+eq(#p.lines .. ":" .. p.more, "2:1", "the cheapest `max` prices, and how many more")
+eq(p.ago .. ":" .. p.market .. ":" .. p.floor, "12:350:280", "searched 12 s ago; the market value and the floor")
+eq(V.sellPanel(nil, { now = 1 }), nil, "not searched yet: no panel")
+eq(V.sellPanel({ at = 5, levels = {} }, { now = 5 }).empty, true, "searched, nothing listed: empty")
+eq(V.sellPanel({ at = 9, levels = {} }, { now = 5 }).ago, 0, "a clock behind the search: 0 s ago")
+
+-- Post anyway: a held row with another seller's listing from the search just made, at the rule's price
+-- without its floor (Post.advise's second answer, `anyway`).
+local held = { suggestion = { reason = "hold", floorBy = "market" }, anyway = 250, cheapestFrom = "live" }
+eq(V.anyway(held), 250, "held under the floor, another's listing searched now: Post anyway at it")
+eq(V.anyway({ suggestion = { reason = "hold", floorBy = "vendor" }, anyway = 90, cheapestFrom = "live" }), 90, "held under the vendor price: the same")
+eq(V.anyway({ suggestion = { reason = "hold" }, cheapestFrom = "live" }), nil, "held with no other listing: nothing to match, no button")
+eq(V.anyway({ suggestion = { reason = "hold" }, anyway = 250, cheapestFrom = "scan" }), nil,
+	"held on the last scan's price (yours may be in it): no button until searched")
+eq(V.anyway({ suggestion = { reason = "match", unit = 300 }, anyway = 250, cheapestFrom = "live" }), nil, "a row that posts: no Post anyway")
+eq(V.anyway(nil), nil, "no row: none")
+
+-- Space posts the chosen row at its price, never a held one.
+eq(V.spacePosts({ suggestion = { reason = "match", unit = 300 } }), true, "a row with a price: Space posts it")
+eq(V.spacePosts(held), false, "a held row, even with Post anyway: Space does not post it")
+eq(V.spacePosts({}), false, "a row not priced yet: not posted")
+eq(V.spacePosts(nil), false, "no row chosen: nothing")
+
+-- The Sell list's first row in view: within the rows, the chosen one kept in view (Space moves it down).
+eq(V.sellOffset(0, 20, 9, 1), 0, "the chosen in view: as it was")
+eq(V.sellOffset(0, 20, 9, 10), 1, "the chosen just below: one down")
+eq(V.sellOffset(5, 20, 9, 2), 1, "the chosen above: up to it")
+eq(V.sellOffset(30, 20, 9, nil), 11, "past the end: the last rows")
+eq(V.sellOffset(-3, 5, 9, nil), 0, "fewer rows than room: from the first")
+
+-- The WHY column: a price from the search just made says so.
+eq(V.searchedNow("At the lowest (live)"), "At the lowest (searched now)", "live: searched now")
+eq(V.searchedNow("Undercut 1s (live) (item rule)"), "Undercut 1s (searched now) (item rule)", "with the rule's origin after it")
+eq(V.searchedNow("At the lowest (last scan)"), "At the lowest (last scan)", "the last scan's: as it was")
+eq(V.searchedNow(nil), nil, "no label: none")
+
 -- The core loads it (Tools/AuctionState.lua): at the auction house after the panel, only while turned on -------
 
 local function core(settings)
@@ -477,6 +538,46 @@ do
 	frame()
 	eq(asked[101], 101, "one asked for later: the next frame")
 	C_Timer, C_Item = nil, nil
+end
+
+-- Sell's chosen row searched at most once a gap, the row chosen last at its end: moving through the rows
+-- quickly is no search storm (addon#117) -----------------------------------------------------------------------
+
+do
+	local timers, searched, clock = {}, {}, 0
+	GetTime = function() return clock end
+	C_Timer = { After = function(seconds, fn) timers[#timers + 1] = { at = clock + seconds, fn = fn } end }
+	local c = { on = function() end, emit = function() end, price = { itemInfo = function() end } }
+	c.safely = function(_, fn, ...) return fn(...) end
+	assert(load(SOURCES["Scheduling.lua"], "@Scheduling.lua"))("GoldForever", c)
+	local chosen
+	c.AuctionPanel = { state = function() return {}, chosen end }
+	c.AuctionBooks = { search = function(r, open) searched[#searched + 1] = r.key .. (open and ":open" or "") end }
+	assert(load(SOURCES["AuctionHouseKit.lua"], "@AuctionHouseKit.lua"))("GoldForever_AuctionHouse", c)
+	local Kit = c.AuctionHouseKit
+	local function wait(seconds)
+		clock = clock + seconds
+		local due = timers
+		timers = {}
+		for _, t in ipairs(due) do
+			if t.at <= clock then t.fn() else timers[#timers + 1] = t end
+		end
+	end
+	clock = 100
+	for i = 1, 8 do
+		chosen = { key = "row" .. i }
+		Kit.searchChosen()
+		wait(0.05)
+	end
+	eq(table.concat(searched, " "), "row1", "eight rows chosen in 0.4 s: the first searched at once")
+	wait(1)
+	eq(table.concat(searched, " "), "row1 row8", "then one search, of the row chosen last")
+	wait(5)
+	eq(#searched, 2, "no more after")
+	chosen = nil
+	Kit.searchChosen()
+	eq(#searched, 2, "no row chosen: no search")
+	GetTime, C_Timer = nil, nil
 end
 
 return checks()
