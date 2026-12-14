@@ -93,6 +93,7 @@ local F = {
 	price = "price",
 	madeWith = "madeWith",
 	skillLine = "skillLine",
+	on = "on",
 }
 DataFormat.field = F
 
@@ -217,6 +218,7 @@ DataFormat.tables = {
 		[F.recipeId] = "integer: the other profession's recipe (spell ID) that makes it",
 		[F.skillLine] = "integer: that profession's skill line",
 		[F.learn] = "true, optional: learned from its trainer first (the fee is in the plan's cost)",
+		[F.on] = "string, optional: the alt on the same realm who makes it; none when the character itself does",
 	},
 	reagent = {
 		[F.itemId] = "integer",

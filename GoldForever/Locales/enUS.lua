@@ -1186,6 +1186,7 @@ ns.Locale.source({
 	"Train %s",
 	"Train %s first",
 	"make %d %s (%s)",
+	"make %d %s (%s, on %s)",
 	"Train the next rank first",
 	"level %d",
 	"next stop %d",

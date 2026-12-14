@@ -72,12 +72,13 @@ local function steps(route)
 end
 
 -- A step's materials another profession makes (DataFormat.lua's madeWith), those in shape: { itemId, count,
--- recipeId, skillLine, learn }; empty without any.
+-- recipeId, skillLine, learn, on }, on the alt who makes it (nil when the character itself does); empty without any.
 function Path.madeWith(step)
 	local out = {}
 	for _, m in ipairs(tableOf(step, F.madeWith) or {}) do
 		if type(m) == "table" and number(m, F.itemId) and number(m, F.count) and number(m, F.recipeId) and number(m, F.skillLine) then
-			out[#out + 1] = { itemId = m[F.itemId], count = m[F.count], recipeId = m[F.recipeId], skillLine = m[F.skillLine], learn = m[F.learn] == true }
+			out[#out + 1] = { itemId = m[F.itemId], count = m[F.count], recipeId = m[F.recipeId], skillLine = m[F.skillLine], learn = m[F.learn] == true,
+				on = type(m[F.on]) == "string" and m[F.on] ~= "" and m[F.on] or nil }
 		end
 	end
 	return out
@@ -205,7 +206,7 @@ end
 
 -- The Path tab's lines, in skill order: { step, state }, a rank before the step it opens as { rank, state }
 -- (done once trained: the cap past it, or the skill), the skill the route has no step for last as { gap }.
--- Under a step, each material another profession makes as { made = { itemId, count, recipeId, skillLine, learn },
+-- Under a step, each material another profession makes as { made = { itemId, count, recipeId, skillLine, learn, on },
 -- step, state }, its count what is left of it on the current step, and when its recipe is learned from a trainer
 -- first, a line { made, learn = true, step, state } under it.
 function Path.lines(route, placed, cap)

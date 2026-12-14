@@ -1188,6 +1188,7 @@ ns.Locale.add("ruRU", {
 	["Train %s"] = "Обучить %s",
 	["Train %s first"] = "Сначала обучите %s",
 	["make %d %s (%s)"] = "изготовить %d %s (%s)",
+	["make %d %s (%s, on %s)"] = "изготовить %d %s (%s, на %s)",
 	["Train the next rank first"] = "Сначала обучите следующий ранг",
 	["level %d"] = "уровень %d",
 	["next stop %d"] = "следующая остановка %d",

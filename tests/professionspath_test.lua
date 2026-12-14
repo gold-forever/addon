@@ -18,7 +18,7 @@ local function alchemy()
 				{ from = 150, to = 164, recipeId = 7837, itemId = 6371, crafts = 23, buyCrafts = 27, reagents = {}, cost = 2341, back = 3446, sold = "none", learn = true, trainingCost = 900 },
 				{ from = 164, to = 225, recipeId = 6624, itemId = 5634, crafts = 60, buyCrafts = 80, reagents = {}, cost = 10000, back = 12000, sold = "week",
 					buy = { itemId = 5642, price = 1800, vendor = true },
-					madeWith = { { itemId = 2840, count = 61, recipeId = 2657, skillLine = 186, learn = true }, { itemId = 3576, count = 10, recipeId = 3304, skillLine = 186 },
+					madeWith = { { itemId = 2840, count = 61, recipeId = 2657, skillLine = 186, learn = true }, { itemId = 3576, count = 10, recipeId = 3304, skillLine = 186, on = "Alt" },
 						{ itemId = 1, count = "x" } } },
 				{ from = 225, to = 300, recipeId = 11449, itemId = 8949, crafts = 100, buyCrafts = 120, reagents = {}, back = 50000, sold = "part",
 					tool = true, buyTools = { { itemId = 6219, price = 144, vendor = true } },
@@ -165,6 +165,10 @@ eq(shape(P.lines(auction, P.place(auction, 230), 300)), "step150:done step164:do
 	"a rank trained is done; a done step's materials all of them")
 eq(#P.madeWith(auction.steps[1]), 0, "a step without madeWith: no material made")
 eq(P.madeWith(auction.steps[2])[2].learn, false, "learn only when true")
+eq(tostring(P.madeWith(auction.steps[2])[1].on) .. " " .. P.madeWith(auction.steps[2])[2].on, "nil Alt",
+	"a material the character makes: no alt; one an alt makes: the alt's name")
+local odd = P.madeWith({ madeWith = { { itemId = 1, count = 1, recipeId = 1, skillLine = 186, on = 5 }, { itemId = 1, count = 1, recipeId = 1, skillLine = 186, on = "" } } })
+eq(#odd .. " " .. tostring(odd[1].on) .. " " .. tostring(odd[2].on), "2 nil nil", "an alt's name not a name: the material kept, made by the character")
 eq(P.madeWith({ madeWith = "x" })[1], nil, "madeWith out of shape: none")
 local vendorRoute = P.route(alchemy(), "vendor")
 eq(shape(P.lines(vendorRoute, P.place(vendorRoute, 194), 225)), "step150:current gap280:later", "a gap the route has no step for, last")

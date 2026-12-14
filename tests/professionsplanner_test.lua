@@ -264,12 +264,13 @@ local function guideStep(madeWith)
 	return { from = 1, to = 10, recipeId = 2657, itemId = 2840, crafts = 10, buyCrafts = 12, reagents = {}, back = 0, sold = "none", madeWith = madeWith }
 end
 local written = Guide.route({ to = 10, cost = 0, back = 0, crafts = 10, training = 0, unpricedSteps = 0, gaps = {}, ranks = {}, recipesToBuy = {}, trainers = {},
-	steps = { guideStep({ { itemId = 2840, count = 356, recipeId = 2657, skillLine = 186, learn = true }, { itemId = 3576, count = 4, recipeId = 3304, skillLine = 186, learn = false } }),
+	steps = { guideStep({ { itemId = 2840, count = 356, recipeId = 2657, skillLine = 186, learn = true }, { itemId = 3576, count = 4, recipeId = 3304, skillLine = 186, learn = false, on = "Alt" } }),
 		guideStep(nil) } })
 local made = Path.madeWith(written.steps[1])
 eq(#made .. " " .. made[1].itemId .. "x" .. made[1].count .. "@" .. made[1].recipeId .. "/" .. made[1].skillLine .. " " .. tostring(made[1].learn), "2 2840x356@2657/186 true",
 	"madeWith written and read back")
 eq(written.steps[1].madeWith[2].learn, nil, "learn written only when true")
+eq(tostring(written.steps[1].madeWith[1].on) .. " " .. made[2].on, "nil Alt", "on written and read back, only for a material an alt makes")
 eq(written.steps[2].madeWith, nil, "a step without: none written")
 
 return checks()

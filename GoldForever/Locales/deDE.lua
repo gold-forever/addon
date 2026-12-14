@@ -1188,6 +1188,7 @@ ns.Locale.add("deDE", {
 	["Train %s"] = "%s ausbilden",
 	["Train %s first"] = "Zuerst %s ausbilden",
 	["make %d %s (%s)"] = "%d %s herstellen (%s)",
+	["make %d %s (%s, on %s)"] = "%d %s herstellen (%s, auf %s)",
 	["Train the next rank first"] = "Zuerst den nächsten Rang ausbilden",
 	["level %d"] = "Stufe %d",
 	["next stop %d"] = "nächster Halt %d",

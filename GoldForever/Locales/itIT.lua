@@ -1188,6 +1188,7 @@ ns.Locale.add("itIT", {
 	["Train %s"] = "Addestra %s",
 	["Train %s first"] = "Addestra prima %s",
 	["make %d %s (%s)"] = "creare %d %s (%s)",
+	["make %d %s (%s, on %s)"] = "creare %d %s (%s, su %s)",
 	["Train the next rank first"] = "Addestra prima il grado successivo",
 	["level %d"] = "livello %d",
 	["next stop %d"] = "prossima tappa %d",

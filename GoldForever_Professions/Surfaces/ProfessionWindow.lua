@@ -479,7 +479,7 @@ local function drawPathLine(row, line)
 			row.name:SetText(tint(L["Learn it at the trainer first"]))
 		else
 			row.icon:SetIcon(Client.itemIcon(made.itemId), made.itemId)
-			row.name:SetText(tint(Kit.makeLine(made.count, made.itemId, made.skillLine)))
+			row.name:SetText(tint(Kit.makeLine(made.count, made.itemId, made.skillLine, made.on)))
 		end
 		row.right:SetText("")
 	elseif rank then

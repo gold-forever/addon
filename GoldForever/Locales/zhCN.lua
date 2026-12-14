@@ -1187,6 +1187,7 @@ ns.Locale.add("zhCN", {
 	["Train %s"] = "训练%s",
 	["Train %s first"] = "先训练%s",
 	["make %d %s (%s)"] = "制作 %d 个%s (%s)",
+	["make %d %s (%s, on %s)"] = "制作 %d 个%s (%s，在%s上)",
 	["Train the next rank first"] = "先训练下一等级",
 	["level %d"] = "等级 %d",
 	["next stop %d"] = "下一站 %d",

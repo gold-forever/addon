@@ -146,9 +146,12 @@ function Kit.materialName(id)
 end
 
 -- A material another profession makes, on the Path tab: "make <count> <item> (<profession>)", without the brackets
--- where the client names no profession.
-function Kit.makeLine(count, itemId, line)
+-- where the client names no profession; made on an alt, "make <count> <item> (<profession>, on <alt>)".
+function Kit.makeLine(count, itemId, line, on)
 	local profession = Client.professionName(line)
+	if on then
+		return string.format(L["make %d %s (%s, on %s)"], count, Kit.materialName(itemId), profession or "?", on)
+	end
 	local text = string.format(L["make %d %s (%s)"], count, Kit.materialName(itemId), profession or "")
 	return profession and text or (string.gsub(text, "%s*%(%)", ""))
 end

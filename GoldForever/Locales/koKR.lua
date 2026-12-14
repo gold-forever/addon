@@ -1187,6 +1187,7 @@ ns.Locale.add("koKR", {
 	["Train %s"] = "%s 훈련",
 	["Train %s first"] = "먼저 %s 훈련",
 	["make %d %s (%s)"] = "%d %s 만들기 (%s)",
+	["make %d %s (%s, on %s)"] = "%d %s 만들기 (%s, %s에서)",
 	["Train the next rank first"] = "먼저 다음 등급 훈련",
 	["level %d"] = "레벨 %d",
 	["next stop %d"] = "다음 목표 %d",

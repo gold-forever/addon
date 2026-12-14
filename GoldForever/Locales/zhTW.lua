@@ -1187,6 +1187,7 @@ ns.Locale.add("zhTW", {
 	["Train %s"] = "訓練%s",
 	["Train %s first"] = "先訓練%s",
 	["make %d %s (%s)"] = "製作 %d 個%s (%s)",
+	["make %d %s (%s, on %s)"] = "製作 %d 個%s (%s，在%s上)",
 	["Train the next rank first"] = "先訓練下一等級",
 	["level %d"] = "等級 %d",
 	["next stop %d"] = "下一站 %d",

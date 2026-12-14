@@ -139,7 +139,8 @@ function Guide.route(g)
 		end
 		local made = {}
 		for j, m in ipairs(s.madeWith or EMPTY) do
-			made[j] = { [F.itemId] = m.itemId, [F.count] = m.count, [F.recipeId] = m.recipeId, [F.skillLine] = m.skillLine, [F.learn] = m.learn or nil }
+			made[j] = { [F.itemId] = m.itemId, [F.count] = m.count, [F.recipeId] = m.recipeId, [F.skillLine] = m.skillLine, [F.learn] = m.learn or nil,
+				[F.on] = m.on }
 		end
 		steps[i] = {
 			[F.from] = s.from, [F.to] = s.to, [F.recipeId] = s.recipeId, [F.itemId] = s.itemId, [F.crafts] = s.crafts, [F.buyCrafts] = s.buyCrafts,

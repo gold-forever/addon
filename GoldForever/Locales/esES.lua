@@ -1188,6 +1188,7 @@ ns.Locale.add("esES", {
 	["Train %s"] = "Entrenar %s",
 	["Train %s first"] = "Entrena primero %s",
 	["make %d %s (%s)"] = "fabricar %d %s (%s)",
+	["make %d %s (%s, on %s)"] = "fabricar %d %s (%s, en %s)",
 	["Train the next rank first"] = "Entrena primero el siguiente rango",
 	["level %d"] = "nivel %d",
 	["next stop %d"] = "próxima parada %d",
