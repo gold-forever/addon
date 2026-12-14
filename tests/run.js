@@ -327,4 +327,10 @@ if (only.length > 0) {
   console.log('- smoke runs skipped: no luajit')
 }
 fs.rmSync(scratch, { recursive: true, force: true })
+// The tools' tests on Node's own runner (*.test.mjs), filtered by the same words.
+const nodeTests = fs.readdirSync(__dirname).filter((f) => f.endsWith('.test.mjs') && (only.length === 0 || only.some((w) => f.includes(w))))
+if (nodeTests.length > 0) {
+  const run = spawnSync(process.execPath, ['--test', ...nodeTests], { cwd: __dirname, stdio: 'inherit' })
+  if (run.status !== 0) failed++
+}
 process.exit(failed ? 1 : 0)

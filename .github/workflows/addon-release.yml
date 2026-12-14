@@ -7,6 +7,8 @@
 #
 # The packager reads WoW: Forever from the TOC's interface 16001 and retail from GoldForever_Mainline.toc,
 # so one file is uploaded for both (design: delivery 008, D-008.1).
+#
+# First it checks that the live server reads the save schema the addon writes (tools/release-schema-gate.mjs).
 name: addon release
 
 on:
@@ -32,6 +34,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # Before anything is built or published: the live server must read the save schema this addon writes
+      # (Schema.lua's ns.SCHEMA at most the health endpoint's supportedSaveSchema), else deploy the server first.
+      # A server that cannot be reached, or does not say, stops the release too.
+      - name: The live server reads this addon's save schema
+        run: node tools/release-schema-gate.mjs
       - name: Version and destinations
         id: plan
         env:
@@ -69,7 +76,8 @@ jobs:
       # so the release carries today's catalogue (the runner's Node); the committed file stays when the site cannot
       # be reached.
       - name: Refresh the professions' shipped data
-        run: node tools/professions-data.mjs || echo "::warning::the site's API could not be read: the release ships the committed GoldForever_Professions/ReadModels/ProfessionsData.lua"
+        run: |
+          node tools/professions-data.mjs || echo "::warning::the site's API could not be read: the release ships the committed GoldForever_Professions/ReadModels/ProfessionsData.lua"
       # A build without uploading, so a zip that lacks an addon folder stops the release before anything is
       # published. The packager uploads only a zip it built in the same run, so the next step builds it again
       # from the same tree and .pkgmeta.
