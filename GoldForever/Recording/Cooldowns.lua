@@ -24,7 +24,8 @@ local function spellCooldown(id)
 	if not start or start == 0 or not duration or duration <= GLOBAL_COOLDOWN then
 		return 0
 	end
-	return math.max(0, start + duration - GetTime())
+	local left = start + duration - GetTime()
+	return left < LEAST and 0 or left
 end
 
 -- Seconds until a recipe can be crafted again: 0 when it can now (or has no cooldown), nil when the client
@@ -43,8 +44,12 @@ end
 ns.recipeCooldown = remaining
 
 -- On cooldown: ready-at is now plus what is left. Ready: a recorded ready-at still to come is now (the
--- cooldown was reset); one already past stays.
+-- cooldown was reset); one already past stays. On Forever a recipe without a cooldown of its own
+-- (ns.cooldownRecipe) records nothing.
 local function read(id)
+	if not ns.cooldownRecipe(id) then
+		return
+	end
 	local me = ns.me()
 	local left = me and remaining(id)
 	if not left then

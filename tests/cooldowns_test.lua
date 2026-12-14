@@ -67,6 +67,7 @@ local function wait()
 	end
 end
 loadEncode(ns)
+assert(load(SOURCES["Schema.lua"], "@Schema.lua"))("GoldForever", ns)
 assert(load(SOURCES["Professions.lua"], "@Professions.lua"))("GoldForever", ns)
 assert(load(SOURCES["Cooldowns.lua"], "@Cooldowns.lua"))("GoldForever", ns)
 
@@ -171,6 +172,10 @@ C_Spell = { GetSpellCooldown = function(id) return spells[id] end }
 fire("TRADE_SKILL_SHOW")
 eq(me.cooldowns[MOONCLOTH], server + 345500, "the spell's cooldown: 100 s of it gone")
 eq(me.cooldowns[POTION], nil, "the global cooldown is none")
+spells[POTION] = { startTime = 990, duration = 40, isEnabled = true }
+fire("TRADE_SKILL_SHOW")
+eq(me.cooldowns[POTION], nil, "nor a spell wait of 30 s, under a minute")
+spells[POTION] = nil
 
 -- Nor that: the classic global.
 C_Spell = nil
@@ -188,5 +193,27 @@ GetSpellCooldown = nil
 local before = cooldowns()
 fire("TRADE_SKILL_SHOW")
 eq(cooldowns(), before, "a client that cannot tell leaves the record as it was")
+
+-- On Forever only a recipe with a cooldown of its own is recorded: a Linen Cloak craft records nothing,
+-- whatever the client says is left; Mooncloth still records.
+local LINEN_CLOAK = 2387
+me.cooldowns = {}
+ns.forever = true
+save.catalogue.recipes[LINEN_CLOAK] = "197,"
+C_TradeSkillUI.GetRecipeCooldown = function(id)
+	if id == LINEN_CLOAK then
+		return 3600
+	elseif id == MOONCLOTH then
+		return 345600
+	end
+end
+fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", LINEN_CLOAK)
+fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", MOONCLOTH)
+wait()
+eq(cooldowns(), MOONCLOTH .. "@" .. (server + 345600), "a Linen Cloak craft records nothing on Forever; Mooncloth does")
+ns.forever = nil
+fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", LINEN_CLOAK)
+wait()
+eq(me.cooldowns[LINEN_CLOAK], server + 3600, "elsewhere the wait read decides")
 
 return checks()

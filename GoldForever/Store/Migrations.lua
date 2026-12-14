@@ -119,6 +119,22 @@ ns.MIGRATIONS = {
 		to = 15,
 		run = function() end,
 	},
+	-- On Forever a character's cooldowns keep only the recipes with a cooldown of their own (ns.cooldownRecipe):
+	-- the global cooldown after a craft once recorded ordinary recipes, whose past ready-at stayed. Elsewhere
+	-- nothing changes.
+	{
+		from = 15,
+		to = 16,
+		run = function(save)
+			for _, c in pairs(save.characters or {}) do
+				for id in pairs(c.cooldowns or {}) do
+					if not ns.cooldownRecipe(id) then
+						c.cooldowns[id] = nil
+					end
+				end
+			end
+		end,
+	},
 }
 
 -- `save` brought to `schema` by `migrations`: the same table when none was needed, else an upgraded copy.

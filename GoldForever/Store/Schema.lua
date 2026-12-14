@@ -5,7 +5,21 @@ local _, ns = ...
 local Encode = ns.Encode
 
 -- The save's schema: raised by one with each migration (Migrations.lua).
-ns.SCHEMA = 15
+ns.SCHEMA = 16
+
+-- WoW: Forever's recipes with a cooldown of their own (transmutes, Mooncloth and the other cloths, …): the
+-- only ones a character's cooldowns (Cooldowns.lua) keep there. Gold Forever: Professions' catalogue knows
+-- them too, but the core addon does not load it.
+local FOREVER_COOLDOWNS = {}
+for _, id in ipairs({ 11479, 11480, 17187, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566, 18560, 22430, 25146, 1317279 }) do
+	FOREVER_COOLDOWNS[id] = true
+end
+
+-- Whether a character's cooldowns may hold recipe `id` in this client: on Forever only a recipe of that
+-- list; elsewhere any, the wait read deciding (Cooldowns.lua).
+function ns.cooldownRecipe(id)
+	return not ns.forever or FOREVER_COOLDOWNS[id] == true
+end
 
 -- Column dictionary: every stream and catalogue entry the save holds, by the file that records it, in
 -- the order the TOCs load them.
