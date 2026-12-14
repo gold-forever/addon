@@ -1187,6 +1187,7 @@ ns.Locale.add("itIT", {
 	["The path on this route ends at %d."] = "Il percorso su questa via finisce a %d.",
 	["Train %s"] = "Addestra %s",
 	["Train %s first"] = "Addestra prima %s",
+	["make %d %s (%s)"] = "creare %d %s (%s)",
 	["Train the next rank first"] = "Addestra prima il grado successivo",
 	["level %d"] = "livello %d",
 	["next stop %d"] = "prossima tappa %d",

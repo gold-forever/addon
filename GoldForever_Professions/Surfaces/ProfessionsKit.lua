@@ -130,6 +130,29 @@ local function knownName(id)
 	return name or (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)) or nil
 end
 
+-- An item's name, the client asked to load it when it has not, so the window is drawn again once it has.
+local function loadedName(id)
+	local name = knownName(id)
+	if not name and C_Item and C_Item.RequestLoadItemDataByID then
+		awaited[id] = true
+		C_Item.RequestLoadItemDataByID(id)
+	end
+	return name
+end
+
+-- A material's name on the Path tab: as the client has it, "item <id>" while it loads it.
+function Kit.materialName(id)
+	return loadedName(id) or ns.itemName(id)
+end
+
+-- A material another profession makes, on the Path tab: "make <count> <item> (<profession>)", without the brackets
+-- where the client names no profession.
+function Kit.makeLine(count, itemId, line)
+	local profession = Client.professionName(line)
+	local text = string.format(L["make %d %s (%s)"], count, Kit.materialName(itemId), profession or "")
+	return profession and text or (string.gsub(text, "%s*%(%)", ""))
+end
+
 -- A path step's name: the recipe's as the client lists it, else what it makes, else its recipe's or spell's name
 -- (addon#112: not "item 11145" while the client loads the item, which it is asked to).
 function Kit.stepName(recipeId, itemId, recipes)
@@ -138,12 +161,7 @@ function Kit.stepName(recipeId, itemId, recipes)
 			return r.name
 		end
 	end
-	local name = itemId and knownName(itemId)
-	if itemId and not name and C_Item and C_Item.RequestLoadItemDataByID then
-		awaited[itemId] = true
-		C_Item.RequestLoadItemDataByID(itemId)
-	end
-	return name or Client.recipeName(recipeId) or Client.spellName(recipeId) or string.format(L["recipe %d"], recipeId)
+	return (itemId and loadedName(itemId)) or Client.recipeName(recipeId) or Client.spellName(recipeId) or string.format(L["recipe %d"], recipeId)
 end
 
 -- Whether an item that arrived from the client is one a step's name waited for.

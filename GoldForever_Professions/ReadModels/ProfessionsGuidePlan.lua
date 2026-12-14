@@ -89,6 +89,7 @@ function Guide.plan(data, line, start, route, pause)
 			reagents = takes(s.recipe), cost = (s.costs and s.costs.none ~= nil) and round(s.costs.none) or nil, back = backOn(s.costs, route),
 			sold = sold, perWeek = perWeek, learn = s.learn,
 			trainingCost = s.learn and s.recipe.trainingCost or nil, buy = s.buy, tool = s.tool, buyTools = s.buyTools,
+			madeWith = s.madeWith,
 		}
 		steps[i] = step
 		back = back + step.back
@@ -136,10 +137,15 @@ function Guide.route(g)
 		for j, t in ipairs(s.buyTools or EMPTY) do
 			tools[j] = purchase(t)
 		end
+		local made = {}
+		for j, m in ipairs(s.madeWith or EMPTY) do
+			made[j] = { [F.itemId] = m.itemId, [F.count] = m.count, [F.recipeId] = m.recipeId, [F.skillLine] = m.skillLine, [F.learn] = m.learn or nil }
+		end
 		steps[i] = {
 			[F.from] = s.from, [F.to] = s.to, [F.recipeId] = s.recipeId, [F.itemId] = s.itemId, [F.crafts] = s.crafts, [F.buyCrafts] = s.buyCrafts,
 			[F.reagents] = reagents, [F.cost] = s.cost, [F.back] = s.back, [F.sold] = s.sold, [F.perWeek] = s.perWeek and round(s.perWeek) or nil,
 			[F.learn] = s.learn or nil, [F.trainingCost] = s.trainingCost, [F.buy] = purchase(s.buy), [F.tool] = s.tool or nil, [F.buyTools] = some(tools),
+			[F.madeWith] = some(made),
 		}
 	end
 	local ranks, toBuy, trainers = {}, {}, {}

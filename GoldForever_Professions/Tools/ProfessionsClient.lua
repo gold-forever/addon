@@ -186,6 +186,26 @@ function Client.professionIcon(line)
 	end
 end
 
+-- A profession's name by its skill line, in the client's language: as the spellbook lists it (GetProfessions),
+-- else as retail's profession API names it, else its apprentice spell's (ProfessionsView); nil without any.
+function Client.professionName(line)
+	if GetProfessions and GetProfessionInfo then
+		for _, index in pairs({ GetProfessions() }) do
+			local name, _, _, _, _, _, skillLine = GetProfessionInfo(index)
+			if skillLine == line and type(name) == "string" and name ~= "" then
+				return name
+			end
+		end
+	end
+	local display = has("GetTradeSkillDisplayName")
+	local name = display and display(line)
+	if type(name) == "string" and name ~= "" then
+		return name
+	end
+	local spell = ns.ProfessionsView.PROFESSION_SPELL[line]
+	return spell and Client.spellName(spell) or nil
+end
+
 -- The window's tabs' spells (design 018 decision 14) -----------------------------------------------------------
 
 -- A spell's name and icon as the client gives them.

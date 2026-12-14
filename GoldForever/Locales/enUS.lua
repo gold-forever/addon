@@ -1185,6 +1185,7 @@ ns.Locale.source({
 	"The path on this route ends at %d.",
 	"Train %s",
 	"Train %s first",
+	"make %d %s (%s)",
 	"Train the next rank first",
 	"level %d",
 	"next stop %d",

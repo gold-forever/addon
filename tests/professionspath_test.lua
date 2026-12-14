@@ -17,9 +17,12 @@ local function alchemy()
 			steps = {
 				{ from = 150, to = 164, recipeId = 7837, itemId = 6371, crafts = 23, buyCrafts = 27, reagents = {}, cost = 2341, back = 3446, sold = "none", learn = true, trainingCost = 900 },
 				{ from = 164, to = 225, recipeId = 6624, itemId = 5634, crafts = 60, buyCrafts = 80, reagents = {}, cost = 10000, back = 12000, sold = "week",
-					buy = { itemId = 5642, price = 1800, vendor = true } },
+					buy = { itemId = 5642, price = 1800, vendor = true },
+					madeWith = { { itemId = 2840, count = 61, recipeId = 2657, skillLine = 186, learn = true }, { itemId = 3576, count = 10, recipeId = 3304, skillLine = 186 },
+						{ itemId = 1, count = "x" } } },
 				{ from = 225, to = 300, recipeId = 11449, itemId = 8949, crafts = 100, buyCrafts = 120, reagents = {}, back = 50000, sold = "part",
-					tool = true, buyTools = { { itemId = 6219, price = 144, vendor = true } } },
+					tool = true, buyTools = { { itemId = 6219, price = 144, vendor = true } },
+					madeWith = { { itemId = 3577, count = 40, recipeId = 3308, skillLine = 186 } } },
 			} },
 		vendor = { to = 280, cost = 320363, back = 102000, crafts = 210, training = 50000, gaps = { { from = 280, to = 300 } },
 			steps = { { from = 150, to = 280, recipeId = 7837, itemId = 6371, crafts = 210, buyCrafts = 240, reagents = {}, cost = 320363, back = 102000, sold = "none" } } },
@@ -148,14 +151,21 @@ eq(P.marks(at300).target, nil, "the path's end: no next stop")
 local function shape(lines)
 	local out = {}
 	for _, l in ipairs(lines) do
-		out[#out + 1] = (l.step and ("step" .. l.step.from) or l.rank and ("rank" .. l.rank.at) or l.gap and ("gap" .. l.gap.from)) .. ":" .. l.state
+		out[#out + 1] = (l.made and ((l.learn and "learn" or "make") .. l.made.itemId .. "x" .. l.made.count .. "@" .. l.made.recipeId .. "/" .. l.made.skillLine)
+			or l.step and ("step" .. l.step.from) or l.rank and ("rank" .. l.rank.at) or l.gap and ("gap" .. l.gap.from)) .. ":" .. l.state
 	end
 	return table.concat(out, " ")
 end
-eq(shape(P.lines(auction, at194, 225)), "step150:done step164:current rank225:later step225:later",
-	"the steps in order, the rank before the step it opens")
-eq(shape(P.lines(auction, P.place(auction, 230), 300)), "step150:done step164:done rank225:done step225:current",
-	"a rank trained is done")
+eq(shape(P.lines(auction, at194, 225)), "step150:done step164:current make2840x31@2657/186:current learn2840x31@2657/186:current "
+	.. "make3576x6@3304/186:current rank225:later step225:later make3577x40@3308/186:later",
+	"the steps in order, the rank before the step it opens; under a step what another profession makes for it, left of the current "
+	.. "one in proportion (61 and 10 x 31/61, up), a recipe to learn from its trainer first under its material, one out of shape left out")
+eq(shape(P.lines(auction, P.place(auction, 230), 300)), "step150:done step164:done make2840x61@2657/186:done learn2840x61@2657/186:done "
+	.. "make3576x10@3304/186:done rank225:done step225:current make3577x38@3308/186:current",
+	"a rank trained is done; a done step's materials all of them")
+eq(#P.madeWith(auction.steps[1]), 0, "a step without madeWith: no material made")
+eq(P.madeWith(auction.steps[2])[2].learn, false, "learn only when true")
+eq(P.madeWith({ madeWith = "x" })[1], nil, "madeWith out of shape: none")
 local vendorRoute = P.route(alchemy(), "vendor")
 eq(shape(P.lines(vendorRoute, P.place(vendorRoute, 194), 225)), "step150:current gap280:later", "a gap the route has no step for, last")
 

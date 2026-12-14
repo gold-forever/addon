@@ -91,6 +91,8 @@ local F = {
 	tool = "tool",
 	buyTools = "buyTools",
 	price = "price",
+	madeWith = "madeWith",
+	skillLine = "skillLine",
 }
 DataFormat.field = F
 
@@ -206,6 +208,15 @@ DataFormat.tables = {
 		[F.buy] = "purchase, optional: the recipe item to buy",
 		[F.tool] = "true, optional: needs a tool",
 		[F.buyTools] = "{ purchase, ... }, optional",
+		[F.madeWith] = "{ madeWith, ... }, optional: its materials another profession makes",
+	},
+	-- A material of the step's recipe that another profession makes, for the step's buy crafts.
+	madeWith = {
+		[F.itemId] = "integer: the material",
+		[F.count] = "integer: whole units for the step's buy crafts",
+		[F.recipeId] = "integer: the other profession's recipe (spell ID) that makes it",
+		[F.skillLine] = "integer: that profession's skill line",
+		[F.learn] = "true, optional: learned from its trainer first (the fee is in the plan's cost)",
 	},
 	reagent = {
 		[F.itemId] = "integer",

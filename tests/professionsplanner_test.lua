@@ -257,5 +257,19 @@ for _, s in ipairs(route.steps) do
 	eq(s.recipeId ~= 7935, true, "an Alliance pattern never bought by the Horde")
 end
 eq(Own.plan(catalogue, data, 186, { from = 1, cap = 75, known = {} }), nil, "a profession not shipped: none")
+eq(route.steps[1].madeWith, nil, "the own planner names no material made by another profession: no madeWith")
+
+-- A guide plan's step that names materials another profession makes is written as the companion writes madeWith.
+local function guideStep(madeWith)
+	return { from = 1, to = 10, recipeId = 2657, itemId = 2840, crafts = 10, buyCrafts = 12, reagents = {}, back = 0, sold = "none", madeWith = madeWith }
+end
+local written = Guide.route({ to = 10, cost = 0, back = 0, crafts = 10, training = 0, unpricedSteps = 0, gaps = {}, ranks = {}, recipesToBuy = {}, trainers = {},
+	steps = { guideStep({ { itemId = 2840, count = 356, recipeId = 2657, skillLine = 186, learn = true }, { itemId = 3576, count = 4, recipeId = 3304, skillLine = 186, learn = false } }),
+		guideStep(nil) } })
+local made = Path.madeWith(written.steps[1])
+eq(#made .. " " .. made[1].itemId .. "x" .. made[1].count .. "@" .. made[1].recipeId .. "/" .. made[1].skillLine .. " " .. tostring(made[1].learn), "2 2840x356@2657/186 true",
+	"madeWith written and read back")
+eq(written.steps[1].madeWith[2].learn, nil, "learn written only when true")
+eq(written.steps[2].madeWith, nil, "a step without: none written")
 
 return checks()

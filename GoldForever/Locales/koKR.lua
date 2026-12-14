@@ -1186,6 +1186,7 @@ ns.Locale.add("koKR", {
 	["The path on this route ends at %d."] = "이 경로는 %d에서 끝납니다.",
 	["Train %s"] = "%s 훈련",
 	["Train %s first"] = "먼저 %s 훈련",
+	["make %d %s (%s)"] = "%d %s 만들기 (%s)",
 	["Train the next rank first"] = "먼저 다음 등급 훈련",
 	["level %d"] = "레벨 %d",
 	["next stop %d"] = "다음 목표 %d",

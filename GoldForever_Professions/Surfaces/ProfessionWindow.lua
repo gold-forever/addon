@@ -459,16 +459,29 @@ local function stepIcon(icon, step)
 	icon:SetIcon(r and recipeIcon(r) or Client.itemIcon(step[F.itemId]), step[F.itemId] or r and recipeItem(r), step[F.recipeId])
 end
 
--- A Path tab line: a step (done ones dimmed, the current one gold), a rank to train, or skill without a step.
+-- A Path tab line: a step (done ones dimmed, the current one gold), a material of it another profession makes,
+-- a rank to train, or skill without a step.
 local function drawPathLine(row, line)
-	local step, rank, gap = line.step, line.rank, line.gap
+	local step, rank, gap, made = line.step, line.rank, line.gap, line.made
 	local tint = line.state == "done" and Kit.faint or line.state == "current" and gold or function(t) return t end
-	if step then
+	if step and not made then
 		local r = find(step[F.recipeId])
 		row.recipe, row.step = r, step
 		stepIcon(row.icon, step)
 		row.name:SetText(tint(string.format(L["%dx %s"], stepCrafts(line), Kit.stepName(step[F.recipeId], step[F.itemId], state.recipes))))
 		row.right:SetText(tint(range(step[F.from], step[F.to])))
+	elseif made then
+		-- A material another profession makes, under its step (it chooses the step's recipe), then whether its
+		-- recipe is learned from a trainer first.
+		row.recipe, row.step = find(step[F.recipeId]), step
+		if line.learn then
+			row.icon:SetIcon(nil)
+			row.name:SetText(tint(L["Learn it at the trainer first"]))
+		else
+			row.icon:SetIcon(Client.itemIcon(made.itemId), made.itemId)
+			row.name:SetText(tint(Kit.makeLine(made.count, made.itemId, made.skillLine)))
+		end
+		row.right:SetText("")
 	elseif rank then
 		row.icon:SetIcon(nil)
 		row.name:SetText(tint(string.format(L["Train %s"], rank[F.rank] or "")))

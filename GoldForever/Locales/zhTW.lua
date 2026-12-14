@@ -1186,6 +1186,7 @@ ns.Locale.add("zhTW", {
 	["The path on this route ends at %d."] = "此路線止於 %d。",
 	["Train %s"] = "訓練%s",
 	["Train %s first"] = "先訓練%s",
+	["make %d %s (%s)"] = "製作 %d 個%s (%s)",
 	["Train the next rank first"] = "先訓練下一等級",
 	["level %d"] = "等級 %d",
 	["next stop %d"] = "下一站 %d",

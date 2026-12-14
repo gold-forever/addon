@@ -271,6 +271,23 @@ View.PROFESSION_ICON = {
 	[773] = ICONS .. "INV_Inscription_Tradeskill01",
 }
 
+-- Each profession's apprentice spell by its skill line: its name is the profession's, in the client's language.
+View.PROFESSION_SPELL = {
+	[129] = 3273, -- First Aid
+	[164] = 2018, -- Blacksmithing
+	[165] = 2108, -- Leatherworking
+	[171] = 2259, -- Alchemy
+	[185] = 2550, -- Cooking
+	[186] = 2575, -- Mining
+	[197] = 3908, -- Tailoring
+	[202] = 4036, -- Engineering
+	[333] = 7411, -- Enchanting
+	[356] = 7620, -- Fishing
+	[393] = 8613, -- Skinning
+	[755] = 25229, -- Jewelcrafting
+	[773] = 45357, -- Inscription
+}
+
 -- A profession's icon: the client's (a file ID or path; 0 is none), else its own by its line; nil without.
 function View.professionIcon(line, fromClient)
 	if fromClient and fromClient ~= 0 and fromClient ~= "" then

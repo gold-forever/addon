@@ -18,7 +18,7 @@ local GO = { version = "v", at = "at", shared = "shared", lists = "lists", profi
 for _, name in ipairs({ "skill", "computedAt", "scannedAt", "auction", "vendor", "to", "from", "cost", "back", "crafts",
 	"training", "unpricedSteps", "gaps", "ranks", "rank", "level", "recipesToBuy", "trainers", "npcId", "map", "x", "y",
 	"steps", "recipeId", "itemId", "buyCrafts", "reagents", "count", "perWeek", "learn", "trainingCost", "buy", "tool",
-	"buyTools", "price", "sold", "at" }) do
+	"buyTools", "price", "sold", "at", "madeWith", "skillLine" }) do
 	GO[name] = name
 end
 local function sorted(t, values)
@@ -46,7 +46,8 @@ local TABLES = {
 	rank = "at cost level rank",
 	recipeToBuy = "at itemId price recipeId vendor",
 	trainer = "map npcId x y",
-	step = "back buy buyCrafts buyTools cost crafts from itemId learn perWeek reagents recipeId sold to tool trainingCost",
+	step = "back buy buyCrafts buyTools cost crafts from itemId learn madeWith perWeek reagents recipeId sold to tool trainingCost",
+	madeWith = "count itemId learn recipeId skillLine",
 	reagent = "count itemId",
 	purchase = "itemId price vendor",
 }

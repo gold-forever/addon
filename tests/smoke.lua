@@ -578,7 +578,7 @@ local PRICES_CHILDREN = {
   characterPlans = { professions = each("professionPlan") },
   professionPlan = { auction = "route", vendor = "route" },
   route = { gaps = each("gap"), ranks = each("rank"), recipesToBuy = each("recipeToBuy"), trainers = each("trainer"), steps = each("step") },
-  step = { reagents = each("reagent"), buy = "purchase", buyTools = each("purchase") },
+  step = { reagents = each("reagent"), buy = "purchase", buyTools = each("purchase"), madeWith = each("madeWith") },
 }
 local noting
 local function notingAll(v, child)
@@ -2125,7 +2125,8 @@ do
     GoldForever_Prices = { v = 1, at = now, markets = {}, plans = { [realm] = { Testchar = { market = "m", professions = { [197] = { skill = 60, computedAt = now,
       auction = { to = 300, cost = 1, back = 1, crafts = 1, training = 0, ranks = { { rank = "Expert", at = 150, cost = 5000, level = 10 } },
         recipesToBuy = { { recipeId = 2963, at = 70, itemId = 2996, price = 10, vendor = true } }, trainers = { { npcId = 1, map = 1411, x = 50.1, y = 40.2 } },
-        steps = { step(60, 70, 10), step(70, 110, 40, { buyTools = { { itemId = 6256, price = 1, vendor = true } } }) } },
+        steps = { step(60, 70, 10), step(70, 110, 40, { buyTools = { { itemId = 6256, price = 1, vendor = true } },
+          madeWith = { { itemId = 2840, count = 100, recipeId = 2657, skillLine = 186, learn = true } } }) } },
       vendor = { to = 110, cost = 1, back = 1, crafts = 1, training = 0, unpricedSteps = 1, gaps = { { from = 110, to = 300 } }, steps = { step(60, 110, 50, { cost = false }) } },
     } } } } } }
     PW.refresh()
@@ -2140,8 +2141,18 @@ do
     ns.queueClear()
     f.strip.path:GetScript("OnClick")(f.strip.path)
     local kinds = {}
-    for _, line in ipairs(PW.lines()) do kinds[#kinds + 1] = line.path and (line.path.step and line.path.state or line.path.rank and "rank") or "?" end
-    assert(table.concat(kinds, " ") == "done current rank", "the Path tab: done, current, the rank: " .. table.concat(kinds, " "))
+    for _, line in ipairs(PW.lines()) do
+      local p = line.path
+      kinds[#kinds + 1] = p and (p.made and (p.learn and "learn" or "made") or p.step and p.state or p.rank and "rank") or "?"
+    end
+    assert(table.concat(kinds, " ") == "done current made learn rank",
+      "the Path tab: done, current with the material Mining makes for it and its recipe to learn, the rank: " .. table.concat(kinds, " "))
+    -- The material's line: what is left of it at 75 (100 x 35/40, up), its name and the profession's.
+    local drawn = {}
+    for _, row in ipairs(f.rows) do if row:IsShown() then drawn[#drawn + 1] = plainText(row.name) end end
+    local make = string.format(T("make %d %s (%s)"), 88, ns.itemName(2840), ns.ProfessionsClient.professionName(186))
+    assert(drawn[3] == make and drawn[4] == T("Learn it at the trainer first"),
+      "the Path tab draws the material and its recipe to learn: " .. table.concat(drawn, " | "))
     -- The vendor route: one step, unpriced; the skill past it says where it ends.
     ns.settings("professions").route = "vendor"
     PW.refresh()

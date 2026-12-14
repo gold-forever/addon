@@ -71,6 +71,18 @@ local function steps(route)
 	return out
 end
 
+-- A step's materials another profession makes (DataFormat.lua's madeWith), those in shape: { itemId, count,
+-- recipeId, skillLine, learn }; empty without any.
+function Path.madeWith(step)
+	local out = {}
+	for _, m in ipairs(tableOf(step, F.madeWith) or {}) do
+		if type(m) == "table" and number(m, F.itemId) and number(m, F.count) and number(m, F.recipeId) and number(m, F.skillLine) then
+			out[#out + 1] = { itemId = m[F.itemId], count = m[F.count], recipeId = m[F.recipeId], skillLine = m[F.skillLine], learn = m[F.learn] == true }
+		end
+	end
+	return out
+end
+
 -- What is left of a step from `skill`: its share of the step's points, from 0 to 1.
 local function share(step, skill)
 	local from, to = step[F.from], step[F.to]
@@ -111,6 +123,7 @@ function Path.place(route, skill)
 	if current then
 		local f = share(current, skill)
 		placed.step = current
+		placed.share = f
 		placed.left = up(current[F.crafts], f)
 		placed.buyLeft = up(number(current, F.buyCrafts) or current[F.crafts], f)
 		placed.cost = round(number(current, F.cost), f)
@@ -192,6 +205,9 @@ end
 
 -- The Path tab's lines, in skill order: { step, state }, a rank before the step it opens as { rank, state }
 -- (done once trained: the cap past it, or the skill), the skill the route has no step for last as { gap }.
+-- Under a step, each material another profession makes as { made = { itemId, count, recipeId, skillLine, learn },
+-- step, state }, its count what is left of it on the current step, and when its recipe is learned from a trainer
+-- first, a line { made, learn = true, step, state } under it.
 function Path.lines(route, placed, cap)
 	local out = {}
 	local ranks = {}
@@ -209,6 +225,15 @@ function Path.lines(route, placed, cap)
 			r = r + 1
 		end
 		out[#out + 1] = { step = s.step, state = s.state }
+		for _, m in ipairs(Path.madeWith(s.step)) do
+			if s.state == "current" and placed.share then
+				m.count = up(m.count, placed.share)
+			end
+			out[#out + 1] = { made = m, step = s.step, state = s.state }
+			if m.learn then
+				out[#out + 1] = { made = m, learn = true, step = s.step, state = s.state }
+			end
+		end
 	end
 	-- A rank inside the last step: after it, while under the route's end.
 	local to = number(route, F.to)

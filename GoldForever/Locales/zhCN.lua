@@ -1186,6 +1186,7 @@ ns.Locale.add("zhCN", {
 	["The path on this route ends at %d."] = "此路线止于 %d。",
 	["Train %s"] = "训练%s",
 	["Train %s first"] = "先训练%s",
+	["make %d %s (%s)"] = "制作 %d 个%s (%s)",
 	["Train the next rank first"] = "先训练下一等级",
 	["level %d"] = "等级 %d",
 	["next stop %d"] = "下一站 %d",
