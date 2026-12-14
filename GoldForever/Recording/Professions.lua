@@ -152,6 +152,34 @@ local function schematic(id, line, name)
 	return Encode.row(line, s.outputItemID, min, max, Encode.items(reagents), name and Encode.name(name))
 end
 
+-- WoW: Forever's specializations, by skill line: the spells a character learns to take one, the most
+-- specific first. A Weaponsmith's mastery (Hammersmith, Axesmith, Swordsmith) needs Weaponsmith, so one who
+-- knows both is saved as the mastery.
+local SPECIALIZATIONS = {
+	[202] = { 20222, 20219 }, -- Engineering: Goblin, Gnomish
+	[164] = { 17040, 17041, 17039, 9787, 9788 }, -- Blacksmithing: the three masteries, Weaponsmith, Armorsmith
+	[165] = { 10656, 10658, 10660 }, -- Leatherworking: Dragonscale, Elemental, Tribal
+}
+
+local function spellKnown(id)
+	return (IsPlayerSpell and IsPlayerSpell(id)) or (IsSpellKnown and IsSpellKnown(id)) or false
+end
+
+-- The specialization spell this character knows in skill line `line`, nil for none; false where the client
+-- cannot tell (no spell-known call) or the profession has no specializations.
+local function specialization(line)
+	local spells = SPECIALIZATIONS[line]
+	if not spells or not (IsPlayerSpell or IsSpellKnown) then
+		return false
+	end
+	for _, id in ipairs(spells) do
+		if spellKnown(id) then
+			return id
+		end
+	end
+	return nil
+end
+
 local catalogued = {} -- skill lines whose recipes were catalogued this session
 
 -- The profession a recipe belongs to. Right after switching profession windows the client still
@@ -237,6 +265,11 @@ local function readRecipes()
 			me.prof[own] = p
 			p.recipes = table.concat(list, ",")
 			p.t = ns.now()
+			-- spec (from schema 17): the specialization's spell ID, absent for none.
+			local spec = specialization(own)
+			if spec ~= false then
+				p.spec = spec
+			end
 			if own == line then
 				p.name = p.name or base.professionName
 				p.skill = base.skillLevel or p.skill

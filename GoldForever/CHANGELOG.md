@@ -10,6 +10,8 @@
 
 - **Sell posts at the auction house's lowest price.** As the game's own window suggests, Sell now matches the cheapest listing by another player exactly, instead of a step under it, and no longer caps the price at 3× (or 5×) the market value: an item listed far over its market value posts at the lowest listing, not at "the maximum". The Sell tab, the bag tooltips, sale plans and the Auction House window agree, and say "At the lowest". Your floor still holds. If you picked another undercut under Selling rules (1 copper, 1 silver, a percentage), it stays; the old default moves to the new one. The Maximum and Volatile maximum settings are gone.
 
+- **Your profession specialization is recorded.** When you open your Engineering, Blacksmithing or Leatherworking window, the profession now records the specialization you know, by its spell: Goblin or Gnomish Engineer; Armorsmith or Weaponsmith, or a Weaponsmith's mastery (Hammersmith, Axesmith, Swordsmith), the mastery when you know both; Dragonscale, Elemental or Tribal Leatherworking. With none, nothing is recorded. The saved file is schema 17: upload it to a Gold Forever site that reads schema 17.
+
 ## 0.25.2 (2026-12-05)
 
 - **Enemy players are no longer counted as kills.** In a battleground or an arena, the experience you gain for killing an enemy player was counted as a kill on the session HUD, so kills and kills an hour went up with every player you killed, and the kills-to-level estimate was off. That experience still counts toward your XP and XP an hour, but no longer as a kill. Looting an enemy player's corpse never counted as a kill, and its coin and items still count toward your session's gold and items.

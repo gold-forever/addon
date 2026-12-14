@@ -5,7 +5,7 @@ local _, ns = ...
 local Encode = ns.Encode
 
 -- The save's schema: raised by one with each migration (Migrations.lua).
-ns.SCHEMA = 16
+ns.SCHEMA = 17
 
 -- WoW: Forever's recipes with a cooldown of their own (transmutes, Mooncloth and the other cloths, …): the
 -- only ones a character's cooldowns (Cooldowns.lua) keep there. Gold Forever: Professions' catalogue knows
