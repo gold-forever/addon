@@ -79,7 +79,8 @@ ns.FIELDS = {
 	taxiNode = "name",
 	-- Mail.lua: mail sent to one of your own characters, never anyone else's. to: the recipient's ref, or
 	-- for one only on the companion's list of your characters (another WoW account's), "Name-Realm" as the
-	-- list spells it (from schema 7); items as Encode.items; money and cod in copper, empty for none.
+	-- list spells it (from schema 7); Forever names no realm, so there it is "Name Surname-". items as
+	-- Encode.items; money and cod in copper, empty for none.
 	mail = "t,char,to,items,money,cod",
 	-- Knowledge.lua.
 	npc = "name,minLevel,maxLevel,classification,type",

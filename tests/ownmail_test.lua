@@ -371,4 +371,56 @@ spend(100030)
 eq(written("money", MONEY), "delta=-100000 ctx=mail+transfer; delta=-30 ctx=mail", "and its gold a transfer")
 sendMoney = 0
 
+-- On Forever the realm is "" and a character has a surname: the companion's list names it "Name Surname" on
+-- realm "". One only on the list is "Name Surname-", its gold a transfer; one in this save is its ref, mailed
+-- by its name or with its surname.
+ns.forever = true
+me.name, me.surname, me.realm = "Main", "Example", ""
+save.characters["Player-1-b"] = { ref = 2, name = "Alt", surname = "Example", realm = "" }
+GoldForever_Prices = { v = 1, at = 1, markets = {}, characters = {
+	{ realm = "", name = "Main Example" },
+	{ realm = "", name = "Alt Example" },
+	{ realm = "", name = "Alt Elsewhere" },
+	{ realm = "", name = "" },
+} }
+sendMoney = 5000
+for _, recipient in ipairs({ "Alt Elsewhere", "alt elsewhere", "Alt Elsewhere-" }) do
+	SendMail(recipient, "", "")
+	fire("MAIL_SEND_SUCCESS")
+	eq(written("mail", MAIL), "char=1 to=Alt Elsewhere- items=nil money=5000 cod=nil", recipient .. " is the full name, no realm after it")
+	spend(5030)
+	eq(written("money", MONEY), "delta=-5000 ctx=mail+transfer; delta=-30 ctx=mail", "its gold is a transfer")
+end
+for _, recipient in ipairs({ "Alt Example", "alt example", "Alt" }) do
+	SendMail(recipient, "", "")
+	fire("MAIL_SEND_SUCCESS")
+	eq(written("mail", MAIL), "char=1 to=2 items=nil money=5000 cod=nil", recipient .. " of this save is its ref")
+	spend(5030)
+	written("money", MONEY)
+end
+for _, recipient in ipairs({ "Main Example", "Main", "Alt Stranger", " ", "", "-" }) do
+	SendMail(recipient, "", "")
+	fire("MAIL_SEND_SUCCESS")
+	eq(written("mail", MAIL), "", "nothing recorded for mail to '" .. recipient .. "'")
+	spend(5030)
+	eq(written("money", MONEY), "delta=-5030 ctx=mail", "mail to '" .. recipient .. "' is no transfer")
+end
+sendMoney = 0
+for _, sender in ipairs({ "Alt Elsewhere", "Alt Example" }) do
+	inbox[3] = { sender = sender, subject = "gold", money = 8000 }
+	TakeInboxMoney(3)
+	spend(-8000)
+	eq(written("money", MONEY), "delta=8000 ctx=mail+transfer", "gold from " .. sender .. " is a transfer")
+end
+
+-- Any other game names its realms: one listed without a realm gets no mail row.
+ns.forever = false
+sendMoney = 5000
+SendMail("Alt Elsewhere", "", "")
+fire("MAIL_SEND_SUCCESS")
+eq(written("mail", MAIL), "", "no mail row without a realm outside Forever")
+spend(5030)
+written("money", MONEY)
+sendMoney = 0
+
 return checks()

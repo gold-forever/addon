@@ -12,6 +12,8 @@
 
 - **Your profession specialization is recorded.** When you open your Engineering, Blacksmithing or Leatherworking window, the profession now records the specialization you know, by its spell: Goblin or Gnomish Engineer; Armorsmith or Weaponsmith, or a Weaponsmith's mastery (Hammersmith, Axesmith, Swordsmith), the mastery when you know both; Dragonscale, Elemental or Tribal Leatherworking. With none, nothing is recorded. The saved file is schema 17: upload it to a Gold Forever site that reads schema 17.
 
+- **Mail to your own characters on Forever is recognised by full name.** Mail to one of your characters on the same WoW account, addressed with the surname, was recorded as if the character were on another WoW account, or not recorded at all without the companion. It is now recorded as mail to that character, and its gold as a transfer between your own characters, whether you write the surname or not.
+
 ## 0.25.2 (2026-12-05)
 
 - **Enemy players are no longer counted as kills.** In a battleground or an arena, the experience you gain for killing an enemy player was counted as a kill on the session HUD, so kills and kills an hour went up with every player you killed, and the kills-to-level estimate was off. That experience still counts toward your XP and XP an hour, but no longer as a kill. Looting an enemy player's corpse never counted as a kill, and its coin and items still count toward your session's gold and items.

@@ -8,11 +8,16 @@ local _, ns = ...
 local Encode = ns.Encode
 
 -- A name or realm as a mail address compares: any case, without spaces or dashes.
+local function plain(s)
+	return string.lower((string.gsub(s or "", "[%s%-]", "")))
+end
 local function same(a, b)
-	local function plain(s)
-		return string.lower((string.gsub(s or "", "[%s%-]", "")))
-	end
 	return plain(a) == plain(b)
+end
+
+-- Whether a name is a saved character's: its name, or on Forever its name and surname ("Name Surname").
+local function names(name, c)
+	return same(name, c.name) or (c.surname or "") ~= "" and same(name, (c.name or "") .. c.surname)
 end
 
 -- Your characters on your other WoW accounts, as the companion's data file lists them (DataFormat.lua);
@@ -24,31 +29,36 @@ local function listed()
 	return type(list) == "table" and list or {}
 end
 
--- Your other character on this realm a mail address names ("Name" or "Name-Realm"), as the mail stream's
--- to: its ref when this save knows it, else "Name-Realm" as the companion's list spells it; nil for anyone else.
+-- Whether a mail address ("Name" or "Name-Realm") names your other character on this realm, and that
+-- character as the mail stream's to: its ref when this save knows it, else "Name-Realm" as the companion's
+-- list spells it. Forever names no realm (GetRealmName() is ""), so there it is "Name Surname-"; elsewhere
+-- to is nil for one listed without a realm.
 local function ownCharacter(address)
 	local me = ns.me()
 	local name, realm = string.match(type(address) == "string" and address or "", "^([^%-]+)%-?(.*)$")
-	if not me or not name or (realm ~= "" and not same(realm, me.realm)) or same(name, me.name) then
-		return nil
+	if not me or not name or plain(name) == "" or (realm ~= "" and not same(realm, me.realm)) or names(name, me) then
+		return false
 	end
 	for _, c in pairs(ns.db().characters) do
-		if c ~= me and c.ref and same(c.name, name) and same(c.realm, me.realm) then
-			return c.ref
+		if c ~= me and c.ref and names(name, c) and same(c.realm, me.realm) then
+			return true, c.ref
 		end
 	end
 	local F = ns.DataFormat.field
 	for _, c in ipairs(listed()) do
 		local cName, cRealm = type(c) == "table" and c[F.name], type(c) == "table" and c[F.realm]
 		if type(cName) == "string" and type(cRealm) == "string" and same(cName, name) and same(cRealm, me.realm) then
-			return Encode.text(cName .. "-" .. cRealm)
+			return true, (ns.forever or plain(cRealm) ~= "") and Encode.text(cName .. "-" .. cRealm) or nil
 		end
 	end
+	return false
 end
 
 -- Sending ------------------------------------------------------------------------------------------
 
-local sending -- the mail to your own character the server has not answered yet: { to, items, money, cod }
+-- The mail to your own character the server has not answered yet: { to, items, money, cod }; without a to
+-- its gold is still a transfer, but no mail row is written.
+local sending
 
 local function attachments()
 	local counts = {}
@@ -70,8 +80,8 @@ end
 -- Read as SendMail is called: the send frame still holds the mail until the server answers.
 local function send(recipient)
 	sending = nil
-	local to = ownCharacter(recipient)
-	if not to then
+	local own, to = ownCharacter(recipient)
+	if not own then
 		return
 	end
 	sending = { to = to, items = attachments(), money = positive(GetSendMailMoney()), cod = positive(GetSendMailCOD()) }
@@ -88,7 +98,7 @@ end
 
 ns.on("MAIL_SEND_SUCCESS", "mail", function()
 	local me = ns.me()
-	if sending and me then
+	if sending and sending.to and me then
 		ns.record("mail", { t = ns.now(), char = me.ref, to = sending.to, items = sending.items, money = sending.money, cod = sending.cod })
 	end
 	sending = nil
