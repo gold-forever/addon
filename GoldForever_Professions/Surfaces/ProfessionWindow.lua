@@ -28,6 +28,9 @@ local BAR_TOP, BAR_H = 84, 18
 -- shorter by what that saves.
 local MAXED_GAP = 8
 local MAXED_SAVES = (TOP_OF_COLUMNS - 26) - (BAR_TOP + BAR_H + MAXED_GAP)
+-- A profession with no guide below its maximum (addon#115, owner 2026-12-19): no strip either, but the skill bar
+-- stays while crafting, the batch bar's line under it; the lists under that line.
+local BARE_SAVES = MAXED_SAVES - (CAST + 4)
 local LINGER = 1.5 -- seconds a batch's bar stays once it is done or stopped
 local HEAD_ROW = 16
 local TAB_PAD, TAB_PAD_LEAST, TAB_GAP = 28, 10, 4
@@ -147,17 +150,21 @@ local function listRow(parent, i, onClick)
 	return b
 end
 
--- The layout below the profession's maximum, or at it (addon#112): below, the batch bar's line under the skill
--- bar and the lists under the strip, steady whether crafting or not; at it, no strip, so the lists right under
--- the skill bar and the batch bar in the bar's own row. Placed again only when that changes.
-local function lay(f, maxed)
-	if f.maxed == maxed then
+-- The layout (kind): "level" below the profession's maximum, "maxed" at it (addon#112), "bare" below it with no
+-- guide (addon#115). Level: the batch bar's line under the skill bar and the lists under the strip, steady whether
+-- crafting or not. Maxed: no strip, so the lists right under the skill bar and the batch bar in the bar's own row.
+-- Bare: no strip, the batch bar's line under the skill bar and the lists under that line. Placed again only when
+-- the kind changes.
+local SAVES = { level = 0, maxed = MAXED_SAVES, bare = BARE_SAVES }
+local function lay(f, kind)
+	if f.layout == kind then
 		return
 	end
-	f.maxed = maxed
+	f.layout, f.maxed = kind, kind == "maxed"
+	local maxed = f.maxed
 	local p, cast = f.content, f.cast
-	-- The note's line (at the rank's cap) is under the lists' top here; the bar's own "rank's cap" says it.
-	f.note:SetShown(not maxed)
+	-- The note's line (at the rank's cap) is under the lists' top without the strip; the bar's own "rank's cap" says it.
+	f.note:SetShown(kind == "level")
 	cast:ClearAllPoints()
 	if maxed then
 		cast:SetPoint("TOPLEFT", f.bar, "TOPLEFT")
@@ -167,7 +174,7 @@ local function lay(f, maxed)
 		cast:SetPoint("RIGHT", f, "RIGHT", -14, 0)
 		cast:SetHeight(CAST)
 	end
-	local top = -(TOP_OF_COLUMNS - 26) + (maxed and MAXED_SAVES or 0)
+	local top = -(TOP_OF_COLUMNS - 26) + SAVES[kind]
 	for _, panel in ipairs({ f.listPanel, f.detail }) do
 		panel:ClearAllPoints()
 	end
@@ -394,7 +401,7 @@ local function build()
 		ns.ProfessionWindow.craft(state.available or 0)
 	end, { width = 110, height = 24 })
 	d.createAll:SetPoint("RIGHT", d.create, "LEFT", -8, 0)
-	lay(f, false)
+	lay(f, "level")
 	return f
 end
 
@@ -805,11 +812,12 @@ local function draw(reread)
 		fit(f, H)
 		return
 	end
-	-- A profession with no guide (addon#115: Smelting, Skinning…) gets no path: laid out as at its maximum.
+	-- A profession with no guide (addon#115: Smelting, Skinning…) gets no path, so no strip: "bare" below its
+	-- maximum, where the skill bar stays while crafting.
 	state.guided = View.guided(ns.ProfessionsData, prof.line)
-	local compact = prof.skill >= prof.top or not state.guided
-	lay(f, compact)
-	fit(f, compact and H - MAXED_SAVES or H)
+	local kind = prof.skill >= prof.top and "maxed" or state.guided and "level" or "bare"
+	lay(f, kind)
+	fit(f, H - SAVES[kind])
 	local s = settings()
 	local mode = View.mode(s.mode, prof.skill, prof.top)
 	state.mode = mode

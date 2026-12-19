@@ -1994,8 +1994,12 @@ do
       PW.refresh()
       assert(not w.strip:IsShown(), "Smelting: no strip, so no path line nor + Next path step")
       assert(columnsTop() > guidedTop, "Smelting: the lists under the skill bar, as at the maximum")
-      assert(anchor(w.cast, "TOPLEFT")[2] == w.bar and anchor(w.cast, "TOPLEFT")[3] == "TOPLEFT", "the batch bar in the skill bar's row")
+      -- Below its maximum the skill bar stays while crafting (owner, 2026-12-19): the batch bar's line under it.
+      assert(anchor(w.cast, "TOPLEFT")[2] == w.bar and anchor(w.cast, "TOPLEFT")[3] == "BOTTOMLEFT", "the batch bar's line under the skill bar")
       assert(not w.tabs.buttons[4]:IsShown(), "no Path tab")
+      C_TradeSkillUI.GetBaseProfessionInfo = function() return { professionID = 186, professionName = "Mining", skillLevel = 300, maxSkillLevel = 300 } end
+      PW.refresh()
+      assert(anchor(w.cast, "TOPLEFT")[3] == "TOPLEFT", "Smelting at 300: the batch bar in the skill bar's row, as at any maximum")
       C_TradeSkillUI.GetBaseProfessionInfo = base
       PW.refresh()
       assert(columnsTop() == guidedTop, "a guided profession below its maximum: as before")
